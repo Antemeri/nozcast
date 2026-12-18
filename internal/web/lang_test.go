@@ -37,7 +37,7 @@ func TestTheEnglishInterfaceHasNoFrenchLeftOnItsPages(t *testing.T) {
 	v.signUp()
 	v.headers["Accept-Language"] = "en"
 	french := regexp.MustCompile(`(?i)\b(épisodes?|téléchargements?|réglages|abonn[ée]s?|bibliothèque|accueil|chercher|enregistrer|supprimer|écouter|file d'attente)\b`)
-	for _, path := range []string{"/", "/bibliotheque", "/chercher?q=pod", "/explorer", "/file", "/telechargements", "/reglages", "/utilisateurs", "/podcasts/ajouter", "/podcasts/1", "/podcasts/1/modifier", "/podcasts/1/modifier?onglet=groupes", "/episodes/1", "/inconnu"} {
+	for _, path := range []string{"/", "/?liste=tous", "/podcasts/2/confirmer", "/bibliotheque", "/chercher?q=pod", "/explorer", "/file", "/playlists", "/telechargements", "/reglages", "/utilisateurs", "/podcasts/ajouter", "/podcasts/1", "/podcasts/1/modifier", "/podcasts/1/modifier?onglet=groupes", "/episodes/1", "/inconnu"} {
 		status := 200
 		if path == "/inconnu" {
 			status = 404

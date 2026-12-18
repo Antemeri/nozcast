@@ -449,3 +449,14 @@ select{padding-right:12px}
 .samples{margin-top:4px;color:var(--text-3);overflow-wrap:anywhere}
 .rename{display:flex;flex-direction:column;gap:4px;font-size:.875rem;color:var(--text-2)}
 .panel .proposals .choice{background:var(--surface)}
+
+/* Confirmation of an address: what the feed is, before subscribing. */
+.confirm-head{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.confirm-head .podcast-art{flex:none;width:96px}
+.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;color:var(--text-2)}
+.plain{list-style:none;margin:0 0 12px;padding:0}
+.plain li{padding:6px 0;border-bottom:1px solid var(--line)}
+
+/* Adding an episode to a playlist: the choice and its button side by side. */
+.to-playlist{display:flex;gap:8px;align-items:center}
+.to-playlist select{min-height:44px;max-width:14em}

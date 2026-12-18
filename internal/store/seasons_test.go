@@ -72,3 +72,28 @@ func TestEpisodesFilterBySeason(t *testing.T) {
 		t.Errorf("no season asked: %d episodes, %v, want all 5", len(views), err)
 	}
 }
+
+func TestEpisodesOfFollowedPodcastsOnly(t *testing.T) {
+	s := openTemp(t)
+	numbered, plain := seasonsFixture(t, s)
+	if err := s.Unsubscribe(t.Context(), plain); err != nil {
+		t.Fatal(err)
+	}
+
+	all, _, err := s.ListEpisodeViews(t.Context(), EpisodeFilter{})
+	if err != nil || len(all) != 6 {
+		t.Fatalf("no filter: %d episodes, %v, want the 6 of both podcasts", len(all), err)
+	}
+	views, total, err := s.ListEpisodeViews(t.Context(), EpisodeFilter{Subscribed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(views) != 5 || total != 5 {
+		t.Errorf("followed only = %d episodes (%d), want the 5 of podcast %d", len(views), total, numbered)
+	}
+	for _, v := range views {
+		if v.Episode.PodcastID != numbered {
+			t.Errorf("episode %q belongs to an unfollowed podcast", v.Episode.Title)
+		}
+	}
+}

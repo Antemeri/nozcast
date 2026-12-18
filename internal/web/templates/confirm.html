@@ -1,0 +1,20 @@
+{{define "content"}}{{$p := .Data.Podcast}}<header class="top"><h1>{{t "confirm.title"}}</h1></header>
+<section class="panel confirm">
+  <div class="confirm-head">
+    <span class="podcast-art">{{template "podcast-cover" $p}}</span>
+    <div>
+      <h2>{{$p.Title}}</h2>
+      {{with $p.Author}}<p class="author">{{.}}</p>{{end}}
+      <p class="meta"><span>{{n "count.episodes" $p.Stats.Episodes}}</span></p>
+    </div>
+  </div>
+  {{with $p.Description}}<p class="clamp">{{plain . 400}}</p>{{end}}
+  <p class="hint">{{t "add.address"}} : <code>{{$p.FeedURL}}</code></p>
+  {{with .Data.Latest}}<h3>{{t "confirm.latest"}}</h3>
+  <ul class="plain">{{range .}}<li>{{.Episode.Title}} <span class="meta">{{day .Episode.PublishedAt}}</span></li>{{end}}</ul>{{end}}
+  <p class="hint">{{t "confirm.help"}}</p>
+  <div class="actions">
+    <form method="post" action="/podcasts/ajouter" hx-disabled-elt="find button"><input type="hidden" name="adresse" value="{{$p.FeedURL}}"><button class="button primary">{{t "confirm.yes"}}</button></form>
+    <a class="button" href="/podcasts/ajouter">{{t "confirm.cancel"}}</a>
+  </div>
+</section>{{end}}

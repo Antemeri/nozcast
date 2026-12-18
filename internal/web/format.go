@@ -40,6 +40,7 @@ func (w *web) funcs(tr *i18n.Translator, now func() time.Time) template.FuncMap 
 		"numbering": func(e store.Episode) string { return numbering(tr, e) },
 		"modes":     func() any { return downloadModes(tr) },
 		"intervals": func() any { return checkIntervals(tr) },
+		"keeps":     func() []int { return store.KeepChoices },
 		"modeLabel": func(m store.DownloadMode) string {
 			for _, o := range downloadModes(tr) {
 				if o.Mode == m {

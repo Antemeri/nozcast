@@ -16,6 +16,14 @@
   <p class="hint">{{t "edit.schedule.max.help"}}</p>
   <label>{{t "edit.schedule.every"}}<select name="frequence">{{range intervals}}<option value="{{.Minutes}}"{{if eq .Minutes (minutes $p.CheckEvery)}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
   <button class="button primary">{{t "edit.save"}}</button></form></section>
+<section class="panel"><h2>{{t "edit.keep"}}</h2>
+<p class="hint">{{t "edit.keep.help"}}</p>
+{{if not $p.AutoDelete}}<p class="flash flash-error" role="note">{{t "edit.keep.off"}}</p>{{end}}
+{{if ne $p.DownloadMode "auto"}}<p class="hint">{{t "edit.keep.needs_auto"}}</p>{{end}}
+<form method="post" action="/podcasts/{{$p.ID}}/modifier/conservation" hx-disabled-elt="find button">
+  <label>{{t "edit.keep.choice"}}<select name="garder"{{if ne $p.DownloadMode "auto"}} disabled{{end}}>{{range keeps}}<option value="{{.}}"{{if eq . $p.KeepLast}} selected{{end}}>{{if eq . 0}}{{t "keep.all"}}{{else}}{{t "keep.n" .}}{{end}}</option>{{end}}</select></label>
+  <label class="choice"><input type="checkbox" name="ecoutes" value="oui"{{if $p.DeletePlayedOnly}} checked{{end}}{{if ne $p.DownloadMode "auto"}} disabled{{end}}><span><strong>{{t "edit.keep.played"}}</strong><span class="hint">{{t "edit.keep.played.help"}}</span></span></label>
+  <button class="button primary"{{if ne $p.DownloadMode "auto"}} disabled{{end}}>{{t "edit.save"}}</button></form></section>
 {{else if eq $p.Tab "groupes"}}<section class="panel"><h2>{{t "edit.groups.title"}}</h2>
 <p class="hint">{{t "edit.groups.help"}}</p>
 <form method="post" action="/podcasts/{{$p.ID}}/modifier/groupes" hx-disabled-elt="find button">

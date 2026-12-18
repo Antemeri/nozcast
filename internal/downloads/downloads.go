@@ -39,7 +39,7 @@ var (
 )
 
 // Folder is the root folder of all podcasts. Paths given and returned are
-// relative to it. Nothing here ever deletes or replaces an audio file.
+// relative to it. Nothing here replaces an audio file, and none is deleted except by RemoveAudio.
 type Folder struct {
 	root string
 	mu   sync.Mutex // held while a name is chosen and taken
@@ -113,6 +113,8 @@ type episodeFile struct {
 	ImageURL        string     `json:"image_url,omitempty"`
 	ImageFile       string     `json:"image_file,omitempty"`
 	Audio           *AudioFile `json:"audio,omitempty"`
+	// AudioRemovedAt is when the copy was removed by the rule of its podcast that limits the copies.
+	AudioRemovedAt *time.Time `json:"audio_removed_at,omitempty"`
 }
 
 // AudioFile describes a downloaded audio file.
@@ -260,6 +262,35 @@ func (a *Folder) WriteEpisode(base string, e store.Episode, audio *AudioFile, im
 		Link: e.Link, DurationSeconds: e.DurationSeconds, Type: e.Type, Season: e.Season, Number: e.Number,
 		AudioURL: e.EnclosureURL, ImageURL: e.ImageURL, ImageFile: imageFile, Audio: audio,
 	})
+}
+
+// RemoveAudio deletes the audio file of an episode, the one rule of a podcast that keeps only its most recent
+// copies decided on, and nothing else: the metadata, the cover and the snapshots of the feed stay. The metadata
+// says that the audio is gone and when. It refuses any path that is not base plus an audio extension, so that
+// no other file can go through here, and a file that is already gone is not an error.
+func (a *Folder) RemoveAudio(base, audio string, now time.Time) error {
+	ext, found := strings.CutPrefix(audio, base)
+	if !found || base == "" || !filepath.IsLocal(base) || filepath.Clean(base) != base || !slices.Contains(AudioExtensions, ext) {
+		return fmt.Errorf("%q is not an audio file of %q", audio, base)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err := os.Remove(a.Path(audio)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	var meta episodeFile
+	raw, err := os.ReadFile(a.Path(base + ".json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // nothing was written about it
+	} else if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		return fmt.Errorf("metadata of %s: %w", base, err)
+	}
+	removed := now.UTC().Truncate(time.Second)
+	meta.Audio, meta.AudioRemovedAt = nil, &removed
+	return a.writeJSON(base+".json", meta)
 }
 
 // FindAudio returns the audio file downloaded under base, or "".

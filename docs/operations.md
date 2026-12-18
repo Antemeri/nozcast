@@ -73,6 +73,18 @@ NOZCAST_FEED_ALERT_DAYS=3
 
 A feed that has been failing for `NOZCAST_FEED_ALERT_DAYS` days (3 by default) without a single successful check is announced once, and shown as a banner on the home page (even without a notification). The address never appears in the logs. If the message does not arrive, look for "announcement not sent" in the logs: sending is retried about every 15 minutes.
 
+## Limiting the copies of a podcast
+
+Nozcast keeps every episode unless you ask otherwise. A podcast in automatic mode can keep only its N most recent copies (Settings of the podcast, "Scheduling" tab, "Copies kept"; see `docs/features.md`). Nothing is ever deleted unless the server allows it:
+
+```
+NOZCAST_AUTO_DELETE=true
+```
+
+in `.env` (false by default), then `docker compose up -d`. Before turning it on, **back up** the downloads if a copy is all you have: a deleted copy cannot be restored, and cannot be downloaded again when its host no longer has the file (a podcast that disappeared). The rule is applied about once an hour and logs one line per file: `docker compose logs nozcast | grep "audio removed"`.
+
+To stop deleting, set the variable back to `false` (or choose "Keep everything" in the podcast): what is already deleted stays deleted, and the episodes can be downloaded again one by one.
+
 ## Backing up
 
 The downloads folder is self-sufficient: audio, metadata and copies of the feeds are in its subfolders. The accounts, the listening positions, the queue, the tokens and the podcasts without files are only in the database.
@@ -113,7 +125,7 @@ docker compose exec -T nozcast /nozcast check
 
 ## Updating
 
-1. Back up the database: migrations are applied at startup and cannot be undone (migration 0014 adds the language of each account).
+1. Back up the database: migrations are applied at startup and cannot be undone (migration 0015 adds playlists, migration 0016 the rule that limits the copies of a podcast).
 2. Change `NOZCAST_VERSION` in `.env`.
 3. `docker compose up -d --build`
 

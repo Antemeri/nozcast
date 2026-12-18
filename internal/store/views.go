@@ -83,6 +83,8 @@ type EpisodeFilter struct {
 	Season      int    // the season the feed gives, 0 for any
 	Group       int64  // the ID of a group, NoGroup for the episodes in none, 0 for any
 	Queued      bool   // only the play queue, in its order
+	Subscribed  bool   // only the podcasts that are followed
+	Playlist    int64  // only the episodes of this playlist of the user, in its order
 	OldestFirst bool
 	ByListening bool // last listened to first
 	Limit       int  // 0 for no limit
@@ -99,11 +101,13 @@ WITH views AS (
         ELSE 'missing' END AS state,
       CASE WHEN played THEN 'played' WHEN heard > 0 THEN 'in_progress' ELSE 'unplayed' END AS listening_state
     FROM episodes
-    JOIN (SELECT id AS pid, coalesce(nullif(custom_title, ''), title) AS podcast_title, coalesce(slug, '') AS podcast_slug, discovery AS pdiscovery FROM podcasts) ON pid = podcast_id
+    JOIN (SELECT id AS pid, coalesce(nullif(custom_title, ''), title) AS podcast_title, coalesce(slug, '') AS podcast_slug, discovery AS pdiscovery, subscribed AS psubscribed FROM podcasts) ON pid = podcast_id
     LEFT JOIN (SELECT id AS gid, name AS group_name FROM podcast_groups) ON gid = group_id
     LEFT JOIN downloads ON episode_id = id
     LEFT JOIN (SELECT episode_id AS lid, position_seconds AS heard, duration_seconds AS measured, played, updated_at AS listened_at FROM listening WHERE user_id = ?11) ON lid = id
     LEFT JOIN (SELECT episode_id AS qid, place FROM play_queue WHERE user_id = ?11) ON qid = id
+    LEFT JOIN (SELECT episode_id AS iid, place AS item_place FROM playlist_items
+               WHERE playlist_id = ?13 AND playlist_id IN (SELECT id FROM playlists WHERE user_id = ?11)) ON iid = id
 )
 SELECT ` + episodeColumns + `, ` + downloadColumns + `,
        state, podcast_title, podcast_slug, coalesce(heard, 0), coalesce(measured, 0), coalesce(played, 0), listened_at, qid IS NOT NULL,
@@ -111,7 +115,7 @@ SELECT ` + episodeColumns + `, ` + downloadColumns + `,
 FROM views
 WHERE (?1 = 0 OR id = ?1) AND (?2 = 0 OR podcast_id = ?2) AND (?3 = '' OR state = ?3) AND (?4 = '' OR listening_state = ?4)
   AND (?5 = '' OR instr(fold(title), fold(?5)) > 0) AND (NOT ?6 OR qid IS NOT NULL) AND (?9 = 0 OR season = ?9)
-  AND (?10 = 0 OR (?10 = -1 AND group_id IS NULL) OR group_id = ?10)
+  AND (?10 = 0 OR (?10 = -1 AND group_id IS NULL) OR group_id = ?10) AND (NOT ?12 OR psubscribed) AND (?13 = 0 OR iid IS NOT NULL)
   AND (NOT pdiscovery OR ?1 <> 0 OR ?2 <> 0 OR coalesce(heard, 0) > 0 OR qid IS NOT NULL)`
 
 // ListEpisodeViews returns the episodes chosen by a filter, and how many there
@@ -121,6 +125,8 @@ func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []
 	switch {
 	case f.Queued:
 		order = " ORDER BY place"
+	case f.Playlist != 0:
+		order = " ORDER BY item_place"
 	case f.ByListening:
 		order = " ORDER BY listened_at DESC NULLS LAST, id DESC"
 	case f.OldestFirst:
@@ -131,7 +137,7 @@ func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []
 		limit = -1
 	}
 	rows, err := s.db.QueryContext(ctx, episodeViews+order+" LIMIT ?7 OFFSET ?8",
-		f.EpisodeID, f.PodcastID, f.State, f.Listening, strings.TrimSpace(f.Search), f.Queued, limit, f.Offset, f.Season, f.Group, UserID(ctx))
+		f.EpisodeID, f.PodcastID, f.State, f.Listening, strings.TrimSpace(f.Search), f.Queued, limit, f.Offset, f.Season, f.Group, UserID(ctx), f.Subscribed, f.Playlist)
 	if err != nil {
 		return nil, 0, err
 	}

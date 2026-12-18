@@ -29,6 +29,8 @@ func validEnv(t *testing.T) map[string]string {
 
 		"NOZCAST_NOTIFY_URL":      "https://ntfy.example.com/nozcast-alice",
 		"NOZCAST_FEED_ALERT_DAYS": "5",
+
+		"NOZCAST_AUTO_DELETE": "true",
 	}
 }
 
@@ -61,6 +63,8 @@ func TestLoadReadsEveryVariable(t *testing.T) {
 
 		NotifyURL:     "https://ntfy.example.com/nozcast-alice",
 		FeedAlertDays: 5,
+
+		AutoDelete: true,
 	}
 	if got != want {
 		t.Errorf("Load() = %+v, want %+v", got, want)
@@ -77,6 +81,7 @@ func TestLoadDefaults(t *testing.T) {
 	delete(env, "NOZCAST_BACKUP_KEEP")
 	delete(env, "NOZCAST_NOTIFY_URL")
 	delete(env, "NOZCAST_FEED_ALERT_DAYS")
+	delete(env, "NOZCAST_AUTO_DELETE")
 
 	got, err := load(env)
 	if err != nil {
@@ -99,6 +104,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if got.LogLevel != slog.LevelInfo {
 		t.Errorf("LogLevel = %v, want %v", got.LogLevel, slog.LevelInfo)
+	}
+	if got.AutoDelete {
+		t.Error("AutoDelete = true, want it off by default: nothing is deleted unless the owner turns it on")
 	}
 	if got.NotifyURL != "" || got.FeedAlertDays != 3 {
 		t.Errorf("NotifyURL = %q, FeedAlertDays = %d, want no notification and 3 days", got.NotifyURL, got.FeedAlertDays)
@@ -147,6 +155,7 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{"notification address with other scheme", "NOZCAST_NOTIFY_URL", "ftp://ntfy.example.com/topic"},
 		{"no day to wait before an alert", "NOZCAST_FEED_ALERT_DAYS", "0"},
 		{"alert days not a number", "NOZCAST_FEED_ALERT_DAYS", "soon"},
+		{"auto delete not a yes or a no", "NOZCAST_AUTO_DELETE", "sometimes"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

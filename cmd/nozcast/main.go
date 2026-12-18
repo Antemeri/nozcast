@@ -142,6 +142,7 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 		"downloads_dir", cfg.DownloadsDir,
 		"refresh_interval", cfg.RefreshInterval.String(),
 		"backup_keep", cfg.BackupKeep,
+		"auto_delete", cfg.AutoDelete,
 	)
 
 	// The background work stops with the server, whatever makes it stop.
@@ -151,6 +152,7 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 	downloads := downloader.New(db, files, logger, downloader.Options{
 		UserAgent: userAgent(), MinFreeBytes: cfg.MinFreeBytes,
 	})
+	sched.WithAutoDelete(cfg.AutoDelete)
 	if cfg.NotifyURL != "" {
 		sched.WithAlerts(time.Duration(cfg.FeedAlertDays)*24*time.Hour, notify.New(cfg.NotifyURL, userAgent()))
 	}

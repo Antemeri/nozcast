@@ -47,39 +47,47 @@ type handlerFunc func(http.ResponseWriter, *http.Request) (any, error)
 // routes lists the routes as they are in the specification.
 func (a *api) routes() map[string]handlerFunc {
 	return map[string]handlerFunc{
-		"GET /me":                          a.me,
-		"GET /status":                      a.status,
-		"GET /directory":                   a.searchDirectory,
-		"GET /directory/image":             a.directoryImage,
-		"GET /explore":                     a.explore,
-		"GET /explore/episodes":            a.exploreEpisodes,
-		"POST /explore/preview":            a.preview,
-		"GET /podcasts":                    a.listPodcasts,
-		"POST /podcasts":                   a.addPodcast,
-		"GET /podcasts/{id}":               a.getPodcast,
-		"POST /podcasts/{id}/refresh":      a.refresh,
-		"POST /podcasts/{id}/subscribe":    a.subscribe,
-		"POST /podcasts/{id}/unsubscribe":  a.unsubscribe,
-		"POST /podcasts/{id}/activate":     a.subscribe,   // the old name of subscribe
-		"POST /podcasts/{id}/pause":        a.unsubscribe, // the old name of unsubscribe
-		"PATCH /podcasts/{id}/settings":    a.settings,
-		"POST /podcasts/{id}/download-all": a.downloadAll,
-		"GET /podcasts/{id}/groups":        a.listGroups,
-		"GET /podcasts/{id}/cover":         a.cover,
-		"GET /episodes":                    a.listEpisodes,
-		"GET /episodes/{id}":               a.getEpisode,
-		"GET /episodes/{id}/audio":         a.audio,
-		"GET /episodes/{id}/image":         a.image,
-		"GET /episodes/{id}/chapters":      a.chapters,
-		"GET /episodes/{id}/transcript":    a.transcript,
-		"POST /episodes/{id}/download":     a.download,
-		"PUT /episodes/{id}/progress":      a.saveProgress,
-		"GET /progress":                    a.listProgress,
-		"POST /progress":                   a.sendProgress,
-		"GET /queue":                       a.listQueue,
-		"PUT /queue":                       a.replaceQueue,
-		"POST /queue":                      a.enqueue,
-		"DELETE /queue/{id}":               a.dequeue,
+		"GET /me":                                      a.me,
+		"GET /status":                                  a.status,
+		"GET /directory":                               a.searchDirectory,
+		"GET /directory/image":                         a.directoryImage,
+		"GET /explore":                                 a.explore,
+		"GET /explore/episodes":                        a.exploreEpisodes,
+		"POST /explore/preview":                        a.preview,
+		"GET /podcasts":                                a.listPodcasts,
+		"POST /podcasts":                               a.addPodcast,
+		"GET /podcasts/{id}":                           a.getPodcast,
+		"POST /podcasts/{id}/refresh":                  a.refresh,
+		"POST /podcasts/{id}/subscribe":                a.subscribe,
+		"POST /podcasts/{id}/unsubscribe":              a.unsubscribe,
+		"POST /podcasts/{id}/activate":                 a.subscribe,   // the old name of subscribe
+		"POST /podcasts/{id}/pause":                    a.unsubscribe, // the old name of unsubscribe
+		"PATCH /podcasts/{id}/settings":                a.settings,
+		"POST /podcasts/{id}/download-all":             a.downloadAll,
+		"GET /podcasts/{id}/groups":                    a.listGroups,
+		"GET /podcasts/{id}/cover":                     a.cover,
+		"GET /episodes":                                a.listEpisodes,
+		"GET /episodes/{id}":                           a.getEpisode,
+		"GET /episodes/{id}/audio":                     a.audio,
+		"GET /episodes/{id}/image":                     a.image,
+		"GET /episodes/{id}/chapters":                  a.chapters,
+		"GET /episodes/{id}/transcript":                a.transcript,
+		"POST /episodes/{id}/download":                 a.download,
+		"PUT /episodes/{id}/progress":                  a.saveProgress,
+		"GET /progress":                                a.listProgress,
+		"POST /progress":                               a.sendProgress,
+		"GET /queue":                                   a.listQueue,
+		"PUT /queue":                                   a.replaceQueue,
+		"POST /queue":                                  a.enqueue,
+		"DELETE /queue/{id}":                           a.dequeue,
+		"GET /playlists":                               a.listPlaylists,
+		"POST /playlists":                              a.createPlaylist,
+		"GET /playlists/{id}":                          a.getPlaylist,
+		"PATCH /playlists/{id}":                        a.renamePlaylist,
+		"DELETE /playlists/{id}":                       a.deletePlaylist,
+		"PUT /playlists/{id}/episodes":                 a.replacePlaylist,
+		"POST /playlists/{id}/episodes":                a.addToPlaylist,
+		"DELETE /playlists/{id}/episodes/{episode_id}": a.removeFromPlaylist,
 	}
 }
 
@@ -210,10 +218,10 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var feed scheduler.FeedError
 	switch {
 	case errors.As(err, &known):
-	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, library.ErrNoFile),
+	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, library.ErrNoFile),
 		errors.Is(err, library.ErrNoChapters), errors.Is(err, library.ErrNoTranscript):
 		known = httpError{http.StatusNotFound, err.Error()}
-	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings):
+	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName):
 		known = httpError{http.StatusBadRequest, err.Error()}
 	case errors.Is(err, library.ErrNotSubscribed), errors.Is(err, library.ErrStreamOnly):
 		known = httpError{http.StatusConflict, err.Error()}
@@ -288,7 +296,7 @@ func (a *api) status(w http.ResponseWriter, r *http.Request) (any, error) {
 	o, err := a.Overview(r.Context())
 	return statusJSON{
 		Version: a.version, Podcasts: o.Podcasts, Paused: o.Unsubscribed, Unsubscribed: o.Unsubscribed, FeedErrors: o.FeedErrors, counts: countsOf(o.Stats),
-		FreeBytes: o.FreeBytes, DownloadsError: o.DownloadsError,
+		FreeBytes: o.FreeBytes, DownloadsError: o.DownloadsError, AutoDelete: a.Scheduler.AutoDelete(),
 	}, err
 }
 
@@ -401,12 +409,15 @@ func (a *api) settings(w http.ResponseWriter, r *http.Request) (any, error) {
 		DownloadMode      *store.DownloadMode `json:"download_mode"`
 		MaxNewPerCheck    *int                `json:"max_new_per_check"`
 		CheckEveryMinutes *int                `json:"check_every_minutes"`
+		KeepLast          *int                `json:"keep_last"`
+		DeletePlayedOnly  *bool               `json:"delete_played_only"`
+		ConfirmDeletion   bool                `json:"confirm_deletion"`
 	}
 	if err := readStrictJSON(r, &body); err != nil {
 		return nil, err
 	}
 	return a.withPodcast(r, func(p store.Podcast) error {
-		set := store.Settings{Mode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEvery: p.CheckEvery}
+		set := store.Settings{Mode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEvery: p.CheckEvery, KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly}
 		if body.DownloadMode != nil {
 			set.Mode = *body.DownloadMode
 		}
@@ -416,8 +427,47 @@ func (a *api) settings(w http.ResponseWriter, r *http.Request) (any, error) {
 		if body.CheckEveryMinutes != nil {
 			set.CheckEvery = time.Duration(*body.CheckEveryMinutes) * time.Minute
 		}
+		if body.KeepLast != nil {
+			set.KeepLast = *body.KeepLast
+		}
+		if body.DeletePlayedOnly != nil {
+			set.DeletePlayedOnly = *body.DeletePlayedOnly
+		}
+		if err := a.checkKeepRule(r, p, &set, body.KeepLast != nil, body.ConfirmDeletion); err != nil {
+			return err
+		}
 		return a.DB.UpdateSettings(r.Context(), p.ID, set)
 	})
+}
+
+// checkKeepRule settles the rule that limits the copies of a podcast, which only lives in the automatic mode. A rule
+// that would delete audio files now is not accepted until the caller says it agrees: the answer says how many files.
+func (a *api) checkKeepRule(r *http.Request, p store.Podcast, set *store.Settings, asked, agreed bool) error {
+	if set.Mode != store.ModeAuto {
+		if asked && set.KeepLast > 0 {
+			return badRequest("keep_last only applies in the automatic mode")
+		}
+		set.KeepLast = 0
+	}
+	if set.KeepLast == 0 {
+		set.DeletePlayedOnly = false
+	}
+	if !slices.Contains(store.KeepChoices, set.KeepLast) {
+		return fmt.Errorf("%w: keep_last is one of %v", store.ErrInvalidSettings, store.KeepChoices)
+	}
+	if set.KeepLast == 0 || agreed || (set.KeepLast == p.KeepLast && set.DeletePlayedOnly == p.DeletePlayedOnly) {
+		return nil
+	}
+	count, size, err := a.DB.WouldRemove(r.Context(), p.ID, set.KeepLast, set.DeletePlayedOnly, time.Now())
+	if err != nil || count == 0 {
+		return err
+	}
+	files := fmt.Sprintf("%d audio files", count)
+	if count == 1 {
+		files = "1 audio file"
+	}
+	return httpError{http.StatusConflict, fmt.Sprintf(
+		"this rule would delete %s (%d bytes) now or within a week; send \"confirm_deletion\": true with it to agree", files, size)}
 }
 
 // downloadAll asks for the download of all the episodes of a podcast that were not asked for yet.

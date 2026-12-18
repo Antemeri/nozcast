@@ -26,7 +26,7 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 ## Features
 
 - **Subscribe and download.** Add a podcast by its RSS address or import an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
-- **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted automatically.
+- **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted unless you turn on a per-podcast "keep the N most recent" rule, which is off by default and asks for confirmation.
 - **Web player.** Stream or play your downloads, with resume, queue, sleep timer, speed per podcast, chapters and transcripts (Podcasting 2.0).
 - **Android app.** Listening position and queue stay in sync with the server.
 - **Multi-account.** Each person has their own progress and queue, with admin and member roles.
@@ -79,6 +79,7 @@ Settings are environment variables. In Docker, the ones listed in [`deploy/docke
 | `NOZCAST_BACKUP_KEEP` | `7` | Daily database backups kept, `0` turns them off |
 | `NOZCAST_EXPLORE_COUNTRIES` | `fr` | Countries of the charts on the Explore page, comma separated |
 | `NOZCAST_FEED_ALERT_DAYS` | `3` | Days a feed must fail before it is reported |
+| `NOZCAST_AUTO_DELETE` | `false` | `true` lets the podcasts that ask for it keep only their N most recent copies (deletes the oldest audio files, never anything else) |
 | `NOZCAST_NOTIFY_URL` | none | Address that receives a plain-text message when a feed is lost (ntfy, for instance). It is a secret |
 | `NOZCAST_LOG_FORMAT` / `NOZCAST_LOG_LEVEL` | `json` / `info` | |
 

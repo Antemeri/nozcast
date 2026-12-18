@@ -343,3 +343,61 @@ func TestReplaceImageKeepsThePreviousCover(t *testing.T) {
 		t.Errorf("after a refused image: cover = %q, want it unchanged", found)
 	}
 }
+
+func TestRemoveAudioLeavesEverythingElse(t *testing.T) {
+	a := New(t.TempDir())
+	e := store.Episode{Identity: "id1", Title: "T", PublishedAt: noon, EnclosureURL: "https://x.example/a.mp3"}
+	base := must(a.Reserve("pod", e))(t)
+	write(t, a, base+".mp3", "audio")
+	write(t, a, base+".jpg", "cover")
+	if err := a.WriteEpisode(base, e, &AudioFile{File: filepath.Base(base) + ".mp3", Size: 5, SHA256: "abc", DownloadedAt: noon}, filepath.Base(base)+".jpg"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, a, "pod/podcast.json", "{}")
+
+	if err := a.RemoveAudio(base, base+".mp3", noon.Add(time.Hour)); err != nil {
+		t.Fatalf("RemoveAudio() error = %v", err)
+	}
+	if _, err := os.Stat(a.Path(base + ".mp3")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the audio file is still there: %v", err)
+	}
+	for _, kept := range []string{base + ".jpg", base + ".json", "pod/podcast.json"} {
+		if _, err := os.Stat(a.Path(kept)); err != nil {
+			t.Errorf("%s must stay: %v", kept, err)
+		}
+	}
+	m := readJSON(t, a.Path(base+".json"))
+	if m["audio"] != nil || m["audio_removed_at"] == nil || m["identity"] != "id1" || m["audio_url"] != "https://x.example/a.mp3" || m["image_file"] == nil {
+		t.Errorf("metadata = %v, want the same episode without its audio, and when it was removed", m)
+	}
+	if err := a.RemoveAudio(base, base+".mp3", noon); err != nil {
+		t.Errorf("a file already gone is not an error: %v", err)
+	}
+}
+
+func TestRemoveAudioOnlyRemovesTheAudioOfThatEpisode(t *testing.T) {
+	a := New(t.TempDir())
+	base := must(a.Reserve("pod", store.Episode{Identity: "id1", Title: "T", PublishedAt: noon}))(t)
+	other := must(a.Reserve("pod", store.Episode{Identity: "id2", Title: "U", PublishedAt: noon}))(t)
+	write(t, a, other+".mp3", "audio")
+	write(t, a, "pod/podcast.json", "{}")
+	write(t, a, "pod/notes.txt", "mine")
+	outside := filepath.Join(t.TempDir(), "outside.mp3")
+	if err := os.WriteFile(outside, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, bad := range []string{other + ".mp3", "pod/podcast.json", "pod/notes.txt", "../" + filepath.Base(outside), outside, "", base + "/../" + filepath.Base(other) + ".mp3"} {
+		if err := a.RemoveAudio(base, bad, noon); err == nil {
+			t.Errorf("RemoveAudio(%q) = nil, want a refusal", bad)
+		}
+	}
+	for _, kept := range []string{other + ".mp3", "pod/podcast.json", "pod/notes.txt"} {
+		if _, err := os.Stat(a.Path(kept)); err != nil {
+			t.Errorf("%s must stay: %v", kept, err)
+		}
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Errorf("a file outside the downloads folder must stay: %v", err)
+	}
+}

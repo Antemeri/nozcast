@@ -101,6 +101,8 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"GET /podcasts/{id}":    w.podcastPage,
 		"GET /episodes/{id}":    w.episodePage,
 		"GET /file":             w.queuePage,
+		"GET /playlists":        w.playlistsPage,
+		"GET /playlists/{id}":   w.playlistPage,
 		"GET /reglages":         w.settingsPage,
 		"POST /reglages/jetons": w.createToken,
 		"GET /":                 func(http.ResponseWriter, *http.Request) (page, error) { return page{}, errNotFound },
@@ -110,6 +112,10 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	for route, h := range map[string]actionFunc{
 		"POST /episodes/{id}/ecoute":          w.markPlayed,
 		"POST /file":                          w.changeQueue,
+		"POST /playlists/{id}/renommer":       w.renamePlaylist,
+		"POST /playlists/{id}/episodes":       w.changePlaylist,
+		"POST /playlists/{id}/file":           w.playlistToQueue,
+		"POST /episodes/{id}/playlist":        w.addToPlaylist,
 		"POST /reglages/mot-de-passe":         w.changePassword,
 		"POST /reglages/langue":               w.setLanguage,
 		"POST /reglages/jetons/{id}/revoquer": w.revokeToken,
@@ -120,12 +126,14 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 
 	// Only for an administrator: what changes the library, spends the disk or manages the accounts.
 	for route, h := range map[string]pageFunc{
-		"GET /explorer":                        w.explorePage,
-		"GET /podcasts/ajouter":                w.addPage,
-		"GET /podcasts/{id}/modifier":          w.editPage,
-		"GET /telechargements":                 w.downloadsPage,
-		"GET /utilisateurs":                    w.usersPage,
-		"POST /utilisateurs/{id}/mot-de-passe": w.resetUserPassword,
+		"GET /explorer":                            w.explorePage,
+		"GET /podcasts/ajouter":                    w.addPage,
+		"GET /podcasts/{id}/confirmer":             w.confirmPage,
+		"GET /podcasts/{id}/modifier":              w.editPage,
+		"GET /podcasts/{id}/modifier/conservation": w.keepPage,
+		"GET /telechargements":                     w.downloadsPage,
+		"GET /utilisateurs":                        w.usersPage,
+		"POST /utilisateurs/{id}/mot-de-passe":     w.resetUserPassword,
 	} {
 		mux.HandleFunc(route, w.administrator(w.page(h)))
 	}
@@ -151,7 +159,11 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	} {
 		mux.HandleFunc(route, w.administrator(w.action(h)))
 	}
+	mux.HandleFunc("POST /playlists", w.private(w.createPlaylist))
+	mux.HandleFunc("POST /playlists/{id}/supprimer", w.private(w.deletePlaylist))
+	mux.HandleFunc("POST /podcasts/{id}/modifier/conservation", w.administrator(w.saveKeep))
 	mux.HandleFunc("POST /podcasts/ajouter", w.administrator(w.addPodcast))
+	mux.HandleFunc("POST /podcasts/ajouter/apercu", w.administrator(w.lookAtFeed))
 	mux.HandleFunc("POST /explorer/apercu", w.administrator(w.openPreview))
 	mux.HandleFunc("POST /podcasts/{id}/groupes", w.administrator(w.createGroups))
 	mux.HandleFunc("GET /annuaire/image", w.administrator(w.directoryImage))
@@ -218,8 +230,10 @@ func (w *web) explain(r *http.Request, err error) (status int, text string) {
 		return http.StatusBadRequest, tr.T("err.last_admin")
 	case errors.Is(err, store.ErrUserNotFound):
 		return http.StatusNotFound, tr.T("err.not_found")
-	case errors.Is(err, errNotFound), errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound):
+	case errors.Is(err, errNotFound), errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound):
 		return http.StatusNotFound, tr.T("err.not_found")
+	case errors.Is(err, store.ErrPlaylistName):
+		return http.StatusBadRequest, tr.T("err.playlist_name", store.MaxPlaylistName)
 	case errors.Is(err, auth.ErrBadCredentials):
 		return http.StatusForbidden, tr.T("err.bad_credentials")
 	case errors.Is(err, auth.ErrDisabled):

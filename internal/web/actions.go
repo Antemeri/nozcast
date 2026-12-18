@@ -17,16 +17,49 @@ import (
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
-func (w *web) addPodcast(rw http.ResponseWriter, r *http.Request) {
+// refuseAddress shows the page to add a podcast again, with the address and what is wrong with it.
+func (w *web) refuseAddress(rw http.ResponseWriter, r *http.Request, address string, err error) {
+	status, text := w.explain(r, err)
+	w.render(rw, r, status, page{template: "add", Title: translator(r).T("add.title"), Section: "library", Data: form{address, text}})
+}
+
+// feedAddress reads the address of a feed from a form, and checks it looks like one.
+func feedAddress(r *http.Request) (string, error) {
 	address := strings.TrimSpace(r.PostFormValue("adresse"))
-	fail := func(err error) {
-		status, text := w.explain(r, err)
-		w.render(rw, r, status, page{template: "add", Title: translator(r).T("add.title"), Section: "library", Data: form{address, text}})
-	}
 	if u, err := url.Parse(address); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		fail(userErr("err.feed_scheme"))
+		return address, userErr("err.feed_scheme")
+	}
+	return address, nil
+}
+
+// lookAtFeed reads the feed of an address and shows what it is, for the administrator to
+// confirm that it is the right one. Nothing is subscribed to or downloaded yet: the podcast
+// is saved as a preview, like those of Explore.
+func (w *web) lookAtFeed(rw http.ResponseWriter, r *http.Request) {
+	address, err := feedAddress(r)
+	if err != nil {
+		w.refuseAddress(rw, r, address, err)
 		return
 	}
+	if known, err := w.DB.PodcastByFeedURL(r.Context(), address); err == nil && known.Subscribed {
+		w.answer(rw, r, fmt.Sprintf("/podcasts/%d", known.ID), translator(r).T("msg.already_subscribed"), nil)
+		return
+	}
+	p, err := w.Scheduler.Preview(r.Context(), address)
+	if err != nil {
+		w.refuseAddress(rw, r, address, err)
+		return
+	}
+	http.Redirect(rw, r, fmt.Sprintf("/podcasts/%d/confirmer", p.ID), http.StatusSeeOther)
+}
+
+func (w *web) addPodcast(rw http.ResponseWriter, r *http.Request) {
+	address, err := feedAddress(r)
+	if err != nil {
+		w.refuseAddress(rw, r, address, err)
+		return
+	}
+	fail := func(err error) { w.refuseAddress(rw, r, address, err) }
 	before, err := w.DB.PodcastByFeedURL(r.Context(), address)
 	alreadySubscribed := err == nil && before.Subscribed
 	res, err := w.Scheduler.Add(r.Context(), address)
@@ -303,9 +336,13 @@ func (w *web) saveSettings(r *http.Request) (string, error) {
 	if err != nil {
 		return "", refused
 	}
-	err = w.DB.UpdateSettings(r.Context(), p.ID, store.Settings{
+	set := store.Settings{
 		Mode: store.DownloadMode(r.PostFormValue("mode")), MaxNewPerCheck: max, CheckEvery: time.Duration(every) * time.Minute,
-	})
+	}
+	if set.Mode == store.ModeAuto { // the rule that limits the copies only lives in the automatic mode
+		set.KeepLast, set.DeletePlayedOnly = p.KeepLast, p.DeletePlayedOnly
+	}
+	err = w.DB.UpdateSettings(r.Context(), p.ID, set)
 	if errors.Is(err, store.ErrInvalidSettings) {
 		return "", refused
 	}

@@ -33,6 +33,8 @@ type Config struct {
 
 	NotifyURL     string // where to tell that a feed seems gone, a secret; empty: nowhere, the home page shows it anyway
 	FeedAlertDays int    // days a feed has to fail, without a good check, for that
+
+	AutoDelete bool // the rules that limit the copies of a podcast may delete audio files; off by default
 }
 
 // Load builds a Config from getenv, usually os.Getenv.
@@ -92,6 +94,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	check("NOZCAST_FEED_ALERT_DAYS", err)
 
+	cfg.AutoDelete, err = parseSwitch(get("NOZCAST_AUTO_DELETE", "false"))
+	check("NOZCAST_AUTO_DELETE", err)
+
 	if err := errors.Join(errs...); err != nil {
 		return Config{}, err
 	}
@@ -129,6 +134,17 @@ func checkPublicURL(raw string) error {
 }
 
 // parseCount reads a number from 0 to a million, which keeps gigabytes far from overflowing.
+// parseSwitch reads a yes or a no, and nothing else: a typo must not turn a deletion on.
+func parseSwitch(text string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(text)) {
+	case "true", "1", "yes", "on":
+		return true, nil
+	case "false", "0", "no", "off", "":
+		return false, nil
+	}
+	return false, errors.New("must be true or false")
+}
+
 func parseCount(text string) (int, error) {
 	n, err := strconv.Atoi(text)
 	if err != nil || n < 0 || n > 1_000_000 {

@@ -8,7 +8,7 @@ A self-hosted podcast server, designed first to keep a copy of every episode, re
 
 - You are **subscribed** to a podcast or not. Subscribing lists the episodes of the feed without downloading any; after that, the feed is checked regularly. A podcast you unsubscribe from keeps its files, which stay playable.
 - Each podcast has a mode (its "Settings" page): **automatic** (new episodes are downloaded, at most N per check, 3 by default), **manual** (you pick the episodes, or "Download all") or **streaming only**. Its check interval can be set too (30 min to 24 h, or the one of the server).
-- No audio file is ever deleted: there is no limit of episodes to keep and no cleanup. Replacing a cover moves the old one to `previous-covers/`.
+- By default no audio file is ever deleted. The only exception is a rule that you choose per podcast, see "Keeping only the most recent copies" below. Replacing a cover moves the old one to `previous-covers/`.
 - **Seasons and numbers**: shown (discreetly) and filterable only when the feed gives them; nothing is guessed from the titles.
 
 ## Episode groups
@@ -49,6 +49,22 @@ The data comes from the public Apple charts, with no account or key. They change
 The countries are set with `NOZCAST_EXPLORE_COUNTRIES` (`fr` by default, `fr,us` to add the United States). In the API: `GET /explore` (overall chart or one of a `category`) and `GET /explore/episodes`.
 
 ## Feeds that disappear
+
+**Adding a feed by its address:** the form of "Add a podcast" first reads the feed and shows a confirmation page (cover, title, author, number of episodes, the three latest titles, the address), with "Yes, subscribe" or "Cancel". Until you confirm, the podcast is only a preview as above: nothing is followed or downloaded. Subscribing from a search result or from Explore stays one click.
+
+**Playlists:** each account makes its own (Library → Playlists): an ordered list of episodes, with a name of 1 to 60 characters. An episode is added from its page ("Add to a playlist"), reordered or removed on the playlist page, and "Add all to the queue" puts the whole list at the end of the play queue. Deleting a playlist deletes the list only, never an episode or a file; an episode that is in a playlist is never cleaned up as an abandoned preview. In the API: `GET/POST /playlists`, `GET/PATCH/DELETE /playlists/{id}`, `PUT/POST /playlists/{id}/episodes` and `DELETE /playlists/{id}/episodes/{episode_id}`.
+
+**Keeping only the most recent copies (optional, off by default):** a podcast in automatic mode can keep only its 3, 5, 10, 20 or 50 most recent copies ("Copies kept" in its Settings, "Scheduling" tab): every new episode is downloaded, and once there are more copies than that, the oldest **audio files** are deleted (first in, first out). Only the audio goes: the episode stays in the list, with its metadata file, its cover and the snapshots of the feed, and it can be downloaded again while its host still has the file. "Only delete episodes that were already played" limits the deletion to the episodes that someone played to the end; the others stay, whatever their age.
+
+Several guards, because this is the only thing that deletes audio:
+- the server must allow it: `NOZCAST_AUTO_DELETE=true` (false by default; without it the rule is only recorded, nothing is deleted, and `GET /status` says `auto_delete: false`);
+- choosing a rule that would delete files shows how many files and how many bytes first, and asks for confirmation (in the API: `409`, then `confirm_deletion: true`);
+- never an episode that is in anyone's queue or in a playlist, that someone started and did not finish, or whose copy is less than 7 days old;
+- never a podcast you are not subscribed to, or in manual or streaming mode (leaving the automatic mode clears the rule), or whose feed has been failing: the copies may be all that is left;
+- never if the downloads disk is not the right one (the marker file is checked first);
+- each deletion is logged ("audio removed", with the podcast, the episode and the size), at most once an hour.
+
+**Two lists of new episodes on the home page:** "Downloaded" (what the server already has, the default) and "All my subscriptions" (the recent episodes you have not played, from the podcasts you follow, downloaded or not: the others are streamed). The choice is kept in a cookie of the browser for the next visits.
 
 Keeping a copy also means knowing when the source stops. When the feed of a podcast you are subscribed to has been failing for several days without a single successful check (3 days by default, `NOZCAST_FEED_ALERT_DAYS`), the home page shows a banner, reserved to the administrator: "its feed no longer exists" (the server answers 404 or 410) or "no longer answers" (any other failure). The copies already downloaded stay on the server. The `failing_since` field of the podcasts, in the API, gives the date of the first failure.
 

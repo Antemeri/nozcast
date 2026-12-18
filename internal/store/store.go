@@ -44,6 +44,9 @@ type Podcast struct {
 	DownloadMode   DownloadMode
 	MaxNewPerCheck int
 	CheckEvery     time.Duration // 0 for the interval of the server
+	// KeepLast and DeletePlayedOnly are the rule that limits the copies, see Settings.
+	KeepLast         int
+	DeletePlayedOnly bool
 
 	// ETag and LastModified come from the host, see MarkFetched.
 	ETag, LastModified string
@@ -265,14 +268,14 @@ const podcastColumns = `id, feed_url, coalesce(nullif(custom_title, ''), title),
        link, language, image_url, created_at, updated_at, last_fetched_at,
        (SELECT count(*) FROM episodes WHERE podcast_id = podcasts.id),
        etag, last_modified, fetch_failures, last_error, next_fetch_at, subscribed, coalesce(slug, ''),
-       download_mode, max_new_per_check, check_every_minutes, title, description, author, groups_enabled, discovery, failing_since`
+       download_mode, max_new_per_check, check_every_minutes, keep_last, delete_played_only, title, description, author, groups_enabled, discovery, failing_since`
 
 // fields returns the targets to scan podcastColumns into.
 func (p *Podcast) fields() []any {
 	return []any{&p.ID, &p.FeedURL, &p.Title, &p.Description, &p.Author, &p.Link, &p.Language, &p.ImageURL,
 		(*dbTime)(&p.CreatedAt), (*dbTime)(&p.UpdatedAt), (*dbTime)(&p.LastFetchedAt), &p.EpisodeCount,
 		&p.ETag, &p.LastModified, &p.FetchFailures, &p.LastError, (*dbTime)(&p.NextFetchAt), &p.Subscribed, &p.Slug,
-		&p.DownloadMode, &p.MaxNewPerCheck, (*minutes)(&p.CheckEvery), &p.Feed.Title, &p.Feed.Description, &p.Feed.Author, &p.GroupsEnabled, &p.Discovery, (*dbTime)(&p.FailingSince)}
+		&p.DownloadMode, &p.MaxNewPerCheck, (*minutes)(&p.CheckEvery), &p.KeepLast, &p.DeletePlayedOnly, &p.Feed.Title, &p.Feed.Description, &p.Feed.Author, &p.GroupsEnabled, &p.Discovery, (*dbTime)(&p.FailingSince)}
 }
 
 // minutes reads a number of minutes of the database as a duration.

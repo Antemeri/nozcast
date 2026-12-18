@@ -1,0 +1,14 @@
+{{define "content"}}{{$d := .Data}}<header class="top"><h1>{{t "keep.confirm.title"}}</h1></header>
+<section class="panel confirm">
+  <h2><a href="/podcasts/{{$d.Podcast.ID}}">{{$d.Podcast.Title}}</a></h2>
+  <p class="lead">{{n "keep.confirm.lead" $d.Count (size $d.Size)}}</p>
+  <p>{{if $d.PlayedOnly}}{{t "keep.confirm.rule.played" $d.Keep}}{{else}}{{t "keep.confirm.rule" $d.Keep}}{{end}}</p>
+  <p class="hint">{{t "keep.confirm.help"}}</p>
+  {{if not $d.AutoDelete}}<p class="hint">{{t "edit.keep.off"}}</p>{{end}}
+  <div class="actions">
+    <form method="post" action="/podcasts/{{$d.Podcast.ID}}/modifier/conservation" hx-disabled-elt="find button">
+      <input type="hidden" name="garder" value="{{$d.Keep}}">{{if $d.PlayedOnly}}<input type="hidden" name="ecoutes" value="oui">{{end}}<input type="hidden" name="confirmer" value="oui">
+      <button class="button primary">{{t "keep.confirm.yes"}}</button></form>
+    <a class="button" href="/podcasts/{{$d.Podcast.ID}}/modifier?onglet=programmation">{{t "confirm.cancel"}}</a>
+  </div>
+</section>{{end}}

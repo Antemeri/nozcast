@@ -12,8 +12,12 @@
     <span class="card-art">{{template "episode-cover" .}}<progress max="100" value="{{percent .Position .Length}}" aria-hidden="true"></progress></span>
     <span class="card-title">{{.Episode.Title}}</span><span class="meta">{{t "row.left" (remaining .)}}</span></button></li>{{end}}
 </ul></section>{{end}}
-{{if .Data.Fresh}}<section><h2>{{t "home.fresh"}}</h2><ul class="rows">{{range .Data.Fresh}}{{template "row" dict "E" . "Where" ""}}
-{{end}}</ul></section>
+{{if or .Data.Fresh .Data.Podcasts}}<section><h2>{{t "home.fresh"}}</h2>
+<nav class="chips" aria-label="{{t "home.lists"}}"><a href="/?liste=telecharges"{{if eq .Data.List "telecharges"}} aria-current="true"{{end}}>{{t "home.list.downloaded"}}</a><a href="/?liste=tous"{{if eq .Data.List "tous"}} aria-current="true"{{end}}>{{t "home.list.all"}}</a></nav>
+{{if .Data.Fresh}}<ul class="rows">{{range .Data.Fresh}}{{template "row" dict "E" . "Where" ""}}
+{{end}}</ul>
+{{else if eq .Data.List "tous"}}<p class="hint">{{t "home.list.all.empty"}}</p>
+{{else}}<p class="hint">{{t "home.empty.downloaded"}}</p>{{end}}</section>
 {{else if not .Data.Resume}}<section class="empty"><h2>{{t "home.empty.title"}}</h2>
   {{if .Data.Podcasts}}<p>{{t "home.empty.downloaded"}}</p>{{if .Admin}}<a class="button" href="/telechargements">{{t "home.empty.see_downloads"}}</a>{{end}}
   {{else if .Admin}}<p>{{t "home.empty.subscribe"}}</p>

@@ -25,12 +25,35 @@ const perPage = 40
 type homeData struct {
 	Resume   []store.EpisodeView
 	Fresh    []store.EpisodeView
+	List     string // which list of new episodes: listDownloaded or listAll
 	Podcasts []library.Podcast
 	Queued   int
 	Troubled []trouble // for the administrator: the feeds that seem gone
 }
 
 // trouble is a feed that has failed for days.
+// The two lists of new episodes on the home page.
+const (
+	listDownloaded = "telecharges" // what the server already has
+	listAll        = "tous"        // every recent episode of the podcasts that are followed
+)
+
+const listCookie = "nozcast_home"
+
+// homeList says which list of new episodes to show: the one asked for, which is kept for
+// the next visits, or else the one kept, or else the downloaded episodes.
+func homeList(rw http.ResponseWriter, r *http.Request) string {
+	asked := r.URL.Query().Get("liste")
+	if asked == listDownloaded || asked == listAll {
+		http.SetCookie(rw, &http.Cookie{Name: listCookie, Value: asked, Path: "/", MaxAge: 365 * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		return asked
+	}
+	if c, err := r.Cookie(listCookie); err == nil && c.Value == listAll {
+		return listAll
+	}
+	return listDownloaded
+}
+
 type trouble struct {
 	ID    int64
 	Title string
@@ -50,7 +73,12 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 	// What was started is resumed whether it was downloaded or streamed; what is new
 	// is only what the server has already downloaded, the rest being the back catalogue.
 	d.Resume, _ = list(store.EpisodeFilter{Listening: store.InProgress, ByListening: true, Limit: 8})
-	d.Fresh, _ = list(store.EpisodeFilter{Listening: store.Unplayed, State: store.StateDownloaded, Limit: 8})
+	d.List = homeList(rw, r)
+	fresh := store.EpisodeFilter{Listening: store.Unplayed, State: store.StateDownloaded, Limit: 8}
+	if d.List == listAll {
+		fresh = store.EpisodeFilter{Listening: store.Unplayed, Subscribed: true, Limit: 8}
+	}
+	d.Fresh, _ = list(fresh)
 	_, d.Queued = list(store.EpisodeFilter{Queued: true, Limit: 1})
 	if err != nil {
 		return page{}, err
@@ -231,6 +259,9 @@ func (w *web) episodePage(rw http.ResponseWriter, r *http.Request) (page, error)
 		return page{}, err
 	}
 	d := episodeData{View: e}
+	if d.Playlists, err = w.DB.ListPlaylists(r.Context()); err != nil {
+		return page{}, err
+	}
 	// What the feed announces besides the audio is asked for to its host once the rest of the page is there.
 	if e.Episode.ChaptersURL != "" {
 		d.Chapters.Announced = true
@@ -251,6 +282,7 @@ func (w *web) episodePage(rw http.ResponseWriter, r *http.Request) (page, error)
 // episodeData is what the page of an episode shows.
 type episodeData struct {
 	View       store.EpisodeView
+	Playlists  []store.Playlist // those of the person, to add the episode to one
 	Chapters   extra[extras.Chapter]
 	Transcript extra[extras.Segment]
 }
@@ -405,6 +437,33 @@ func (w *web) addPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	return page{template: "add", Title: translator(r).T("add.title"), Section: "library", Data: form{}}, nil
 }
 
+// confirmData is what the administrator sees to check that a feed is the right one.
+type confirmData struct {
+	Podcast library.Podcast
+	Latest  []store.EpisodeView
+}
+
+// confirmPage shows the podcast of an address that was just read, with its latest episodes.
+func (w *web) confirmPage(rw http.ResponseWriter, r *http.Request) (page, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return page{}, err
+	}
+	p, err := w.Podcast(r.Context(), id)
+	if err != nil {
+		return page{}, err
+	}
+	if p.Subscribed { // nothing left to confirm
+		http.Redirect(rw, r, fmt.Sprintf("/podcasts/%d", id), http.StatusSeeOther)
+		return page{}, nil
+	}
+	latest, _, err := w.Episodes(r.Context(), store.EpisodeFilter{PodcastID: id, Limit: 3})
+	if err != nil {
+		return page{}, err
+	}
+	return page{template: "confirm", Title: translator(r).T("confirm.title"), Section: "library", Data: confirmData{p, latest}}, nil
+}
+
 // downloadModes are the choices of the page of settings, with their texts.
 type downloadMode struct {
 	Mode        store.DownloadMode
@@ -441,6 +500,8 @@ type editData struct {
 	Tabs      []choice
 	LocalFeed string
 	Max       int
+	// AutoDelete tells whether this server applies the rule that limits the copies of a podcast.
+	AutoDelete bool
 }
 
 var editTabs = []struct{ key, label string }{{"details", "edit.tab.details"}, {"couverture", "edit.tab.cover"}, {"programmation", "edit.tab.schedule"}, {"groupes", "edit.tab.groups"}}
@@ -450,7 +511,7 @@ func (w *web) editPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	d := editData{Tab: r.URL.Query().Get("onglet"), Max: store.MaxNewPerCheckLimit}
+	d := editData{Tab: r.URL.Query().Get("onglet"), Max: store.MaxNewPerCheckLimit, AutoDelete: w.Scheduler.AutoDelete()}
 	if d.Podcast, err = w.Podcast(r.Context(), id); err != nil {
 		return page{}, err
 	}

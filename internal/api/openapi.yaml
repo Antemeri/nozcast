@@ -31,7 +31,7 @@ tags:
   - name: directory
     description: Search for new podcasts
   - name: listening
-    description: Listening position and queue
+    description: Listening position, queue and playlists
   - name: server
 paths:
   /me:
@@ -380,6 +380,12 @@ paths:
       description: |
         Absent fields do not change. Answers 400 for a refused value or an unknown field,
         and the podcast stays as it was.
+
+        `keep_last` limits the copies kept in the `auto` mode (see `Podcast`). It is cleared when the
+        mode is no longer `auto`, and refused (400) for another mode. A rule that would delete audio
+        files now is answered 409, with how many in `error`, and is only saved when the same request
+        holds `confirm_deletion: true`: the server deletes nothing else, ever. Even then, nothing is
+        deleted unless `auto_delete` of `/status` is true.
       requestBody:
         required: true
         content:
@@ -724,6 +730,145 @@ paths:
       responses:
         "204": { description: Fait }
         default: { $ref: "#/components/responses/Error" }
+  /playlists:
+    get:
+      tags: [listening]
+      operationId: listPlaylists
+      summary: The playlists of the account, the oldest first
+      description: A playlist is a list of episodes that a person puts together; each account has its own.
+      responses:
+        "200":
+          description: The playlists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [playlists]
+                properties:
+                  playlists:
+                    type: array
+                    items: { $ref: "#/components/schemas/Playlist" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [listening]
+      operationId: createPlaylist
+      summary: Create an empty playlist
+      description: The name is 1 to 60 characters, and not one the account already uses (case and accents are ignored); 400 otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "201":
+          description: The playlist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Playlist" }
+        default: { $ref: "#/components/responses/Error" }
+  /playlists/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    get:
+      tags: [listening]
+      operationId: getPlaylist
+      summary: A playlist with its episodes, in order
+      responses:
+        "200":
+          description: The playlist
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Playlist"
+                  - type: object
+                    required: [episodes]
+                    properties:
+                      episodes:
+                        type: array
+                        items: { $ref: "#/components/schemas/Episode" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [listening]
+      operationId: renamePlaylist
+      summary: Rename a playlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "200":
+          description: The playlist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Playlist" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [listening]
+      operationId: deletePlaylist
+      summary: Delete a playlist
+      description: Only the list goes; the episodes and their files stay where they are.
+      responses:
+        "204": { description: Fait }
+        default: { $ref: "#/components/responses/Error" }
+  /playlists/{id}/episodes:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    put:
+      tags: [listening]
+      operationId: replacePlaylist
+      summary: Replace the whole content of a playlist, which also reorders it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [episode_ids]
+              properties:
+                episode_ids:
+                  type: array
+                  items: { type: integer, format: int64 }
+      responses:
+        "204": { description: Fait }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [listening]
+      operationId: addToPlaylist
+      summary: Add an episode at the end of a playlist
+      description: An episode already in the playlist stays where it is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [episode_id]
+              properties:
+                episode_id: { type: integer, format: int64 }
+      responses:
+        "204": { description: Fait }
+        default: { $ref: "#/components/responses/Error" }
+  /playlists/{id}/episodes/{episode_id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      - { name: episode_id, in: path, required: true, schema: { type: integer, format: int64 } }
+    delete:
+      tags: [listening]
+      operationId: removeFromPlaylist
+      summary: Take an episode out of a playlist
+      responses:
+        "204": { description: Fait }
+        default: { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     token:
@@ -745,7 +890,7 @@ components:
   responses:
     Error:
       description: |
-        Failure: 400 invalid request, 401 not authenticated, 403 reserved for administrators, 404 not found,
+        Failure: 400 invalid request, 401 not authenticated, 403 reserved for administrators, 404 not found, 409 the request needs the caller's agreement or conflicts with the state,
         502 host of an episode or directory that does not answer,
         503 downloads folder or database unavailable
       content:
@@ -822,7 +967,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/Counts"
         - type: object
-          required: [version, podcast_count, paused_count, unsubscribed_count, feed_error_count, free_bytes]
+          required: [version, podcast_count, paused_count, unsubscribed_count, feed_error_count, free_bytes, auto_delete]
           properties:
             version: { type: string }
             podcast_count: { type: integer }
@@ -831,6 +976,7 @@ components:
             feed_error_count: { type: integer, description: "Podcasts whose last check failed" }
             free_bytes: { type: integer, format: int64, description: "Free space on the downloads disk" }
             downloads_error: { type: string, description: "Why the downloads folder cannot be used, absent if all is well" }
+            auto_delete: { type: boolean, description: "The server applies the `keep_last` rules of the podcasts (`NOZCAST_AUTO_DELETE`); false by default, then nothing is deleted" }
     DownloadMode:
       type: string
       description: |
@@ -845,11 +991,14 @@ components:
         download_mode: { $ref: "#/components/schemas/DownloadMode" }
         max_new_per_check: { type: integer, minimum: 1, maximum: 50 }
         check_every_minutes: { type: integer, enum: [0, 30, 60, 120, 360, 720, 1440] }
+        keep_last: { type: integer, enum: [0, 3, 5, 10, 20, 50], description: "Copies kept, the most recent; 0 keeps all of them" }
+        delete_played_only: { type: boolean, description: "Beyond the copies kept, only the episodes that were played are deleted" }
+        confirm_deletion: { type: boolean, description: "Agrees that the rule deletes audio files now, see above; not stored" }
     Podcast:
       allOf:
         - $ref: "#/components/schemas/Counts"
         - type: object
-          required: [id, title, description, author, link, language, feed_url, cover_url, paused, subscribed, download_mode, max_new_per_check, check_every_minutes]
+          required: [id, title, description, author, link, language, feed_url, cover_url, paused, subscribed, download_mode, max_new_per_check, check_every_minutes, keep_last, delete_played_only]
           properties:
             id: { type: integer, format: int64 }
             failing_since: { type: string, format: date-time, description: "First failed check of the feed, with no successful check since: the feed may be gone (the copies already downloaded stay on the server). Absent when all is well. See also `last_error`." }
@@ -866,6 +1015,8 @@ components:
             download_mode: { $ref: "#/components/schemas/DownloadMode" }
             max_new_per_check: { type: integer, minimum: 1, maximum: 50, description: "With the `auto` mode: number of new episodes downloaded per check, the most recent ones; the others wait for a request" }
             check_every_minutes: { type: integer, description: "Minutes between two checks of the feed; 0 for the interval of the server" }
+            keep_last: { type: integer, description: "With the `auto` mode: how many of the most recent copies are kept, the oldest audio files being deleted beyond them; 0 keeps all of them. Only the audio file goes: the episode, its metadata and its cover stay, and it can be downloaded again while its host has it. Never an episode that is queued, in a playlist, in progress for anyone, or downloaded less than a week ago, nor while the feed fails. Applied only if `auto_delete` of `/status` is true." }
+            delete_played_only: { type: boolean, description: "With `keep_last`: beyond the copies kept, only the episodes that someone played are deleted" }
             groups_enabled: { type: boolean, description: "The episodes are sorted into groups, see `/podcasts/{id}/groups`" }
             last_checked_at: { type: string, format: date-time }
             last_error: { type: string, description: "Reason of the failure of the last check" }
@@ -914,6 +1065,14 @@ components:
         id: { type: integer }
         name: { type: string }
         is_admin: { type: boolean }
+    Playlist:
+      type: object
+      required: [id, name, episode_count, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        episode_count: { type: integer }
+        created_at: { type: string, format: date-time }
     Group:
       type: object
       required: [id, name, download_mode, episodes]

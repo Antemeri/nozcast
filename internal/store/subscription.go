@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -37,6 +38,11 @@ type Settings struct {
 	Mode           DownloadMode
 	MaxNewPerCheck int           // new episodes downloaded by check, in automatic mode
 	CheckEvery     time.Duration // 0 for the interval of the server
+
+	// KeepLast is how many of the most recent copies are kept in automatic mode, see KeepChoices;
+	// 0 keeps them all. DeletePlayedOnly limits what goes beyond them to the episodes that were played.
+	KeepLast         int
+	DeletePlayedOnly bool
 }
 
 func (s Settings) validate() error {
@@ -45,6 +51,9 @@ func (s Settings) validate() error {
 		return fmt.Errorf("%w: unknown download mode %q", ErrInvalidSettings, s.Mode)
 	case s.MaxNewPerCheck < 1 || s.MaxNewPerCheck > MaxNewPerCheckLimit:
 		return fmt.Errorf("%w: new episodes per check must be from 1 to %d", ErrInvalidSettings, MaxNewPerCheckLimit)
+	}
+	if !slices.Contains(KeepChoices, s.KeepLast) {
+		return fmt.Errorf("%w: cannot keep %d copies", ErrInvalidSettings, s.KeepLast)
 	}
 	for _, every := range CheckIntervals {
 		if s.CheckEvery == every {
@@ -60,8 +69,8 @@ func (s *Store) UpdateSettings(ctx context.Context, podcastID int64, set Setting
 		return err
 	}
 	return s.updatePodcastRow(ctx, podcastID,
-		"UPDATE podcasts SET download_mode = ?, max_new_per_check = ?, check_every_minutes = ? WHERE id = ?",
-		set.Mode, set.MaxNewPerCheck, int(set.CheckEvery/time.Minute))
+		"UPDATE podcasts SET download_mode = ?, max_new_per_check = ?, check_every_minutes = ?, keep_last = ?, delete_played_only = ? WHERE id = ?",
+		set.Mode, set.MaxNewPerCheck, int(set.CheckEvery/time.Minute), set.KeepLast, set.DeletePlayedOnly)
 }
 
 // Details are what the owner may write over what the feed says. An empty field

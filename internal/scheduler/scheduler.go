@@ -34,6 +34,9 @@ type Scheduler struct {
 	alerts      Notifier      // told when a feed seems gone; nil: nobody
 	alertAfter  time.Duration // how long a feed has to fail for that
 	alertsAfter time.Time     // no announcement before this, after one that could not be sent
+
+	autoDelete bool      // the rules that limit the copies of a podcast are applied, see Prune
+	nextPrune  time.Time // not before this
 }
 
 // Notifier tells the owner something in a sentence.
@@ -300,6 +303,11 @@ func (s *Scheduler) Run(ctx context.Context) {
 		case err == nil && lastError != "":
 			lastError = ""
 			s.log.Info("feed checks resumed")
+		}
+		if ctx.Err() == nil && s.pruneDue(s.now()) {
+			if _, err := s.Prune(ctx); err != nil && ctx.Err() == nil {
+				s.log.Error("copies not limited", "error", err)
+			}
 		}
 		select {
 		case <-ctx.Done():

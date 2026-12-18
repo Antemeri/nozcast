@@ -34,6 +34,8 @@ type statusJSON struct {
 	counts
 	FreeBytes      int64  `json:"free_bytes"`
 	DownloadsError string `json:"downloads_error,omitempty"`
+	// AutoDelete tells whether the server applies the rules that limit the copies of the podcasts.
+	AutoDelete bool `json:"auto_delete"`
 }
 
 type podcastJSON struct {
@@ -52,6 +54,8 @@ type podcastJSON struct {
 	DownloadMode      store.DownloadMode `json:"download_mode"`
 	MaxNewPerCheck    int                `json:"max_new_per_check"`
 	CheckEveryMinutes int                `json:"check_every_minutes"`
+	KeepLast          int                `json:"keep_last"`          // copies kept in the automatic mode, the most recent; 0: all
+	DeletePlayedOnly  bool               `json:"delete_played_only"` // beyond them, only the episodes that were played go
 	GroupsEnabled     bool               `json:"groups_enabled"`
 	counts
 	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
@@ -65,7 +69,7 @@ func podcastOf(p library.Podcast) podcastJSON {
 		ID: p.ID, Title: p.Title, Description: p.Description, Author: p.Author, Link: p.Link, Language: p.Language,
 		FeedURL: p.FeedURL, CoverURL: fmt.Sprintf("%s/podcasts/%d/cover", prefix, p.ID), Paused: !p.Subscribed,
 		Subscribed: p.Subscribed, Discovery: p.Discovery, DownloadMode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEveryMinutes: int(p.CheckEvery / time.Minute),
-		GroupsEnabled: p.GroupsEnabled, counts: countsOf(p.Stats), LastError: p.LastError,
+		KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly, GroupsEnabled: p.GroupsEnabled, counts: countsOf(p.Stats), LastError: p.LastError,
 	}
 	if p.Subscribed {
 		j.LastCheckedAt = timeOrNil(p.LastFetchedAt)
