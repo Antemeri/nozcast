@@ -1,0 +1,303 @@
+<resources>
+    <!-- Navigation -->
+    <string name="tab_home">Home</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Recherche -->
+    <string name="search_field">Podcast or episode</string>
+    <string name="search_hint">Search your podcasts and their episodes, find new podcasts, or paste the address of an RSS feed.</string>
+    <string name="search_podcasts">My podcasts</string>
+    <string name="search_episodes">Episodes</string>
+    <string name="search_more">The %1$d most recent of %2$d. Refine your search to see the others.</string>
+    <string name="search_nothing">Nothing found for “%1$s”.</string>
+    <plurals name="search_all_episodes">
+        <item quantity="one">Show %1$d episode</item>
+        <item quantity="other">Show all %1$d episodes</item>
+    </plurals>
+    <string name="search_directory">On Apple Podcasts</string>
+    <string name="search_directory_failed">Apple Podcasts is not responding.</string>
+    <string name="search_hint_member">Search your podcasts and their episodes.</string>
+    <string name="search_add">Add</string>
+    <string name="search_adding">Adding</string>
+    <string name="search_resume">Resume</string>
+    <string name="search_followed">Following</string>
+    <string name="search_added">Podcast added. Your server is downloading the latest episodes.</string>
+    <string name="action_clear">Clear</string>
+
+    <!-- Actions (read by TalkBack when a button only has an icon) -->
+    <string name="action_play">Play</string>
+    <string name="action_play_episode">Play %1$s</string>
+    <string name="action_play_next">Play next</string>
+    <string name="action_resume_at">Resume at %1$s</string>
+    <string name="action_replay">Listen again</string>
+    <string name="action_open_episode">View episode</string>
+    <string name="action_open_podcast">View podcast</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_more">More options</string>
+    <string name="action_share">Share</string>
+    <string name="action_queue">Queue</string>
+    <string name="action_queue_add">Add to queue</string>
+    <string name="action_local_feed">Local RSS feed</string>
+    <string name="action_search_episodes">Search episodes</string>
+    <string name="action_collapse_player">Collapse player</string>
+    <string name="action_open_player">Open player</string>
+    <string name="action_speed">Playback speed: %1$s</string>
+    <string name="action_skip_back">Back %1$d seconds</string>
+    <string name="action_skip_forward">Forward %1$d seconds</string>
+    <string name="playback_progress">Playback progress</string>
+
+    <!-- Filters -->
+    <string name="filter_all">All</string>
+    <string name="filter_all_episodes">All</string>
+    <string name="filter_unplayed">Unplayed</string>
+    <string name="filter_in_progress">In progress</string>
+    <string name="filter_downloaded">Downloaded</string>
+    <string name="filter_empty">Nothing here yet.</string>
+
+    <!-- Loading and errors -->
+    <string name="loading">Loading</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_open_settings">Open settings</string>
+    <string name="error_not_configured_title">Connect your server</string>
+    <string name="error_not_configured">Enter your Nozcast server address and an API token to find your podcasts.</string>
+    <string name="error_unauthorized_title">Token rejected</string>
+    <string name="error_unauthorized">Check the token, or create a new one in the web interface settings.</string>
+    <string name="error_unreachable_title">No connection</string>
+    <string name="error_unreachable">The phone cannot reach the network, or the connection dropped. Check Wi-Fi or mobile data.</string>
+    <string name="error_dns_title">Address not found (DNS)</string>
+    <string name="error_dns">The server name is not recognised. Check its spelling. If it works on 5G but not on your Wi-Fi, your router probably does not know this name locally: use the server\'s IP address, or fix the router\'s DNS.</string>
+    <string name="error_refused_title">Connection refused</string>
+    <string name="error_refused">The server is reached, but nothing listens on this port. Check the port in the address and that Nozcast is running.</string>
+    <string name="error_no_route_title">Server unreachable from this network</string>
+    <string name="error_no_route">No path to this address: wrong IP address, firewall, guest Wi-Fi or VPN. Try mobile data to compare.</string>
+    <string name="local_network_title">Local network access blocked</string>
+    <string name="local_network_body">Android 17 stops apps from reaching devices on your local network, such as a server at home, without your consent. That is why the connection fails on Wi-Fi while it works on 5G.</string>
+    <string name="local_network_refused">Android will not ask again. Open the app settings, then Permissions, and allow nearby devices or the local network.</string>
+    <string name="local_network_allow">Allow local network</string>
+    <string name="local_network_open_settings">Open app settings</string>
+    <string name="error_detail">Technical detail: %1$s</string>
+    <string name="error_timeout_title">Server not responding</string>
+    <string name="error_timeout">It is taking too long to answer. A wrong address or port, or a firewall silently dropping the request, are common causes.</string>
+    <string name="error_insecure_title">Insecure address</string>
+    <string name="error_insecure">Android blocks http addresses. Use an https address.</string>
+    <string name="error_certificate_title">Secure connection failed</string>
+    <string name="error_certificate">The server certificate is not valid, or this server does not use https.</string>
+    <string name="error_not_nozcast_title">This is not a Nozcast server</string>
+    <string name="error_not_nozcast">This address answers, but not as expected. Check that no login page sits in front of it.</string>
+    <string name="error_server_title">Server error</string>
+    <string name="error_server">The server ran into a problem. Its logs will tell more.</string>
+    <string name="error_forbidden_title">Administrators only</string>
+    <string name="error_forbidden">Your account can listen, but not change the library. Ask a server administrator.</string>
+    <string name="error_bad_feed_title">Podcast feed unreadable</string>
+    <string name="error_bad_feed">The server could not read this feed. Check the address, or try again later.</string>
+    <string name="error_address_title">Invalid address</string>
+    <string name="error_token_title">Token missing</string>
+
+    <!-- Settings -->
+    <string name="settings_server">Server</string>
+    <string name="settings_address">Address</string>
+    <string name="settings_address_hint">Example: https://nozcast.example.com</string>
+    <string name="settings_token">API token</string>
+    <string name="settings_token_hint">Create it in the web interface settings.</string>
+    <string name="settings_token_saved_hint">A token is saved. Leave empty to keep it.</string>
+    <string name="settings_connect">Test and save</string>
+    <string name="settings_testing">Testing…</string>
+    <string name="settings_connected">Connected</string>
+    <plurals name="podcast_count">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+
+    <!-- Home -->
+    <!-- The server does not give the first name. -->
+    <string name="greeting_day">Hello %1$s</string>
+    <string name="greeting_evening">Good evening %1$s</string>
+    <string name="greeting_day_plain">Hello</string>
+    <string name="greeting_evening_plain">Good evening</string>
+    <string name="home_resume">Continue listening</string>
+    <string name="home_new_episodes">New episodes</string>
+    <plurals name="new_episodes">
+        <item quantity="one">%1$s, %2$d new</item>
+        <item quantity="other">%1$s, %2$d new</item>
+    </plurals>
+
+    <!-- Episodes and podcasts -->
+    <string name="time_remaining">%1$s left</string>
+    <string name="duration_hours_minutes">%1$d h %2$02d</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="episode_unplayed">Unplayed</string>
+    <string name="episode_played">Played</string>
+    <string name="episode_in_progress">In progress</string>
+    <string name="episode_description">Description</string>
+    <string name="episode_no_description">No description for this episode.</string>
+    <string name="episode_not_downloaded_hint">This episode is not on your server yet, so it cannot be played.</string>
+    <string name="episode_streaming_hint">Not on your server yet: streamed from the podcast site.</string>
+    <string name="episode_not_downloaded">Not downloaded</string>
+    <string name="downloaded_on_server">Downloaded on your server</string>
+    <string name="podcast_all_downloaded">Everything is downloaded on your server</string>
+    <string name="podcast_paused">not subscribed</string>
+    <string name="podcast_menu_feed">Open the RSS feed</string>
+    <string name="podcast_menu_browser">Open in browser</string>
+    <string name="podcast_menu_details">More details</string>
+    <string name="podcast_open_failed">No app can open this link.</string>
+    <string name="podcast_detail_size">Space on the server</string>
+    <string name="podcast_detail_episodes">Episodes</string>
+    <string name="podcast_detail_downloaded">%1$d downloaded</string>
+    <string name="podcast_detail_pending">To download</string>
+    <string name="podcast_detail_failed">Downloads given up</string>
+    <string name="podcast_detail_author">Author</string>
+    <string name="podcast_detail_language">Language</string>
+    <string name="podcast_detail_site">Website</string>
+    <string name="podcast_detail_checked">Feed last checked</string>
+    <string name="podcast_detail_error">Feed last error</string>
+    <string name="podcast_detail_feed">Feed address</string>
+    <string name="podcast_empty_paused">Your server is not following this podcast. Its episodes will show up once an administrator subscribes.</string>
+    <plurals name="downloaded_count">
+        <item quantity="one">%1$d episode downloaded</item>
+        <item quantity="other">%1$d episodes downloaded</item>
+    </plurals>
+    <plurals name="episode_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="to_hear_count">
+        <item quantity="one">%1$d to listen</item>
+        <item quantity="other">%1$d to listen</item>
+    </plurals>
+
+    <!-- Queue -->
+    <string name="action_queue_remove">Remove from queue</string>
+    <string name="action_queue_add_next">Add the following episodes to the queue</string>
+    <string name="action_queue_move">Move %1$s</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
+    <string name="queue_added">Added to queue</string>
+    <string name="queue_removed">Removed from queue</string>
+    <string name="queue_queued">In queue</string>
+    <string name="queue_empty">Nothing after this episode. To add some, tap the three dots next to an episode.</string>
+
+    <!-- Episodes kept on the phone -->
+    <string name="phone_title">On this phone</string>
+    <string name="phone_empty">No episodes here yet. Download some to listen offline.</string>
+    <string name="phone_waiting">Waiting…</string>
+    <string name="phone_percent">%1$d %%</string>
+    <string name="phone_failed">Failed, try again</string>
+    <string name="phone_no_space">Phone full, try again</string>
+    <string name="phone_started">Downloading to this phone</string>
+    <string name="phone_removed">Copy removed from this phone</string>
+    <string name="action_phone_download">Download</string>
+    <string name="action_phone_download_long">Download to this phone</string>
+    <string name="action_phone_cancel">Cancel download</string>
+    <string name="action_phone_remove">Remove from this phone</string>
+    <string name="phone_remove_title">Remove from this phone?</string>
+    <string name="phone_remove_text">Only the copy on this phone is deleted. The episode stays on your server.</string>
+    <string name="action_remove">Remove</string>
+    <string name="size_megabytes">%1$d MB</string>
+    <string name="size_gigabytes">%1$d.%2$d GB</string>
+
+    <!-- Player -->
+    <string name="playback_channel">Now playing</string>
+    <string name="player_loading">Loading…</string>
+    <string name="player_reconnecting">Connection lost. Playback will resume by itself.</string>
+    <string name="player_failed">Can\'t play. Press play to try again.</string>
+    <string name="player_position">%1$s of %2$s</string>
+    <string name="player_up_next">Up next</string>
+    <string name="player_timer_auto">Auto timer · %1$s</string>
+    <string name="player_timer_active">Timer · %1$s</string>
+    <string name="player_timer_inactive">Timer</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="timer_remaining">Timer %1$s</string>
+    <string name="timer_ends_at">Stops around %1$s</string>
+    <string name="timer_ends_at_fade">Stops around %1$s · 30 s fade</string>
+    <string name="timer_fading">Fading out</string>
+    <string name="timer_ends_with_episode">Ends around %1$s</string>
+    <string name="timer_waiting">Ready</string>
+    <string name="timer_waiting_hint">Stops at the end of the episode</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_off_hint">Pick a duration to start it</string>
+    <string name="timer_extend">+5 min</string>
+    <string name="timer_stop">Stop</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_duration">Duration</string>
+    <string name="timer_end_of_episode">End of episode</string>
+    <string name="timer_auto_title">Start on every play</string>
+    <string name="timer_auto_subtitle">During the time range below</string>
+    <string name="timer_shake_title">Shake to extend</string>
+    <string name="timer_shake_subtitle">+10 min, during the last minute or the fade</string>
+    <string name="timer_rewind_title">Rewind 30 s on resume</string>
+    <string name="timer_rewind_subtitle">To find where you fell asleep</string>
+    <string name="timer_from">From</string>
+    <string name="timer_to">To</string>
+    <string name="timer_from_title">Range start</string>
+    <string name="timer_to_title">Range end</string>
+    <string name="search_feed_title">Add this RSS feed</string>
+    <string name="search_feed_hint">Your server reads the feed, then downloads the latest episodes.</string>
+    <string name="search_feed_added">Added to your library</string>
+    <string name="search_feed_open">Open the podcast</string>
+    <string name="settings_server_status">Server status</string>
+    <string name="server_version">Version</string>
+    <string name="server_podcasts">Podcasts</string>
+    <string name="server_paused_count">%1$d not subscribed</string>
+    <string name="server_downloaded">Downloaded</string>
+    <string name="server_downloaded_value">%1$d of %2$d · %3$s</string>
+    <string name="server_pending">To download</string>
+    <string name="server_failed">Abandoned downloads</string>
+    <string name="server_feed_errors">Feeds in error</string>
+    <string name="server_free">Free space</string>
+    <string name="server_problem">Downloads folder unusable</string>
+    <string name="episode_season_number">S%1$d E%2$d</string>
+    <string name="episode_season">Season %1$d</string>
+    <string name="episode_number">Episode %1$d</string>
+    <string name="filter_all_groups">All groups</string>
+    <string name="filter_no_group">No group</string>
+    <string name="podcast_menu_settings">Download settings</string>
+    <string name="podcast_menu_check">Check the feed now</string>
+    <string name="podcast_menu_download_all">Download everything</string>
+    <string name="podcast_menu_unsubscribe">Unsubscribe</string>
+    <string name="podcast_menu_subscribe">Subscribe</string>
+    <string name="podcast_settings_title">Download</string>
+    <string name="podcast_mode_label">New episodes</string>
+    <string name="podcast_mode_auto">Automatic</string>
+    <string name="podcast_mode_manual">Manual</string>
+    <string name="podcast_mode_stream">Streaming</string>
+    <string name="podcast_mode_auto_hint">The server downloads new episodes. Those already in the feed are not.</string>
+    <string name="podcast_mode_manual_hint">Nothing is downloaded on its own: you ask for episodes one by one.</string>
+    <string name="podcast_mode_stream_hint">Nothing is downloaded: episodes stream from their host.</string>
+    <string name="podcast_max_new">New episodes per check</string>
+    <string name="podcast_max_new_hint">The most recent are downloaded, the others wait for your request.</string>
+    <string name="podcast_max_new_less">One fewer</string>
+    <string name="podcast_max_new_more">One more</string>
+    <string name="podcast_check_every">Check the feed</string>
+    <string name="podcast_check_server">Server setting</string>
+    <string name="podcast_check_minutes">%1$d min</string>
+    <string name="podcast_check_hours">%1$d h</string>
+    <string name="podcast_unsubscribe_title">Unsubscribe?</string>
+    <string name="podcast_unsubscribe_text">The server will stop checking the feed and downloading. Episodes already downloaded stay on the server and can still be played.</string>
+    <string name="podcast_download_all_title">Download everything?</string>
+    <string name="podcast_download_all_text">The server will download the episodes it does not have yet (about %1$d). This can take time and space.</string>
+    <string name="podcast_download_all_text_any">The server will download the episodes it does not have yet. This can take time and space.</string>
+    <string name="podcast_download_all_confirm">Download</string>
+    <string name="notice_checked">Feed checked</string>
+    <string name="notice_subscribed">Subscribed</string>
+    <string name="notice_unsubscribed">Unsubscribed</string>
+    <string name="notice_download_none">Nothing more to download</string>
+    <plurals name="notice_download_queued">
+        <item quantity="one">%1$d episode queued for download</item>
+        <item quantity="other">%1$d episodes queued for download</item>
+    </plurals>
+    <string name="episode_chapters">Chapters</string>
+    <string name="action_play_chapter">Play from this chapter</string>
+    <string name="episode_transcript">Transcript</string>
+    <string name="episode_transcript_show">Show the transcript</string>
+    <string name="episode_transcript_failed">The transcript could not be fetched from the podcast host.</string>
+    <string name="episode_transcript_empty">The transcript is empty.</string>
+    <string name="episode_transcript_more">Show more</string>
+</resources>

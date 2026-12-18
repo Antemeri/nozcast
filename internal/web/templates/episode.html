@@ -1,0 +1,43 @@
+{{define "content"}}{{$d := .Data}}{{$e := $d.View}}{{template "halo"}}
+<header class="podcast episode">
+  <span class="podcast-art">{{template "episode-cover" $e}}</span>
+  <div>
+    <p class="author"><a href="/podcasts/{{$e.Episode.PodcastID}}">{{$e.PodcastTitle}}</a></p>
+    <h1>{{$e.Episode.Title}}</h1>
+    <p class="meta"><span>{{day $e.Episode.PublishedAt}}</span>{{with numbering $e.Episode}}<span class="numbering" title="{{t "row.numbering"}}">{{.}}</span>{{end}}{{with $e.GroupName}}<span class="numbering" title="{{t "row.group"}}">{{.}}</span>{{end}}{{with duration $e.Length}}<span>{{.}}</span>{{end}}{{template "state" $e}}{{if $e.Played}}<span>{{t "row.played"}}</span>{{end}}</p>
+    {{if eq $e.Listening "in_progress"}}<progress max="100" value="{{percent $e.Position $e.Length}}" aria-label="{{t "row.progress"}}"></progress><p class="meta"><span class="accent">{{t "row.left" (remaining $e)}}</span></p>{{end}}
+    <div class="actions">
+      {{if $e.Playable}}<button type="button" class="button primary big" {{player $e}}>{{icon "play"}}<span>{{if eq $e.Listening "in_progress"}}{{t "episode.resume"}}{{else}}{{t "episode.listen"}}{{end}}</span></button>
+      <form method="post" action="/file" hx-swap="outerHTML show:none"><input type="hidden" name="episode" value="{{$e.Episode.ID}}">
+        {{if $e.Queued}}<button class="button" name="action" value="retirer">{{icon "check"}}{{t "episode.in_queue"}}</button>{{else}}<button class="button" name="action" value="ajouter">{{icon "queue-add"}}{{t "episode.add_queue"}}</button>{{end}}</form>
+      <form method="post" action="/episodes/{{$e.Episode.ID}}/ecoute" hx-swap="outerHTML show:none"><button class="button" name="ecoute" value="{{if $e.Played}}non{{else}}oui{{end}}">{{if $e.Played}}{{t "episode.mark_unplayed"}}{{else}}{{t "episode.mark_played"}}{{end}}</button></form>
+      {{end}}
+      {{if and $e.CanDownload (or (eq $e.State "missing") (eq $e.State "failed"))}}<form method="post" action="/episodes/{{$e.Episode.ID}}/telecharger" hx-swap="outerHTML show:none"><button class="button{{if not $e.Playable}} primary{{end}}">{{icon "download"}}{{if eq $e.State "failed"}}{{t "episode.retry_download"}}{{else}}{{t "episode.download"}}{{end}}</button></form>{{end}}
+    </div>
+    {{if and $e.Playable (ne $e.State "downloaded")}}<p class="hint stream-note">{{icon "stream"}}<span>{{if or (eq $e.State "pending") (eq $e.State "downloading")}}{{t "episode.stream_waiting"}}{{else}}{{t "episode.stream_note"}}{{end}}</span></p>{{end}}
+    {{if and $e.LastError (ne $e.State "downloaded")}}<p class="form-error">{{$e.LastError}}</p>{{end}}
+  </div>
+</header>
+{{if $d.Chapters.Announced}}{{if or (not $d.Chapters.Asked) $d.Chapters.Failed $d.Chapters.List}}<section id="chapters" class="chapters" aria-labelledby="chapters-title"{{if not $d.Chapters.Asked}} hx-get="/episodes/{{$e.Episode.ID}}?chapitres=1" hx-trigger="load" hx-target="this" hx-select="#chapters" hx-swap="outerHTML" hx-push-url="false" aria-busy="true"{{end}}>
+  <h2 id="chapters-title">{{t "episode.chapters"}}</h2>
+  {{if not $d.Chapters.Asked}}<p class="meta">{{t "episode.chapters.loading"}}</p>
+  {{else if $d.Chapters.Failed}}<p class="flash flash-error" role="alert">{{t "episode.chapters.failed"}}</p>
+  {{else}}<ol class="stamps">{{range $d.Chapters.List}}<li>
+    {{if $e.Playable}}<button type="button" class="stamp" {{player $e}} data-at="{{.Start}}" aria-label="{{t "episode.chapter.listen" (clock .Start) .Title}}">{{clock .Start}}</button>{{else}}<span class="stamp">{{clock .Start}}</span>{{end}}
+    <span class="stamp-text">{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</span></li>{{end}}</ol>{{end}}
+</section>{{end}}{{end}}
+{{if $e.Episode.Description}}<section class="notes"><h2>{{t "episode.description"}}</h2>{{notes $e.Episode.Description}}</section>{{end}}
+{{if $d.Transcript.Announced}}{{if or (not $d.Transcript.Asked) $d.Transcript.Failed $d.Transcript.List}}<section id="transcript" class="transcript" aria-labelledby="transcript-title">
+  <h2 id="transcript-title">{{t "episode.transcript"}}</h2>
+  {{if not $d.Transcript.Asked}}<p class="hint">{{t "episode.transcript.hint"}}</p>
+  <button type="button" class="button" hx-get="/episodes/{{$e.Episode.ID}}?transcription=1" hx-target="#transcript" hx-select="#transcript" hx-swap="outerHTML" hx-push-url="false" hx-disabled-elt="this">{{t "episode.transcript.show"}}</button>
+  {{else if $d.Transcript.Failed}}<p class="flash flash-error" role="alert">{{t "episode.transcript.failed"}}</p>
+  {{else}}<ol class="stamps{{if not $d.Transcript.Timed}} untimed{{end}}">{{range $d.Transcript.List}}<li>
+    {{if and $d.Transcript.Timed $e.Playable}}<button type="button" class="stamp" {{player $e}} data-at="{{.Start}}" aria-label="{{t "episode.transcript.listen" (clock .Start)}}">{{clock .Start}}</button>{{else if $d.Transcript.Timed}}<span class="stamp">{{clock .Start}}</span>{{end}}
+    <span class="stamp-text">{{with .Speaker}}<strong class="speaker">{{.}}</strong> {{end}}{{.Text}}</span></li>{{end}}</ol>{{end}}
+</section>{{end}}{{end}}
+{{if eq $e.State "downloaded"}}<section class="proof"><h2>{{icon "check"}}{{t "episode.copy"}}</h2><dl>
+  <div><dt>{{t "episode.copy.size"}}</dt><dd>{{size $e.Size}}</dd></div><div><dt>{{t "episode.copy.downloaded"}}</dt><dd>{{moment $e.CompletedAt}}</dd></div>
+  <div class="wide"><dt>{{t "episode.copy.file"}}</dt><dd><code>{{$e.AudioPath}}</code></dd></div></dl>
+  {{with $e.LastError}}<p class="hint">{{.}}</p>{{end}}</section>{{end}}
+{{end}}

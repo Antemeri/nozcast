@@ -1,0 +1,16 @@
+# The server runs on Linux and the Android app is developed on Windows: without a rule,
+# Git changes the line endings depending on the machine and the diffs become unreadable.
+# In the repository as in the working folders: always LF, except Windows .bat files.
+* text=auto eol=lf
+*.bat text eol=crlf
+# The scripts and hooks run on Linux, Windows (Git Bash) and GitHub Actions: always LF
+*.sh text eol=lf
+.githooks/* text eol=lf
+
+# Binary files: never touched by Git
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.woff2 binary
+*.jar binary

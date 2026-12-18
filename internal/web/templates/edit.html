@@ -1,0 +1,59 @@
+{{define "content"}}{{$p := .Data}}<header class="top"><div><h1>{{t "edit.title"}}</h1><p class="lead"><a href="/podcasts/{{$p.ID}}">{{$p.Title}}</a>{{if not $p.Subscribed}}{{t "edit.not_subscribed_tag"}}{{end}}</p></div></header>
+<nav class="chips" aria-label="{{t "edit.sections"}}">{{range $p.Tabs}}<a href="{{.URL}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+{{if eq $p.Tab "couverture"}}<section class="panel"><h2>{{t "edit.cover"}}</h2>
+<div class="cover-edit"><span class="podcast-art">{{template "podcast-cover" $p}}</span>
+<form method="post" action="/podcasts/{{$p.ID}}/modifier/couverture" enctype="multipart/form-data" hx-encoding="multipart/form-data" hx-disabled-elt="find button">
+  <label>{{t "edit.cover.upload"}}<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" required></label>
+  <p class="hint">{{t "edit.cover.help"}}</p>
+  <button class="button primary">{{t "edit.cover.change"}}</button></form></div></section>
+{{else if eq $p.Tab "programmation"}}<section class="panel"><h2>{{t "edit.schedule"}}</h2>
+{{if not $p.Subscribed}}<p>{{t "edit.schedule.not_subscribed"}}</p>{{end}}
+<form method="post" action="/podcasts/{{$p.ID}}/modifier/programmation" hx-disabled-elt="find button">
+  <fieldset class="options"><legend>{{t "edit.schedule.episodes"}}</legend>
+    {{range modes}}<label class="choice"><input type="radio" name="mode" value="{{.Mode}}"{{if eq .Mode $p.DownloadMode}} checked{{end}}><span><strong>{{.Label}}</strong><span class="hint">{{.Hint}}</span></span></label>{{end}}
+  </fieldset>
+  <label>{{t "edit.schedule.max"}}<input type="number" name="max" min="1" max="{{$p.Max}}" value="{{$p.MaxNewPerCheck}}" required></label>
+  <p class="hint">{{t "edit.schedule.max.help"}}</p>
+  <label>{{t "edit.schedule.every"}}<select name="frequence">{{range intervals}}<option value="{{.Minutes}}"{{if eq .Minutes (minutes $p.CheckEvery)}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+  <button class="button primary">{{t "edit.save"}}</button></form></section>
+{{else if eq $p.Tab "groupes"}}<section class="panel"><h2>{{t "edit.groups.title"}}</h2>
+<p class="hint">{{t "edit.groups.help"}}</p>
+<form method="post" action="/podcasts/{{$p.ID}}/modifier/groupes" hx-disabled-elt="find button">
+  <label class="choice"><input type="checkbox" name="actif" value="oui"{{if $p.GroupsEnabled}} checked{{end}}><span><strong>{{t "edit.groups.option"}}</strong><span class="hint">{{t "edit.groups.option.help"}}</span></span></label>
+  <button class="button primary">{{t "edit.save"}}</button></form></section>
+{{if $p.GroupsEnabled}}{{if $p.Analyzed}}<section class="panel"><h2>{{t "edit.groups.proposed"}}</h2>
+{{if $p.Proposals}}<p class="hint">{{t "edit.groups.proposed.help"}}</p>
+<form method="post" action="/podcasts/{{$p.ID}}/groupes" hx-disabled-elt="find button">
+  <input type="hidden" name="n" value="{{len $p.Proposals}}">
+  <ul class="proposals">{{range $i, $g := $p.Proposals}}<li>
+    <input type="hidden" name="genre-{{$i}}" value="{{$g.Rule.Kind}}"><input type="hidden" name="valeur-{{$i}}" value="{{$g.Rule.Value}}">
+    <label class="choice"><input type="checkbox" name="garder-{{$i}}" value="oui"><span><strong>{{$g.Name}}</strong> <span class="hint">{{n "count.episodes" $g.Episodes}} · {{ruleLabel $g.Rule}}</span>
+      <span class="hint samples">{{range $j, $t := $g.Samples}}{{if $j}} · {{end}}{{$t}}{{end}}</span></span></label>
+    <label class="rename">{{t "edit.groups.name"}}<input name="nom-{{$i}}" value="{{$g.Name}}" maxlength="60"></label></li>{{end}}</ul>
+  <button class="button primary">{{t "edit.groups.create"}}</button></form>
+{{else}}<p>{{t "edit.groups.nothing" minGroup}}</p>{{end}}</section>{{end}}
+<section class="panel"><h2>{{t "edit.groups.list"}}</h2>
+{{if $p.Groups}}<ul class="groups">{{range $p.Groups}}<li>
+  <form method="post" action="/groupes/{{.ID}}/modifier" hx-disabled-elt="find button">
+    <p><strong>{{.Name}}</strong> <span class="hint">{{n "count.episodes" .Episodes}} · {{ruleLabel .Rule}}</span></p>
+    <label>{{t "edit.groups.name_field"}}<input name="nom" value="{{.Name}}" maxlength="60" required></label>
+    {{$mode := groupMode .}}<label>{{t "edit.groups.mode"}}<select name="mode"><option value=""{{if eq $mode ""}} selected{{end}}>{{t "edit.groups.like_podcast"}}</option>{{range modes}}<option value="{{.Mode}}"{{if eq .Mode $mode}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+    <button class="button primary">{{t "edit.save"}}</button></form>
+  <form method="post" action="/groupes/{{.ID}}/supprimer" hx-confirm="{{t "edit.groups.delete_confirm"}}"><button class="button">{{t "edit.groups.delete"}}</button></form></li>{{end}}</ul>
+{{else}}<p>{{t "edit.groups.none"}}</p>{{end}}
+<div class="actions"><a class="button{{if not $p.Groups}} primary{{end}}" href="/podcasts/{{$p.ID}}/modifier?onglet=groupes&amp;analyser=1">{{t "edit.groups.analyze"}}</a></div>
+<p class="hint">{{t "edit.groups.analyze.help"}}</p></section>{{end}}
+{{else}}<section class="panel"><h2>{{t "edit.details"}}</h2>
+<form method="post" action="/podcasts/{{$p.ID}}/modifier/details" hx-disabled-elt="find button">
+  <label>{{t "edit.details.title"}}<input name="titre" value="{{$p.Title}}" maxlength="200"></label>
+  <label>{{t "edit.details.author"}}<input name="auteur" value="{{$p.Author}}" maxlength="200"></label>
+  <label>{{t "edit.details.feed"}}<input type="url" name="flux" value="{{$p.FeedURL}}" placeholder="https://"></label>
+  <label>{{t "edit.details.description"}}<textarea name="description" rows="6" maxlength="10000">{{$p.Description}}</textarea></label>
+  <p class="hint">{{t "edit.details.help"}}</p>
+  <button class="button primary">{{t "edit.save"}}</button></form></section>
+<details class="about"><summary>{{icon "rss"}}{{t "edit.rss"}}</summary>
+  <p>{{t "edit.rss.help"}}</p>
+  <div class="copy"><input readonly value="{{$p.LocalFeed}}" aria-label="{{t "edit.rss.label"}}"><button type="button" class="button" data-copy>{{t "edit.rss.copy"}}</button></div>
+  <div class="actions"><a class="button" href="{{subscribe $p.LocalFeed}}" hx-boost="false">{{t "edit.rss.open"}}</a>
+  <form method="post" action="/podcasts/{{$p.ID}}/nouvelle-adresse" hx-swap="outerHTML show:none" hx-confirm="{{t "edit.rss.renew_confirm"}}"><button class="button">{{t "edit.rss.renew"}}</button></form></div></details>
+{{end}}{{end}}

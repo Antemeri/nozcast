@@ -1,0 +1,96 @@
+{{/* The logo is decorative: "Nozcast" is always written next to it. */}}
+{{define "mark"}}<img class="brand-mark" src="{{.Assets}}logo.svg" alt="" width="40" height="40">{{end}}
+{{define "layout"}}<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12100D">
+<meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0,"responseHandling":[{"code":"204","swap":false},{"code":"...","swap":true}]}'>
+<title>{{.Title}} | Nozcast</title>
+<link rel="icon" href="{{.Assets}}logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{.Assets}}icon-512.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="{{.Assets}}figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{.Assets}}app.css">
+{{if .User}}<script src="{{.Assets}}htmx.min.js" defer></script>
+<script src="{{.Assets}}app.js" defer></script>{{end}}
+</head>
+{{if .User}}<body data-text="{{pageText}}" hx-boost="true" hx-target="#page" hx-select="#page" hx-swap="outerHTML show:window:top" hx-indicator="#loading">
+<a class="skip" href="#page" hx-boost="false">{{t "layout.skip"}}</a>
+<div id="loading" aria-hidden="true"></div>
+<nav id="nav" aria-label="{{t "nav.main"}}">
+  <a class="brand" href="/" tabindex="-1" aria-hidden="true">{{template "mark" .}}Nozcast</a>
+  <a href="/" data-section="home"><span>{{icon "home"}}</span>{{t "nav.home"}}</a>
+  <a href="/chercher" data-section="search"><span>{{icon "search"}}</span>{{t "nav.search"}}</a>
+  {{if .Admin}}<a href="/explorer" data-section="explore" class="wide-only"><span>{{icon "compass"}}</span>{{t "nav.explore"}}</a>{{end}}
+  <a href="/bibliotheque" data-section="library"><span>{{icon "library"}}</span>{{t "nav.library"}}</a>
+  <a href="/file" data-section="queue" class="wide-only"><span>{{icon "queue"}}</span>{{t "nav.queue"}}</a>
+  {{if .Admin}}<a href="/telechargements" data-section="downloads"><span>{{icon "download"}}</span>{{t "nav.downloads"}}</a>{{end}}
+  <a href="/reglages" data-section="settings"><span>{{icon "settings"}}</span>{{t "nav.settings"}}</a>
+</nav>
+<main id="page" tabindex="-1" hx-history-elt>
+<span id="section" data-name="{{.Section}}" hidden></span>
+{{template "flash" .Flash}}
+{{template "content" .}}
+</main>
+{{template "player" .}}
+</body>{{else}}<body class="outside">
+<main id="page">
+{{template "flash" .Flash}}
+{{template "content" .}}
+</main>
+</body>{{end}}
+</html>
+{{end}}
+
+{{define "flash"}}{{if .Text}}<p class="flash{{if .Error}} flash-error{{end}}" role="{{if .Error}}alert{{else}}status{{end}}">{{.Text}}</p>{{end}}{{end}}
+
+{{define "halo"}}<svg class="halo" aria-hidden="true" viewBox="0 0 600 420" preserveAspectRatio="none"><path d="M90 50C200-10 440 0 540 90c76 68 40 180-30 230-74 52-180 40-270 80C150 440 40 410 14 320-14 220-10 106 90 50Z"/></svg>{{end}}
+
+{{define "cover"}}<span class="cover tint-{{tint .ID}}" aria-hidden="true"><span class="initials">{{initials .Title}}</span>{{if .Image}}<img src="{{.Image}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
+
+{{define "podcast-cover"}}{{template "cover" dict "ID" .ID "Title" .Title "Image" (printf "/api/v1/podcasts/%d/cover?size=small" .ID)}}{{end}}
+
+{{define "episode-cover"}}{{template "cover" dict "ID" .Episode.PodcastID "Title" .PodcastTitle "Image" (printf "/api/v1/episodes/%d/image?size=small" .Episode.ID)}}{{end}}
+
+{{define "state"}}{{if eq .State "downloaded"}}<span class="state state-ok">{{icon "check"}}{{t "state.downloaded"}}</span>
+{{else if eq .State "downloading"}}<span class="state state-busy">{{icon "download"}}{{t "state.downloading"}}</span>
+{{else if and (eq .State "pending") .LastError}}<span class="state state-error" title="{{.LastError}}">{{icon "alert"}}{{t "state.retry" (moment .NextAttemptAt)}}</span>
+{{else if eq .State "pending"}}<span class="state state-wait">{{t "state.pending"}}</span>
+{{else if eq .State "failed"}}<span class="state state-error">{{icon "alert"}}{{t "state.failed"}}</span>
+{{else}}<span class="state state-none">{{t "state.missing"}}</span>{{end}}{{end}}
+
+{{define "play"}}<button type="button" class="play" {{player .}} aria-label="{{t "row.play" .Episode.Title}}">{{icon "play"}}</button>{{end}}
+
+{{define "row"}}{{$e := .E}}<li class="row{{if $e.Played}} is-played{{end}}">
+  <a class="row-cover" href="/episodes/{{$e.Episode.ID}}" tabindex="-1" aria-hidden="true">{{template "episode-cover" $e}}</a>
+  <div class="row-text">
+    <a class="row-title" href="/episodes/{{$e.Episode.ID}}">{{$e.Episode.Title}}</a>
+    <p class="meta">{{if ne .Where "podcast"}}<a href="/podcasts/{{$e.Episode.PodcastID}}">{{$e.PodcastTitle}}</a>{{end}}
+      <span>{{day $e.Episode.PublishedAt}}</span>
+      {{with numbering $e.Episode}}<span class="numbering" title="{{t "row.numbering"}}">{{.}}</span>{{end}}{{with $e.GroupName}}<span class="numbering" title="{{t "row.group"}}">{{.}}</span>{{end}}
+      {{if eq $e.Listening "in_progress"}}<span class="accent">{{t "row.left" (remaining $e)}}</span>{{else}}{{with duration $e.Length}}<span>{{.}}</span>{{end}}{{end}}
+      {{if $e.Played}}<span>{{t "row.played"}}</span>{{end}}
+      {{if ne $e.State "downloaded"}}{{template "state" $e}}{{end}}</p>
+    {{if eq $e.Listening "in_progress"}}<progress max="100" value="{{percent $e.Position $e.Length}}" aria-label="{{t "row.progress"}}"></progress>{{end}}
+  </div>
+  {{if $e.Playable}}
+  <form class="row-more" method="post" action="/file" hx-swap="outerHTML show:none">
+    <input type="hidden" name="episode" value="{{$e.Episode.ID}}">
+    {{if $e.Queued}}<button class="quiet is-on" name="action" value="retirer" aria-label="{{t "row.queue.remove"}}" title="{{t "row.queue.remove"}}">{{icon "check"}}</button>
+    {{else}}<button class="quiet" name="action" value="ajouter" aria-label="{{t "row.queue.add"}}" title="{{t "row.queue.add"}}">{{icon "queue-add"}}</button>{{end}}
+  </form>
+  {{end}}
+  {{if and $e.CanDownload (or (eq $e.State "missing") (eq $e.State "failed"))}}
+  <form method="post" action="/episodes/{{$e.Episode.ID}}/telecharger" hx-swap="outerHTML show:none">
+    <button class="quiet" aria-label="{{if eq $e.State "failed"}}{{t "row.download.retry.label" $e.Episode.Title}}{{else}}{{t "row.download.label" $e.Episode.Title}}{{end}}" title="{{if eq $e.State "failed"}}{{t "row.download.retry"}}{{else}}{{t "row.download.title"}}{{end}}">{{icon "download"}}</button>
+  </form>
+  {{end}}
+  {{if $e.Playable}}{{template "play" $e}}{{end}}
+</li>{{end}}
+
+{{define "episodes"}}{{$where := .Where}}<ul class="rows" id="episodes">
+{{range .Episodes}}{{template "row" dict "E" . "Where" $where}}
+{{end}}{{if .More}}<li class="more"><a class="button" href="{{.More}}" hx-get="{{.More}}" hx-target="closest li" hx-select="#episodes > li" hx-swap="outerHTML" hx-push-url="false">{{t "episodes.more"}}</a></li>{{end}}
+</ul>{{end}}

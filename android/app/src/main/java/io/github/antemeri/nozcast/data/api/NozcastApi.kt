@@ -1,0 +1,99 @@
+package io.github.antemeri.nozcast.data.api
+
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** Routes du serveur utilisées par l'appli. Retrofit écrit le code des requêtes tout seul. */
+interface NozcastApi {
+    /** Le compte du jeton. Un serveur plus ancien répond 404 : l'appli suppose alors un administrateur. */
+    @GET("api/v1/me")
+    suspend fun me(): Me
+
+    @GET("api/v1/status")
+    suspend fun status(): ServerStatus
+
+    @GET("api/v1/podcasts")
+    suspend fun podcasts(): PodcastList
+
+    @GET("api/v1/podcasts/{id}")
+    suspend fun podcast(@Path("id") id: Long): Podcast
+
+    /** S'abonne à un flux. Si le podcast est déjà suivi, le serveur le redonne sans rien changer. */
+    @POST("api/v1/podcasts")
+    suspend fun addPodcast(@Body podcast: NewPodcast): Podcast
+
+    /** S'abonne à un podcast déjà connu du serveur. */
+    @POST("api/v1/podcasts/{id}/subscribe")
+    suspend fun subscribePodcast(@Path("id") id: Long): Podcast
+
+    /** Plus de vérification du flux ni de téléchargement ; ce qui est téléchargé reste. */
+    @POST("api/v1/podcasts/{id}/unsubscribe")
+    suspend fun unsubscribePodcast(@Path("id") id: Long): Podcast
+
+    @POST("api/v1/podcasts/{id}/refresh")
+    suspend fun refreshPodcast(@Path("id") id: Long): Podcast
+
+    @PATCH("api/v1/podcasts/{id}/settings")
+    suspend fun updateSettings(@Path("id") id: Long, @Body settings: PodcastSettings): Podcast
+
+    /** Met dans la file du serveur tous les épisodes pas encore téléchargés. */
+    @POST("api/v1/podcasts/{id}/download-all")
+    suspend fun downloadAll(@Path("id") id: Long): QueuedCount
+
+    @GET("api/v1/podcasts/{id}/groups")
+    suspend fun groups(@Path("id") id: Long): GroupList
+
+    /** Annuaire Apple Podcasts, interrogé par le serveur : l'appli ne parle jamais à Apple. */
+    @GET("api/v1/directory")
+    suspend fun directory(@Query("q") words: String): DirectoryList
+
+    /** Un paramètre null n'est pas envoyé. */
+    @GET("api/v1/episodes")
+    suspend fun episodes(
+        @Query("podcast_id") podcastId: Long? = null,
+        @Query("group_id") groupId: Long? = null,
+        @Query("state") state: String? = null,
+        @Query("listening") listening: String? = null,
+        @Query("search") search: String? = null,
+        @Query("order") order: String? = null,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int = 0,
+    ): EpisodeList
+
+    @GET("api/v1/episodes/{id}")
+    suspend fun episode(@Path("id") id: Long): Episode
+
+    @GET("api/v1/episodes/{id}/chapters")
+    suspend fun chapters(@Path("id") id: Long): ChapterList
+
+    @GET("api/v1/episodes/{id}/transcript")
+    suspend fun transcript(@Path("id") id: Long): TranscriptList
+
+    /** Répond avec les positions retenues : les siennes si elles sont plus récentes. */
+    @POST("api/v1/progress")
+    suspend fun sendProgress(@Body progress: ProgressList): ProgressList
+
+    /** Positions changées depuis cette révision, 0 pour toutes. */
+    @GET("api/v1/progress")
+    suspend fun progressSince(@Query("since") revision: Long): ProgressChanges
+
+    @GET("api/v1/queue")
+    suspend fun queue(): EpisodeList
+
+    /** Ajoute un épisode à la file, ou l'y déplace. */
+    @POST("api/v1/queue")
+    suspend fun enqueue(@Body episode: QueuedEpisode)
+
+    @DELETE("api/v1/queue/{id}")
+    suspend fun dequeue(@Path("id") id: Long)
+
+    /** Remplace toute la file. */
+    @PUT("api/v1/queue")
+    suspend fun replaceQueue(@Body order: QueueOrder)
+}

@@ -1,0 +1,23 @@
+{{define "content"}}<header class="top"><h1>{{t "search.title"}}</h1></header>
+<form class="find find-big" role="search" method="get" action="/chercher" hx-swap="outerHTML show:none">{{icon "search"}}<input type="search" name="q" value="{{.Data.Query}}" placeholder="{{t "search.placeholder"}}" aria-label="{{t "search.label"}}"{{if not .Data.Query}} autofocus{{end}}><button class="button primary">{{t "search.button"}}</button></form>
+{{if .Data.Query}}
+{{with .Data.Podcasts}}<section><h2>{{t "search.library"}}</h2><ul class="shelf">{{range .}}<li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span class="shelf-title">{{.Title}}</span></a></li>{{end}}</ul></section>{{end}}
+{{if .Data.List.Episodes}}<section><h2>{{n "count.episodes" .Data.List.Total}}</h2>{{template "episodes" .Data.List}}</section>{{end}}
+{{with .Data.Directory}}{{if .Show}}<section id="directory" aria-labelledby="directory-title"{{if not .Asked}} hx-get="/chercher?q={{urlquery $.Data.Query}}&amp;annuaire=1" hx-trigger="load" hx-target="this" hx-select="#directory" hx-swap="outerHTML" hx-push-url="false" aria-busy="true"{{end}}>
+  <h2 id="directory-title">{{t "search.directory"}}</h2>
+  {{if not .Asked}}<p class="meta">{{t "search.directory.loading"}}</p>
+  {{else if .Failed}}<p class="flash flash-error" role="alert">{{h "search.directory.failed"}}</p>
+  {{else if .Found}}<ul class="rows">{{range .Found}}<li class="row">
+    <span class="row-cover">{{template "cover" dict "ID" .Tint "Title" .Title "Image" .Picture}}</span>
+    <div class="row-text"><span class="row-title">{{.Title}}</span>
+      <p class="meta">{{with .Author}}<span>{{.}}</span>{{end}}{{with .Genre}}<span>{{.}}</span>{{end}}{{if .Episodes}}<span>{{n "count.episodes" .Episodes}}</span>{{end}}{{if not .Latest.IsZero}}<span>{{t "search.latest" (day .Latest)}}</span>{{end}}</p></div>
+    {{if and .InLibrary (not .Unsubscribed)}}<a class="button small" href="/podcasts/{{.InLibrary}}">{{t "explore.subscribed"}}</a>
+    {{else}}<form method="post" action="/podcasts/ajouter" hx-disabled-elt="find button"><input type="hidden" name="adresse" value="{{.FeedURL}}"><button class="button small primary" aria-label="{{t "explore.subscribe_to" .Title}}">{{t "add.subscribe"}}</button></form>{{end}}
+  </li>{{end}}</ul>
+  <p class="meta">{{t "search.directory.note"}}</p>
+  {{else}}<p>{{h "search.directory.none"}}</p>{{end}}
+</section>{{end}}{{end}}
+{{if and (not .Data.Podcasts) (not .Data.List.Episodes) (not .Data.Directory.Show)}}<section class="empty"><h2>{{t "search.none"}}</h2><p>{{t "search.none.help"}}</p></section>{{end}}
+{{else}}{{if .Admin}}<section class="empty"><h2>{{t "search.start"}}</h2><p>{{t "search.start.help"}}</p><div class="actions"><a class="button primary" href="/explorer">{{t "search.explore"}}</a><a class="button" href="/podcasts/ajouter">{{t "search.add_address"}}</a></div></section>
+{{else}}<section class="empty"><h2>{{t "search.member"}}</h2><p>{{t "search.member.help"}}</p></section>{{end}}
+{{end}}{{end}}

@@ -1,0 +1,13 @@
+{{define "content"}}<div class="door">{{template "halo"}}
+<h1>{{template "mark" .}}Nozcast</h1>
+{{if .Data.Allowed}}<p>{{t "setup.intro"}}</p>
+<form method="post" action="/bienvenue">
+  {{with .Data.Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+  <label>{{t "login.name"}}<input name="nom" value="{{.Data.Name}}" autocomplete="username" autocapitalize="none" required autofocus></label>
+  <label>{{t "login.password"}}<input type="password" name="mot_de_passe" autocomplete="new-password" minlength="10" required aria-describedby="rule"></label>
+  <p class="hint" id="rule">{{t "setup.rule"}}</p>
+  <label>{{t "setup.confirm"}}<input type="password" name="confirmation" autocomplete="new-password" minlength="10" required></label>
+  <button class="button primary">{{t "setup.submit"}}</button>
+</form>
+{{else}}<p>{{h "setup.locked"}}</p>{{end}}
+</div>{{end}}

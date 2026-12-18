@@ -1,0 +1,222 @@
+package io.github.antemeri.nozcast.data.repository
+
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.serialization.Serializable
+import io.github.antemeri.nozcast.data.api.ApiValues
+import io.github.antemeri.nozcast.data.api.DirectoryResult
+import io.github.antemeri.nozcast.data.api.ChapterList
+import io.github.antemeri.nozcast.data.api.Episode
+import io.github.antemeri.nozcast.data.api.GroupList
+import io.github.antemeri.nozcast.data.api.PodcastSettings
+import io.github.antemeri.nozcast.data.api.TranscriptList
+import io.github.antemeri.nozcast.data.api.isSubscribed
+import io.github.antemeri.nozcast.data.api.EpisodeList
+import io.github.antemeri.nozcast.data.api.NewPodcast
+import io.github.antemeri.nozcast.data.api.Podcast
+import io.github.antemeri.nozcast.data.api.ServerAccess
+import io.github.antemeri.nozcast.data.api.ServerClient
+import io.github.antemeri.nozcast.data.api.ServerStatus
+import io.github.antemeri.nozcast.data.api.playable
+import io.github.antemeri.nozcast.settings.ServerConnection
+
+/** Tout ce que montrent l'accueil et la bibliothèque. */
+class Catalog(
+    val server: ServerConnection,
+    val podcasts: List<Podcast>,
+    /** Épisodes commencés, le dernier écouté d'abord. */
+    val inProgress: List<Episode>,
+    /** Derniers épisodes téléchargés et jamais commencés. */
+    val latestUnplayed: List<Episode>,
+)
+
+class PodcastPage(
+    val server: ServerConnection,
+    val podcast: Podcast,
+    /** Épisode lancé par « Lire la suite », s'il y en a un. */
+    val next: Episode?,
+)
+
+// Ce qui est gardé sur le téléphone. Le serveur n'y est pas : il sert déjà à ranger les pages.
+
+@Serializable
+private class SavedCatalog(
+    val podcasts: List<Podcast>,
+    val inProgress: List<Episode>,
+    val latestUnplayed: List<Episode>,
+)
+
+@Serializable
+private class SavedPodcast(val podcast: Podcast, val next: Episode?)
+
+/**
+ * Accès aux podcasts. Les écrans passent par ici et ignorent d'où viennent les données. Chaque
+ * réponse est gardée : les fonctions « saved… » la redonnent sans réseau.
+ */
+class PodcastRepository(
+    private val server: ServerAccess,
+    private val client: ServerClient,
+    private val cache: PageCache,
+) {
+    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Émet quand la liste des podcasts vient de changer, pour que les écrans la relisent. */
+    val changes = _changes.asSharedFlow()
+
+    // coroutineScope + async : les requêtes partent en même temps, et une erreur arrête les autres.
+    suspend fun catalog(): Catalog = server.use { server, api ->
+        coroutineScope {
+            val podcasts = async { api.podcasts().podcasts }
+            val inProgress = async {
+                api.episodes(
+                    listening = ApiValues.IN_PROGRESS, order = ApiValues.LISTENED, limit = 15,
+                ).episodes.filter { it.playable }
+            }
+            val latest = async {
+                api.episodes(
+                    state = ApiValues.DOWNLOADED, listening = ApiValues.UNPLAYED,
+                    order = ApiValues.NEWEST, limit = 200,
+                ).episodes
+            }
+            val saved = SavedCatalog(podcasts.await(), inProgress.await(), latest.await())
+            cache.save(server.key, CATALOG, SavedCatalog.serializer(), saved)
+            saved.on(server)
+        }
+    }
+
+    suspend fun savedCatalog(): Catalog? = server.current().let { server ->
+        cache.find(server.key, CATALOG, SavedCatalog.serializer())?.on(server)
+    }
+
+    private fun SavedCatalog.on(server: ServerConnection) =
+        Catalog(server, podcasts, inProgress, latestUnplayed)
+
+    suspend fun podcast(id: Long): PodcastPage = server.use { server, api ->
+        coroutineScope {
+            val podcast = async { api.podcast(id) }
+            val next = async {
+                suspend fun first(state: String?, listening: String, order: String) = api.episodes(
+                    podcastId = id, state = state, listening = listening, order = order, limit = 1,
+                ).episodes.firstOrNull { it.playable }
+                first(null, ApiValues.IN_PROGRESS, ApiValues.LISTENED)
+                    ?: first(ApiValues.DOWNLOADED, ApiValues.UNPLAYED, ApiValues.OLDEST)
+            }
+            val saved = SavedPodcast(podcast.await(), next.await())
+            cache.save(server.key, "podcast/$id", SavedPodcast.serializer(), saved)
+            PodcastPage(server, saved.podcast, saved.next)
+        }
+    }
+
+    suspend fun savedPodcast(id: Long): PodcastPage? = server.current().let { server ->
+        cache.find(server.key, "podcast/$id", SavedPodcast.serializer())
+            ?.let { PodcastPage(server, it.podcast, it.next) }
+    }
+
+    /** Une page d'épisodes, du plus récent au plus ancien. */
+    suspend fun episodes(
+        podcastId: Long,
+        state: String?,
+        listening: String?,
+        offset: Int,
+        limit: Int,
+        groupId: Long? = null,
+    ): Pair<ServerConnection, EpisodeList> = server.use { server, api ->
+        val page = api.episodes(
+            podcastId = podcastId, groupId = groupId, state = state, listening = listening,
+            order = ApiValues.NEWEST, limit = limit, offset = offset,
+        )
+        if (offset == 0) {
+            cache.save(server.key, listName(podcastId, state, listening, groupId), EpisodeList.serializer(), page)
+        }
+        server to page
+    }
+
+    /** Le début de la liste, tel qu'il a été vu la dernière fois avec ce filtre. */
+    suspend fun savedEpisodes(
+        podcastId: Long,
+        state: String?,
+        listening: String?,
+        groupId: Long? = null,
+    ): Pair<ServerConnection, EpisodeList>? = server.current().let { server ->
+        cache.find(server.key, listName(podcastId, state, listening, groupId), EpisodeList.serializer())
+            ?.let { server to it }
+    }
+
+    /** Épisodes dont le titre contient ce texte, du plus récent au plus ancien. Rien n'est gardé. */
+    suspend fun search(text: String, limit: Int): Pair<ServerConnection, EpisodeList> =
+        server.use { server, api ->
+            server to api.episodes(search = text, order = ApiValues.NEWEST, limit = limit)
+        }
+
+    /** Cherche de nouveaux podcasts dans l'annuaire Apple Podcasts, par le serveur. */
+    suspend fun directory(text: String): Pair<ServerConnection, List<DirectoryResult>> =
+        server.use { server, api -> server to api.directory(text).results }
+
+    /** S'abonne à ce flux. Un podcast connu mais sans abonnement l'est aussi : le serveur s'en charge. */
+    suspend fun follow(feedUrl: String): Podcast = server.use { _, api ->
+        val podcast = api.addPodcast(NewPodcast(feedUrl))
+        val active = if (podcast.isSubscribed) podcast else api.subscribePodcast(podcast.id)
+        _changes.tryEmit(Unit)
+        active
+    }
+
+    /** Se désabonner : le flux n'est plus vérifié, mais ce qui est téléchargé reste. */
+    suspend fun unsubscribe(id: Long): Podcast = server.use { _, api ->
+        api.unsubscribePodcast(id).also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun subscribe(id: Long): Podcast = server.use { _, api ->
+        api.subscribePodcast(id).also { _changes.tryEmit(Unit) }
+    }
+
+    /** Vérifie le flux tout de suite. */
+    suspend fun checkNow(id: Long): Podcast = server.use { _, api ->
+        api.refreshPodcast(id).also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun updateSettings(id: Long, settings: PodcastSettings): Podcast = server.use { _, api ->
+        api.updateSettings(id, settings).also { _changes.tryEmit(Unit) }
+    }
+
+    /** Met en file les épisodes pas encore téléchargés ; rend leur nombre. */
+    suspend fun downloadAll(id: Long): Int = server.use { _, api ->
+        api.downloadAll(id).queued.also { _changes.tryEmit(Unit) }
+    }
+
+    /** Les groupes du podcast, vides s'il n'en a pas. */
+    suspend fun groups(id: Long): GroupList = server.use { server, api ->
+        api.groups(id).also { cache.save(server.key, "podcast/$id/groups", GroupList.serializer(), it) }
+    }
+
+    suspend fun savedGroups(id: Long): GroupList? = server.current().let { server ->
+        cache.find(server.key, "podcast/$id/groups", GroupList.serializer())
+    }
+
+    suspend fun chapters(episodeId: Long): ChapterList = server.use { _, api -> api.chapters(episodeId) }
+
+    suspend fun transcript(episodeId: Long): TranscriptList = server.use { _, api -> api.transcript(episodeId) }
+
+    /** Un épisode seul, avec sa description. */
+    suspend fun episode(id: Long): Pair<ServerConnection, Episode> = server.use { server, api ->
+        val episode = api.episode(id)
+        cache.save(server.key, "episode/$id", Episode.serializer(), episode)
+        server to episode
+    }
+
+    suspend fun savedEpisode(id: Long): Pair<ServerConnection, Episode>? = server.current().let { server ->
+        cache.find(server.key, "episode/$id", Episode.serializer())?.let { server to it }
+    }
+
+    /** Essaie un serveur sans l'enregistrer. */
+    suspend fun test(connection: ServerConnection): ServerStatus = client.api(connection).status()
+
+    private fun listName(podcastId: Long, state: String?, listening: String?, groupId: Long?) =
+        "podcast/$podcastId/episodes/${state.orEmpty()}/${listening.orEmpty()}" +
+            (groupId?.let { "/group$it" } ?: "")
+
+    private companion object {
+        const val CATALOG = "catalog"
+    }
+}

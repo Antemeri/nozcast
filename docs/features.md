@@ -1,0 +1,118 @@
+# Nozcast: features and development notes
+
+A more detailed document than the [README](../README.md).
+
+A self-hosted podcast server, designed first to keep a copy of every episode, readable even without it. You listen in the browser, in any podcast app thanks to the local feeds, and in the Android app (the `android/` folder of this repository).
+
+## Subscriptions and downloads
+
+- You are **subscribed** to a podcast or not. Subscribing lists the episodes of the feed without downloading any; after that, the feed is checked regularly. A podcast you unsubscribe from keeps its files, which stay playable.
+- Each podcast has a mode (its "Settings" page): **automatic** (new episodes are downloaded, at most N per check, 3 by default), **manual** (you pick the episodes, or "Download all") or **streaming only**. Its check interval can be set too (30 min to 24 h, or the one of the server).
+- No audio file is ever deleted: there is no limit of episodes to keep and no cleanup. Replacing a cover moves the old one to `previous-covers/`.
+- **Seasons and numbers**: shown (discreetly) and filterable only when the feed gives them; nothing is guessed from the titles.
+
+## Episode groups
+
+Some podcasts mix several shows (main show, series, specials). In the settings of a podcast, the "Groups" tab offers to sort them:
+
+- It is an **option per podcast**, unchecked by default. Nothing changes for the other podcasts.
+- The "Analyze titles" button reads the titles and **suggests** groups (name, rule, number of episodes, examples). Nothing is created until you tick it, and each group can be renamed. Run again later, the analysis only suggests what is not already in a group.
+- A rule is about the title: a tag in square brackets at the start (`[NBA] …`), a name before a colon or a dash (`Podcast #12: …`), words at the start (`Open line of …`) or at the end (`… | Special`). Case and accents are ignored. An episode is in a single group, the first whose rule matches; the episodes of new checks are sorted into it automatically.
+- Each group follows the mode of its podcast or has its own (automatic, manual, streaming only): this is what makes it possible to download only some groups. "Download this group" requests the episodes of a group, and a streaming group has no download button.
+- Deleting a group, or unchecking the option, touches neither the episodes nor the files.
+- In the API: `groups_enabled` on the podcast, `group` on the episodes, `GET /podcasts/{id}/groups` and the `group_id` filter of `GET /episodes`. Groups are created in the web interface only.
+
+## Languages
+
+The web interface is in French and English. The messages live in `internal/i18n/fr.json` and `en.json` (one flat key → text object each, `%s` for a value, `key.one` / `key.other` for plurals); a test checks that both files have the same keys and placeholders, and that every key used by the templates, the Go code and `app.js` exists. To add a language: add its file, its name in `Supported`, and its choice in the Settings form. The URLs, the API and the names in the files on disk do not change with the language.
+
+## Several accounts
+
+The library (podcasts, episodes, files, groups, local feeds) is shared. Everyone has their own account, API tokens, listening position and queue. Each account also chooses the language of the web interface (**Settings → Language**: automatic, Français or English). "Automatic" follows the language of the browser, and English is used for any other language. The first account is an administrator: it manages the podcasts (adding, subscribing, settings, downloads, directory) and creates the other accounts in **Settings → Users**. A member listens, has their own queue and changes their password, but does not modify the library. Disabling an account stops it from signing in without erasing anything it listened to, and the last active administrator cannot be disabled.
+
+In the API, the token identifies the person: `GET /me` gives their name and `is_admin`. The routes reserved for administrators answer 403 to members.
+
+## Chapters and transcripts (Podcasting 2.0)
+
+When the feed of an episode announces chapters (`<podcast:chapters>`) or a transcript (`<podcast:transcript>`, as WebVTT, SRT, JSON, text or HTML), the episode page shows them: each chapter and each passage of the transcript has its time, which you click to listen from there. **An episode that has none shows nothing.** Nozcast makes no transcript of its own: it only reads the one of the host (speech recognition would need a much more powerful machine).
+
+The file is requested from the host when the episode is opened (the transcript, on a click on "Show the transcript"), then kept in the database: it is not requested again as long as the feed does not change its address. These addresses come from a feed and not from you: the server refuses to connect to itself or to the local network through them. In the API: `has_chapters` and `has_transcript` on the episodes, `GET /episodes/{id}/chapters` and `GET /episodes/{id}/transcript` (404 when there are none).
+
+## Explore: the Apple Podcasts charts
+
+The **Explore** page (reserved to the administrator, like the directory) shows the most popular podcasts of a country, by category (News, Comedy, Technology, Sports, History…), and the chart of the episodes of the moment. Each podcast is followed with a click, or shows "Subscribed" if it is already in the library; subscribing downloads nothing.
+
+The data comes from the public Apple charts, with no account or key. They change slowly: the server asks for them at most every 6 hours (one request per chart, plus one to find the feeds), keeps them in memory, and returns the last known chart when Apple stops answering. Nothing personal goes to Apple.
+
+**Looking and listening without subscribing:** a click on a podcast of Explore opens its **preview**: the server reads the feed, saves the podcast as a "discovery" with the list of its episodes, and opens its page. The episodes are listened to as a stream; nothing is downloaded, the feed is not checked again. A podcast in preview appears neither in the Library, nor on the home page, nor in the search, until you subscribe to it (the episodes you started or put in the queue stay in "Resume" and the queue). Subscribing makes it enter the library. A preview that is never followed stays in the database until you remove it: in Settings, "Clean up previews" removes those older than 7 days and none of whose episodes was listened to, queued or downloaded (the database and the small files of the server, never an audio file: a folder that would hold anything else stays in place). In the API: `POST /explore/preview` and the `discovery` field of the podcasts.
+
+The countries are set with `NOZCAST_EXPLORE_COUNTRIES` (`fr` by default, `fr,us` to add the United States). In the API: `GET /explore` (overall chart or one of a `category`) and `GET /explore/episodes`.
+
+## Feeds that disappear
+
+Keeping a copy also means knowing when the source stops. When the feed of a podcast you are subscribed to has been failing for several days without a single successful check (3 days by default, `NOZCAST_FEED_ALERT_DAYS`), the home page shows a banner, reserved to the administrator: "its feed no longer exists" (the server answers 404 or 410) or "no longer answers" (any other failure). The copies already downloaded stay on the server. The `failing_since` field of the podcasts, in the API, gives the date of the first failure.
+
+If you set `NOZCAST_NOTIFY_URL`, the server also sends a sentence (in English) as a `POST` (plain text) to that address, once per outage: it is the format of [ntfy](https://ntfy.sh), but any address that receives the text will do. The address is a secret (a public ntfy topic can be guessed): it goes neither in the logs nor in the error messages, and stays in `deploy/.env`. If sending fails, it is retried a little later. A successful check resets everything, and a new outage is announced again.
+
+## Starting in development
+
+```bash
+make dev
+```
+
+The first run creates `.env` from `.env.example`. The interface is at the address `NOZCAST_PUBLIC_URL` (`http://localhost:8080`). The first visit, from the local network, offers to create the account. If the password is forgotten:
+
+```bash
+make run ARGS="password"
+```
+
+| Command | Effect |
+| --- | --- |
+| `make dev` | starts the server |
+| `make check` | formatting, `go vet` and tests |
+| `make build VERSION=0.1.0` | builds `bin/nozcast` |
+| `make run ARGS="help"` | lists the commands of Nozcast |
+| `make hooks` | enables the Git guard (once per copy of the repository) |
+| `make scan` | looks for secrets and personal data in all the tracked files |
+
+## Git guard
+
+The repository holds the server (at the root) and the Android app (`android/`). A `pre-commit` hook (`.githooks/`) refuses any commit that contains a secret (token, key, signing password), a real email address, a file that has no business in Git (`.env`, keystore, database, audio, `CLAUDE.md`…) or a file larger than 5 MB. The values found are never shown.
+
+To do once in each copy of the repository (on Windows, where `make` does not exist, use the `git` command):
+
+```bash
+make hooks
+```
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The personal words to block (domain, first name, paths…) are not in the repository: everyone puts them in `.git/forbidden-terms`, one word per line, case ignored. `make hooks-test` checks the hook; GitHub Actions replays the tests and the scan on each push (`.github/workflows/`).
+
+## Code layout
+
+| Folder | Role |
+| --- | --- |
+| `cmd/nozcast` | entry point and commands |
+| `internal/config` | `NOZCAST_…` variables |
+| `internal/store` | SQLite, migrations, queries |
+| `internal/feeds` | fetching and reading feeds, OPML |
+| `internal/downloads` | layout on disk, metadata, reading the files |
+| `internal/downloader` | download queue |
+| `internal/scheduler` | periodic feed checks, previews, announcing failing feeds |
+| `internal/notify` | sending a sentence to the notification address (ntfy or other) |
+| `internal/backup` | daily backup of the database, with rotation |
+| `internal/library` | what the API and the web share; rebuilding and checking the downloaded files |
+| `internal/directory` | searching for new podcasts in the Apple Podcasts directory |
+| `internal/extras` | reading the chapters and transcripts announced by the feeds (Podcasting 2.0) |
+| `internal/relay` | streaming: relays the audio of an episode not yet downloaded |
+| `internal/localrss` | local RSS feeds |
+| `internal/api` | REST API, described in `openapi.yaml` |
+| `internal/web` | web interface: listening and management |
+| `internal/i18n` | the messages of the interface in French and English (`fr.json`, `en.json`) |
+| `internal/auth` | accounts, sessions, API tokens |
+| `internal/absimport` | Audiobookshelf import |
+
+Going to production, backup and restore: [operations.md](operations.md).

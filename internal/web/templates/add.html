@@ -1,0 +1,12 @@
+{{define "content"}}<header class="top"><h1>{{t "add.title"}}</h1></header>
+<section class="panel"><h2>{{t "add.rss"}}</h2>
+<p>{{h "add.find"}}</p>
+<form method="post" action="/podcasts/ajouter" hx-disabled-elt="find button">
+  {{with .Data.Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+  <label>{{t "add.address"}}<input type="url" name="adresse" value="{{.Data.Name}}" placeholder="https://" required autofocus></label>
+  <button class="button primary">{{t "add.subscribe"}}</button></form></section>
+<section class="panel"><h2>{{t "add.opml"}}</h2>
+<p>{{t "add.opml.help"}}</p>
+<form method="post" action="/podcasts/importer" enctype="multipart/form-data" hx-encoding="multipart/form-data" hx-disabled-elt="find button">
+  <label>{{t "add.opml.file"}}<input type="file" name="fichier" accept=".opml,.xml,text/xml" required></label>
+  <button class="button">{{t "add.opml.import"}}</button></form></section>{{end}}

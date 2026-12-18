@@ -1,0 +1,135 @@
+<p align="center">
+  <img src="internal/web/static/logo.svg" alt="" width="88">
+</p>
+
+<h1 align="center">Nozcast</h1>
+
+<p align="center">
+  <strong>A self-hosted podcast server, with an Android app.</strong><br>
+  Podcasts can vanish overnight. Keep yours.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Antemeri/nozcast/actions/workflows/server.yml"><img alt="CI" src="https://github.com/Antemeri/nozcast/actions/workflows/server.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-A9BC8E.svg"></a>
+  <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-E58B64.svg">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="The Nozcast home page: podcasts, episodes to resume, new episodes and the player" width="100%">
+</p>
+
+## What it does
+
+Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their episodes to your own disk, and lets you listen to them from a browser or an Android app. If a podcast disappears, or its host goes away, your copy is still there, in plain folders you can read without the server.
+
+## Features
+
+- **Subscribe and download.** Add a podcast by its RSS address or import an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
+- **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted automatically.
+- **Web player.** Stream or play your downloads, with resume, queue, sleep timer, speed per podcast, chapters and transcripts (Podcasting 2.0).
+- **Android app.** Listening position and queue stay in sync with the server.
+- **Multi-account.** Each person has their own progress and queue, with admin and member roles.
+- **Discover.** Search the Apple Podcasts directory, browse its charts, and preview a podcast before subscribing.
+- **Feed alerts.** A warning, and an optional notification, when a feed stops answering.
+- **Audiobookshelf import.** Copy an existing podcast library instead of starting over.
+- **REST API.** Described in an [OpenAPI file](internal/api/openapi.yaml).
+- **Small to run.** One static binary, SQLite, a minimal Docker image and a daily database backup.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/podcast.png" alt="A podcast page with its episodes"></td>
+    <td width="50%"><img src="docs/screenshots/player.png" alt="The full-screen player with the queue"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/downloads.png" alt="The downloads page"></td>
+    <td align="center"><img src="docs/screenshots/mobile.png" alt="The home page on a phone" width="48%"></td>
+  </tr>
+</table>
+
+The podcasts in these screenshots are made up.
+
+## Quick start
+
+Nozcast runs in Docker behind the reverse proxy of your choice.
+
+```bash
+git clone https://github.com/Antemeri/nozcast.git
+cd nozcast/deploy
+cp .env.example .env        # then edit it: public URL, and the two folders below
+docker compose up -d --build
+```
+
+In `deploy/.env`, `NOZCAST_DATA` is a folder on a **local disk** (it holds the SQLite database, never put it on a network share) and `NOZCAST_DOWNLOADS` is where the episodes go. Both must exist, and be writable by `NOZCAST_USER`. The first time, open the server address from your local network to create the admin account.
+
+Health check: `/healthz`. Backups, restore and updates are covered in the [operations guide](docs/operations.md).
+
+### Settings
+
+Settings are environment variables. In Docker, the ones listed in [`deploy/docker-compose.yml`](deploy/docker-compose.yml) can be set in `deploy/.env`.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `NOZCAST_PUBLIC_URL` | required | Public address of the server, without a trailing slash |
+| `NOZCAST_DATA_DIR` | required | Folder of the SQLite database (local disk) |
+| `NOZCAST_DOWNLOADS_DIR` | required | Folder of the downloaded episodes (must exist) |
+| `NOZCAST_ADDR` | `:8080` | Listen address |
+| `NOZCAST_REFRESH_INTERVAL` | `1h` | How often feeds are checked (5 minutes at least) |
+| `NOZCAST_MIN_FREE_GB` | `10` | Downloads pause below this much free space |
+| `NOZCAST_BACKUP_KEEP` | `7` | Daily database backups kept, `0` turns them off |
+| `NOZCAST_EXPLORE_COUNTRIES` | `fr` | Countries of the charts on the Explore page, comma separated |
+| `NOZCAST_FEED_ALERT_DAYS` | `3` | Days a feed must fail before it is reported |
+| `NOZCAST_NOTIFY_URL` | none | Address that receives a plain-text message when a feed is lost (ntfy, for instance). It is a secret |
+| `NOZCAST_LOG_FORMAT` / `NOZCAST_LOG_LEVEL` | `json` / `info` | |
+
+## How files are stored
+
+Downloads stay readable without Nozcast. If you lose the database, it can be rebuilt from the disk.
+
+```
+downloads/
+└── l-heure-du-phare/
+    ├── podcast.json                 # podcast metadata
+    ├── cover.jpg
+    ├── feed-snapshots/              # dated copies of the original feed
+    └── 2026/
+        ├── 2026-12-17 - La tempête de jeudi.mp3
+        └── 2026-12-17 - La tempête de jeudi.json   # episode metadata
+```
+
+## Build from source
+
+You need Go 1.27 or newer. There is no C dependency.
+
+```bash
+make dev                      # first run creates .env from .env.example, then starts the server on :8080
+make check                    # gofmt, go vet and the tests
+make build VERSION=0.1.0      # static binary in bin/nozcast
+```
+
+Built with Go and its standard library, SQLite (pure Go, no CGO), `html/template` and [htmx](https://htmx.org). The web interface is embedded in the binary. The code is split into small packages under `internal/`, one per job (feeds, downloads, scheduler, store, API, web…).
+
+## Android app
+
+The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. It is a work in progress and there is no prebuilt APK yet.
+
+## How it's made
+
+Nozcast is vibe-coded: written almost entirely by Claude, directed by a sysadmin who isn't a developer. It has a real test suite and documented design choices, but no experienced developer has reviewed it line by line. Keep backups, read the code before exposing it to the internet, and feel free to open an issue or a pull request.
+
+## Status
+
+Nozcast is young. It works, but expect rough edges.
+
+- The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is French only for now.
+- Search and charts call Apple's public APIs. Nothing else leaves your server except requests to the podcast hosts and, if you set one, the notification address. There is no telemetry.
+- It is meant to sit behind a reverse proxy that provides HTTPS.
+- Syncing progress with other podcast apps (gPodder) is not done.
+
+## Contributing
+
+Issues and pull requests are welcome. Run `make check` before sending a change, and `make hooks` once per clone: it enables a pre-commit check that blocks secrets and personal information. More notes for contributors (features in detail, code layout, the Git guard) are in [`docs/features.md`](docs/features.md).
+
+## License
+
+[MIT](LICENSE). The bundled Figtree font and htmx keep their own licenses, in [`internal/web/static/`](internal/web/static/).

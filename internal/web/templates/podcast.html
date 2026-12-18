@@ -1,0 +1,39 @@
+{{define "content"}}{{$p := .Data}}{{template "halo"}}
+<header class="podcast">
+  <span class="podcast-art">{{template "podcast-cover" $p}}</span>
+  <div>
+    <h1>{{$p.Title}}</h1>
+    {{with $p.Author}}<p class="author">{{.}}</p>{{end}}
+    <p class="meta"><span>{{n "count.episodes" $p.Stats.Episodes}}</span>{{if $p.Stats.ToHear}}<span>{{t "podcast.to_hear" $p.Stats.ToHear}}</span>{{end}}
+      {{if $p.Subscribed}}<span>{{modeLabel $p.DownloadMode}}</span>{{else if $p.Discovery}}<span class="state state-wait">{{t "podcast.preview"}}</span>{{else}}<span class="state state-wait">{{t "podcast.not_subscribed"}}</span>{{end}}</p>
+    {{if $p.Discovery}}<p class="hint">{{t "podcast.preview.help"}}</p>{{end}}
+    {{if $p.Stats.Episodes}}<p class="meta">{{if eq $p.Stats.Downloaded $p.Stats.Episodes}}<span class="state state-ok">{{icon "check"}}{{t "podcast.all_downloaded"}}</span>
+      {{else}}<span class="state {{if $p.Stats.Downloaded}}state-ok{{else}}state-none{{end}}">{{n "podcast.downloaded" $p.Stats.Downloaded}}</span>
+      {{if $p.Stats.Pending}}<span class="state state-busy">{{t "podcast.pending" $p.Stats.Pending}}</span>{{end}}
+      {{if $p.Stats.Failed}}<span class="state state-error">{{t "podcast.failed" $p.Stats.Failed}}</span>{{end}}{{end}}</p>{{end}}
+    {{if $p.LastError}}<p class="form-error">{{t "podcast.last_error" $p.LastError (moment $p.NextFetchAt)}}</p>{{end}}
+    <div class="actions">
+      {{with $p.Next}}<button type="button" class="button primary big" {{player .}}>{{icon "play"}}<span>{{if eq .Listening "in_progress"}}{{t "episode.resume"}}{{else}}{{t "episode.listen"}}{{end}}</span></button>{{end}}
+      {{if $.Admin}}
+      {{if $p.Subscribed}}<form method="post" action="/podcasts/{{$p.ID}}/verifier" hx-swap="outerHTML show:none" hx-disabled-elt="find button"><button class="button">{{icon "refresh"}}{{t "podcast.check"}}</button></form>
+      {{if and $p.Stats.Missing (or (ne $p.DownloadMode "stream") $p.Groups)}}<form method="post" action="/podcasts/{{$p.ID}}/tout-telecharger" hx-swap="outerHTML show:none" hx-disabled-elt="find button" hx-confirm="{{t "podcast.download_all.confirm" $p.Stats.Missing}}"><button class="button">{{icon "download"}}{{t "podcast.download_all"}}</button></form>{{end}}
+      {{if $p.Group}}<form method="post" action="/podcasts/{{$p.ID}}/tout-telecharger" hx-swap="outerHTML show:none" hx-disabled-elt="find button" hx-confirm="{{t "podcast.download_group.confirm"}}"><input type="hidden" name="groupe" value="{{$p.Group}}"><button class="button">{{icon "download"}}{{t "podcast.download_group"}}</button></form>{{end}}
+      <form method="post" action="/podcasts/{{$p.ID}}/desabonner" hx-swap="outerHTML show:none"><button class="button">{{t "podcast.unsubscribe"}}</button></form>
+      {{else}}<form method="post" action="/podcasts/{{$p.ID}}/abonner" hx-swap="outerHTML show:none" hx-disabled-elt="find button"><button class="button primary">{{t "add.subscribe"}}</button></form>{{end}}
+      <a class="button" href="/podcasts/{{$p.ID}}/modifier">{{t "podcast.settings"}}</a>
+      {{end}}
+    </div>
+  </div>
+</header>
+{{if $p.Description}}<details class="about"><summary>{{t "podcast.about"}}</summary><div class="notes">{{notes $p.Description}}</div>
+  <p class="meta">{{if $p.Subscribed}}<span>{{t "podcast.feed_checked" (moment $p.LastFetchedAt)}}</span>{{end}}</p></details>{{end}}
+{{if $p.Stats.Episodes}}<section>
+  <div class="toolbar"><nav class="chips" aria-label="{{t "podcast.filter"}}">{{range $p.Filters}}<a href="{{.URL}}" hx-swap="outerHTML show:none"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  {{if or $p.Seasons $p.Groups}}<form class="season" method="get" action="/podcasts/{{$p.ID}}" hx-trigger="change" hx-swap="outerHTML show:none">
+    {{if $p.Filter}}<input type="hidden" name="filtre" value="{{$p.Filter}}">{{end}}{{if $p.Search}}<input type="hidden" name="q" value="{{$p.Search}}">{{end}}
+    {{if $p.Seasons}}<label><span class="hidden">{{t "podcast.season"}}</span><select name="saison" aria-label="{{t "podcast.season"}}"><option value="0">{{t "podcast.all_seasons"}}</option>{{range $p.Seasons}}<option value="{{.Season}}"{{if eq .Season $p.Season}} selected{{end}}>{{t "podcast.season_option" .Season .Episodes}}</option>{{end}}</select></label>{{end}}
+    {{if $p.Groups}}<label><span class="hidden">{{t "podcast.group"}}</span><select name="groupe" aria-label="{{t "podcast.group"}}"><option value="0">{{t "podcast.all_groups"}}</option>{{range $p.Groups}}<option value="{{.ID}}"{{if eq .ID $p.Group}} selected{{end}}>{{.Name}} ({{.Episodes}})</option>{{end}}{{if $p.Ungrouped}}<option value="-1"{{if eq $p.Group -1}} selected{{end}}>{{t "podcast.no_group" $p.Ungrouped}}</option>{{end}}</select></label>{{end}}</form>{{end}}
+  <form class="find" role="search" method="get" action="/podcasts/{{$p.ID}}" hx-swap="outerHTML show:none">{{if $p.Season}}<input type="hidden" name="saison" value="{{$p.Season}}">{{end}}{{if $p.Group}}<input type="hidden" name="groupe" value="{{$p.Group}}">{{end}}{{if $p.Filter}}<input type="hidden" name="filtre" value="{{$p.Filter}}">{{end}}{{icon "search"}}<input type="search" name="q" value="{{$p.Search}}" placeholder="{{t "podcast.search.placeholder"}}" aria-label="{{t "podcast.search.label"}}"></form></div>
+  {{if $p.List.Episodes}}{{template "episodes" $p.List}}{{else}}<p class="empty">{{t "podcast.no_match"}}</p>{{end}}
+</section>{{else}}<section class="empty"><h2>{{t "podcast.no_episodes"}}</h2><p>{{t "podcast.no_episodes.help"}}</p></section>{{end}}
+{{end}}

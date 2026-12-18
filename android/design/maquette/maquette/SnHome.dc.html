@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Accueil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#12100D}
+a{color:#E58B64;text-decoration:none}a:hover{color:#F2B08F}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#12100D;color:#F5EDE0;font-family:Figtree,system-ui,sans-serif;position:relative;overflow:hidden">
+  <svg aria-hidden="true" style="position:absolute;left:-60px;top:-120px" width="520" height="380" viewBox="0 0 520 380"><path d="M60 40C150-10 330 0 430 50c90 46 100 150 40 210-62 62-170 40-250 90C150 394 40 380 10 300-20 220-20 86 60 40Z" fill="#3A2218"></path></svg>
+
+  <div style="position:relative;padding:24px 18px 0;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div aria-hidden="true" style="width:40px;height:40px;flex:none;border-radius:46% 54% 58% 42% / 44% 48% 52% 56%;background:#A9BC8E;color:#1C2414;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">T</div>
+      <h1 style="margin:0;flex:1;font-size:26px;font-weight:800;letter-spacing:-0.02em">Bonsoir Alice</h1>
+      <a href="SnTimer.dc.html" aria-label="Minuteur automatique actif dès 22:00" style="width:44px;height:44px;border-radius:58% 42% 38% 62% / 52% 58% 42% 48%;background:#26301F;color:#C9D8B2;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+      </a>
+    </div>
+
+    <div style="display:flex;gap:8px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+        <button aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="height:34px;padding:0 14px;border:0;border-radius:17px 17px 17px 6px;background:{{c.bg}};color:{{c.fg}};font-size:14px;font-weight:600;white-space:nowrap">{{c.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="6">
+        <a href="{{t.href}}" style="display:flex;align-items:center;gap:10px;height:56px;padding-right:10px;border-radius:16px 16px 16px 6px;background:rgba(38,31,25,0.92);color:#F5EDE0;overflow:hidden">
+          <span aria-hidden="true" style="width:56px;height:56px;flex:none;background:{{t.bg}};color:{{t.fg}};font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;border-radius:0 22px 22px 0">{{t.tag}}</span>
+          <span style="font-size:14px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{t.name}}</span>
+        </a>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.01em">Reprendre</h2>
+      <div style="display:flex;gap:14px;margin-right:-18px;overflow:hidden">
+        <sc-for list="{{resume}}" as="r" hint-placeholder-count="3">
+          <a href="SnPlayer.dc.html" style="width:136px;flex:none;color:#F5EDE0;display:flex;flex-direction:column;gap:8px">
+            <span aria-hidden="true" style="position:relative;width:136px;height:136px;border-radius:{{r.shape}};background:{{r.bg}};overflow:hidden;display:block">
+              <span style="position:absolute;right:-26px;bottom:-30px;width:110px;height:100px;border-radius:58% 42% 38% 62% / 52% 58% 42% 48%;background:{{r.fg}};opacity:0.22"></span>
+              <span style="position:absolute;left:14px;top:12px;font-size:34px;font-weight:800;color:{{r.fg}};letter-spacing:-0.03em">{{r.tag}}</span>
+              <span style="position:absolute;left:12px;right:12px;bottom:12px;height:4px;border-radius:2px;background:rgba(18,16,13,0.45)"><span style="display:block;width:{{r.pct}};height:4px;border-radius:2px;background:#F5EDE0"></span></span>
+            </span>
+            <span style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.title}}</span>
+            <span style="margin-top:-6px;font-size:13px;color:#C4B7A4">{{r.meta}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.01em">Nouveaux épisodes</h2>
+      <div style="display:flex;gap:14px">
+        <sc-for list="{{fresh}}" as="p" hint-placeholder-count="5">
+          <span role="img" aria-label="{{p.label}}" style="position:relative;width:54px;height:54px;flex:none;border-radius:{{p.shape}};background:{{p.bg}};color:{{p.fg}};font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center">{{p.tag}}<span aria-hidden="true" style="position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#E58B64;color:#2A140A;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center">{{p.count}}</span></span>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <a href="SnPlayer.dc.html" style="position:absolute;left:10px;right:10px;bottom:84px;height:62px;box-sizing:border-box;border-radius:20px 20px 20px 8px;background:#5A2E1F;color:#F5EDE0;display:flex;align-items:center;gap:10px;padding:0 8px;overflow:hidden">
+    <span aria-hidden="true" style="width:46px;height:46px;flex:none;border-radius:14px 14px 14px 5px;background:#8A4630;color:#F6C2A3;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center">2h</span>
+    <span style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <span style="font-size:14px;font-weight:700">Épisode 187</span>
+      <span style="font-size:13px;color:#F0CDB8;display:flex;align-items:center;gap:5px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C9D8B2" stroke-width="2.2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>Minuteur 18:42</span>
+    </span>
+    <span aria-hidden="true" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="#F5EDE0"><rect x="6.5" y="5" width="4" height="14" rx="2"></rect><rect x="13.5" y="5" width="4" height="14" rx="2"></rect></svg></span>
+    <svg aria-hidden="true" style="position:absolute;left:12px;bottom:3px" width="120" height="6" viewBox="0 0 120 6"><path d="M0 3 Q3 0 6 3 T12 3 T18 3 T24 3 T30 3 T36 3 T42 3 T48 3 T54 3 T60 3 T66 3 T72 3 T78 3 T84 3 T90 3 T96 3 T102 3 T108 3 T114 3 T120 3" stroke="#F5EDE0" stroke-width="1.8" fill="none" stroke-linecap="round"></path></svg>
+  </a>
+
+  <nav aria-label="Navigation principale" style="position:absolute;left:0;right:0;bottom:0;height:76px;background:#12100D;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:6px;box-sizing:border-box">
+    <a href="SnHome.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#F5EDE0;font-size:12px;font-weight:700">
+      <span style="width:52px;height:30px;border-radius:52% 48% 60% 40% / 55% 45% 55% 45%;background:#3A2218;color:#F2B08F;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11.5C4 9 12 4 12 4s8 5 8 7.5V20h-5v-5H9v5H4z"></path></svg></span>Accueil</a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#C4B7A4;font-size:12px">
+      <span style="height:30px;display:flex;align-items:center"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>Chercher</a>
+    <a href="SnArchive.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#C4B7A4;font-size:12px">
+      <span style="height:30px;display:flex;align-items:center"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4v16M10 4v16M15 5l4.5 15"></path></svg></span>Bibliothèque</a>
+    <a href="#" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#C4B7A4;font-size:12px">
+      <span style="height:30px;display:flex;align-items:center"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></span>Réglages</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { chip: 'Tout' };
+  }
+  renderVals() {
+    const chips = ['Tout', 'Non écoutés', 'Téléchargés', 'Archives'].map((label) => {
+      const sel = this.state.chip === label;
+      return {
+        label,
+        pressed: sel ? 'true' : 'false',
+        bg: sel ? '#E58B64' : 'rgba(42,35,28,0.9)',
+        fg: sel ? '#2A140A' : '#F5EDE0',
+        pick: () => this.setState({ chip: label })
+      };
+    });
+    return {
+      chips,
+      tiles: [
+        { tag: '2h', bg: '#8A4630', fg: '#F6C2A3', name: '2 heures au large', href: 'SnArchive.dc.html' },
+        { tag: 'Cs', bg: '#4A5530', fg: '#D7E2A8', name: 'Cap & Sillage', href: '#' },
+        { tag: 'Sc', bg: '#2F463A', fg: '#B1DBC0', name: 'Sous le capot', href: '#' },
+        { tag: 'Fn', bg: '#5A3540', fg: '#EDBFC6', name: 'Fréquence Nuit', href: '#' },
+        { tag: 'Hs', bg: '#6E5220', fg: '#F2CF85', name: 'Histoires du soir', href: '#' },
+        { tag: '↓', bg: '#2F4148', fg: '#AFCFD8', name: 'Téléchargés', href: '#' }
+      ],
+      fresh: [
+        { tag: 'Cs', bg: '#4A5530', fg: '#D7E2A8', shape: '46% 54% 58% 42% / 44% 48% 52% 56%', count: 2, label: 'Cap & Sillage, 2 nouveaux' },
+        { tag: 'Sc', bg: '#2F463A', fg: '#B1DBC0', shape: '58% 42% 38% 62% / 52% 58% 42% 48%', count: 1, label: 'Sous le capot, 1 nouveau' },
+        { tag: 'Fn', bg: '#5A3540', fg: '#EDBFC6', shape: '40% 60% 55% 45% / 58% 42% 58% 42%', count: 3, label: 'Fréquence Nuit, 3 nouveaux' },
+        { tag: 'Hs', bg: '#6E5220', fg: '#F2CF85', shape: '52% 48% 64% 36% / 40% 56% 44% 60%', count: 1, label: 'Histoires du soir, 1 nouveau' }
+      ],
+      resume: [
+        { tag: '2h', bg: '#8A4630', fg: '#F6C2A3', shape: '28px 28px 28px 10px', pct: '35%', title: 'Épisode 187', meta: '1 h 17 restantes' },
+        { tag: 'Cs', bg: '#4A5530', fg: '#D7E2A8', shape: '28px 10px 28px 28px', pct: '60%', title: 'Préparer une longue traversée', meta: '19 min restantes' },
+        { tag: 'Sc', bg: '#2F463A', fg: '#B1DBC0', shape: '28px 28px 10px 28px', pct: '15%', title: 'Monter son homelab', meta: '1 h 01 restantes' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

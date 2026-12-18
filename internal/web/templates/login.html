@@ -1,0 +1,8 @@
+{{define "content"}}<div class="door">{{template "halo"}}
+<h1>{{template "mark" .}}Nozcast</h1>
+<form method="post" action="/connexion">
+  {{with .Data.Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+  <label>{{t "login.name"}}<input name="nom" value="{{.Data.Name}}" autocomplete="username" autocapitalize="none" required{{if not .Data.Name}} autofocus{{end}}></label>
+  <label>{{t "login.password"}}<input type="password" name="mot_de_passe" autocomplete="current-password" required{{if .Data.Name}} autofocus{{end}}></label>
+  <button class="button primary">{{t "login.submit"}}</button>
+</form></div>{{end}}

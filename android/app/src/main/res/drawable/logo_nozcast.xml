@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo sur fond transparent, converti de design/nozcast-icones/pack/app/nozcast-logo.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:scaleX="0.9518"
+        android:scaleY="0.9518"
+        android:translateX="31.375"
+        android:translateY="12.339">
+        <path
+            android:pathData="M 324.11 131.80 A 150.0 150.0 0 1 0 324.11 380.20 A 125.0 125.0 0 1 1 324.11 131.80 Z"
+            android:fillColor="#E58B64"
+            android:strokeColor="#E58B64"
+            android:strokeWidth="16"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M 240.0 235.5 L 240.0 276.5"
+            android:strokeColor="#A9BC8E"
+            android:strokeWidth="19"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M 275.0 206.5 L 275.0 305.5"
+            android:strokeColor="#A9BC8E"
+            android:strokeWidth="19"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M 310.0 179.5 L 310.0 332.5"
+            android:strokeColor="#A9BC8E"
+            android:strokeWidth="19"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M 345.0 206.5 L 345.0 305.5"
+            android:strokeColor="#A9BC8E"
+            android:strokeWidth="19"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M 380.0 235.5 L 380.0 276.5"
+            android:strokeColor="#A9BC8E"
+            android:strokeWidth="19"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Lecteur</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#12100D}
+a{color:#E58B64;text-decoration:none}a:hover{color:#F2B08F}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#12100D;color:#F5EDE0;font-family:Figtree,system-ui,sans-serif;position:relative;overflow:hidden">
+  <svg aria-hidden="true" style="position:absolute;left:-80px;top:-60px" width="560" height="560" viewBox="0 0 560 560"><path d="M80 40C190-20 400 0 500 80c80 64 70 200 10 290-58 88-170 110-270 150C130 564 30 520 10 420-12 310-30 100 80 40Z" fill="#5A2E1F"></path></svg>
+
+  <div style="position:relative;padding:16px 20px 16px;display:flex;flex-direction:column;gap:0;height:100%;box-sizing:border-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;height:48px">
+      <a href="SnHome.dc.html" aria-label="Réduire le lecteur" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#F5EDE0">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+      </a>
+      <a href="SnTimer.dc.html" style="display:flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:17px 17px 17px 6px;background:#26301F;color:#C9D8B2;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+        Minuteur auto · 18:42
+      </a>
+      <button aria-label="Plus d'options" style="width:44px;height:44px;border:0;background:transparent;color:#F5EDE0;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+      </button>
+    </div>
+
+    <div aria-hidden="true" style="position:relative;margin-top:20px;align-self:center;width:330px;height:310px;border-radius:44px 44px 44px 14px;background:#8A4630;overflow:hidden">
+      <div style="position:absolute;right:-60px;bottom:-70px;width:280px;height:250px;border-radius:58% 42% 38% 62% / 52% 58% 42% 48%;background:#F6C2A3;opacity:0.2"></div>
+      <div style="position:absolute;left:-40px;top:-50px;width:170px;height:150px;border-radius:40% 60% 55% 45% / 58% 42% 58% 42%;background:#3A2218;opacity:0.5"></div>
+      <span style="position:absolute;left:26px;bottom:20px;font-size:112px;font-weight:800;line-height:0.9;letter-spacing:-0.05em;color:#F6C2A3">2h</span>
+      <span style="position:absolute;left:30px;top:26px;font-size:15px;font-weight:700;color:#FBE0CF">2 heures au large</span>
+    </div>
+
+    <div style="margin-top:22px;display:flex;align-items:center;gap:12px">
+      <div style="flex:1;min-width:0">
+        <h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-0.02em">Épisode 187</h1>
+        <p style="margin:3px 0 0;font-size:15px;color:#E5CDBD">2 heures au large · Chapitre 3 sur 7</p>
+      </div>
+      <span role="img" aria-label="Archivé sur ton serveur" style="width:34px;height:34px;flex:none;border-radius:46% 54% 58% 42% / 44% 48% 52% 56%;background:#A9BC8E;color:#1C2414;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 12.5 4 4 8-9"></path></svg>
+      </span>
+    </div>
+
+    <div style="margin-top:14px">
+      <div style="position:relative;height:20px">
+        <svg aria-hidden="true" width="350" height="20" viewBox="0 0 350 20">
+          <path d="M123 10H350" stroke="rgba(245,237,224,0.28)" stroke-width="4" stroke-linecap="round" fill="none"></path>
+          <path d="M0 10.0 Q4.0 2.0 8.0 10.0 Q12.0 18.0 16.0 10.0 Q20.0 2.0 24.0 10.0 Q28.0 18.0 32.0 10.0 Q36.0 2.0 40.0 10.0 Q44.0 18.0 48.0 10.0 Q52.0 2.0 56.0 10.0 Q60.0 18.0 64.0 10.0 Q68.0 2.0 72.0 10.0 Q76.0 18.0 80.0 10.0 Q84.0 2.0 88.0 10.0 Q92.0 18.0 96.0 10.0 Q100.0 2.0 104.0 10.0 Q108.0 18.0 112.0 10.0 Q116.0 2.0 120.0 10.0" stroke="#F5EDE0" stroke-width="4" stroke-linecap="round" fill="none"></path>
+        </svg>
+        <div style="position:absolute;left:116px;top:2px;width:16px;height:16px;border-radius:46% 54% 58% 42% / 44% 48% 52% 56%;background:#F5EDE0"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:13px;color:#E5CDBD;font-variant-numeric:tabular-nums">
+        <span>41:12</span><span>−1:17:28</span>
+      </div>
+    </div>
+
+    <div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between">
+      <button aria-label="Vitesse de lecture" style="width:48px;height:48px;border:0;background:transparent;color:#F5EDE0;font-size:15px;font-weight:800">1,2×</button>
+      <button aria-label="Reculer de 15 secondes" style="width:56px;height:56px;border:0;background:transparent;color:#F5EDE0;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"></path><path d="M4.5 3.5v3.7h3.7"></path><text x="12.4" y="15.2" text-anchor="middle" font-size="6.6" font-family="Figtree, sans-serif" font-weight="800" fill="currentColor" stroke="none">15</text></svg>
+      </button>
+      <button aria-label="Pause" style="width:76px;height:76px;border:0;border-radius:46% 54% 58% 42% / 44% 48% 52% 56%;background:#F5EDE0;color:#12100D;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="2"></rect><rect x="13.5" y="5" width="4" height="14" rx="2"></rect></svg>
+      </button>
+      <button aria-label="Avancer de 30 secondes" style="width:56px;height:56px;border:0;background:transparent;color:#F5EDE0;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"></path><path d="M19.5 3.5v3.7h-3.7"></path><text x="11.6" y="15.2" text-anchor="middle" font-size="6.6" font-family="Figtree, sans-serif" font-weight="800" fill="currentColor" stroke="none">30</text></svg>
+      </button>
+      <a href="SnTimer.dc.html" aria-label="Minuteur de sommeil" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:#A9BC8E;position:relative">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+        <span aria-hidden="true" style="position:absolute;bottom:6px;width:5px;height:5px;border-radius:3px;background:#A9BC8E"></span>
+      </a>
+    </div>
+
+    <div style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;height:32px">
+      <span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#C9D8B2">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"></path></svg>Copie locale sur ton serveur
+      </span>
+      <div style="display:flex;gap:4px">
+        <button aria-label="Partager l'extrait" style="width:44px;height:44px;margin:-6px 0;border:0;background:transparent;color:#F5EDE0;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 9l5-5 5 5M5 14v4c0 1 1 2 2 2h10c1 0 2-1 2-2v-4"></path></svg></button>
+        <button aria-label="File d'attente" style="width:44px;height:44px;margin:-6px 0;border:0;background:transparent;color:#F5EDE0;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h8"></path><path d="M16 15v6l5-3z"></path></svg></button>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;flex:1;min-height:0;border-radius:28px 28px 28px 10px;background:#3A2218;padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow:hidden">
+      <p style="margin:0;font-size:16px;font-weight:800">Chapitres</p>
+      <sc-for list="{{chapters}}" as="c" hint-placeholder-count="3">
+        <div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">
+          <span style="font-weight:{{c.weight}};color:{{c.color}}">{{c.name}}</span>
+          <span style="color:#C4B7A4;font-variant-numeric:tabular-nums">{{c.time}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rows = [
+      { name: '2. [Titre du chapitre]', time: '18:05', now: false },
+      { name: '3. [Chapitre en cours]', time: '34:40', now: true },
+      { name: '4. [Titre du chapitre]', time: '52:10', now: false }
+    ];
+    return {
+      chapters: rows.map((r) => ({
+        name: r.name,
+        time: r.time,
+        weight: r.now ? 800 : 500,
+        color: r.now ? '#F2B08F' : '#F5EDE0'
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

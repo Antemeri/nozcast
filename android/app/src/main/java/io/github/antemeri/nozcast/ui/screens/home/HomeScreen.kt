@@ -1,0 +1,469 @@
+package io.github.antemeri.nozcast.ui.screens.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Calendar
+import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.LoadError
+import io.github.antemeri.nozcast.ui.Loadable
+import io.github.antemeri.nozcast.ui.components.CoverArt
+import io.github.antemeri.nozcast.ui.components.CoverBlobs
+import io.github.antemeri.nozcast.ui.components.ErrorBanner
+import io.github.antemeri.nozcast.ui.components.ErrorPanel
+import io.github.antemeri.nozcast.ui.components.LoadingPanel
+import io.github.antemeri.nozcast.ui.components.NozcastChip
+import io.github.antemeri.nozcast.ui.components.OrganicBlob
+import io.github.antemeri.nozcast.ui.components.PebbleButton
+import io.github.antemeri.nozcast.ui.components.RefreshBox
+import io.github.antemeri.nozcast.ui.components.StatusBarScrim
+import io.github.antemeri.nozcast.ui.components.organicBackground
+import io.github.antemeri.nozcast.ui.format.durationText
+import io.github.antemeri.nozcast.ui.model.CatalogUi
+import io.github.antemeri.nozcast.ui.model.CoverStyle
+import io.github.antemeri.nozcast.ui.model.EpisodeUi
+import io.github.antemeri.nozcast.ui.model.PodcastUi
+import io.github.antemeri.nozcast.ui.model.SampleData
+import io.github.antemeri.nozcast.ui.screens.phone.PhoneCover
+import io.github.antemeri.nozcast.ui.theme.NozcastColors
+import io.github.antemeri.nozcast.ui.theme.NozcastTheme
+import io.github.antemeri.nozcast.ui.theme.Pebbles
+import io.github.antemeri.nozcast.ui.theme.PinchedCorner
+import io.github.antemeri.nozcast.ui.theme.bubbleShape
+
+private val ScreenPadding = 18.dp
+
+/** Filtres des tuiles de podcasts. */
+private enum class HomeFilter(val label: Int, val keep: (PodcastUi) -> Boolean) {
+    All(R.string.filter_all, { true }),
+    Unplayed(R.string.filter_unplayed, { it.toHearCount > 0 }),
+    Downloaded(R.string.filter_downloaded, { it.downloadedCount > 0 }),
+}
+
+@Composable
+fun HomeScreen(
+    userName: String,
+    catalog: Loadable<CatalogUi>,
+    contentPadding: PaddingValues,
+    onRefresh: () -> Unit,
+    onOpenPodcast: (Long) -> Unit,
+    onOpenPhone: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenTimer: () -> Unit,
+    onPlay: (EpisodeUi) -> Unit,
+    onOpenMenu: (EpisodeUi) -> Unit,
+    hour: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
+) {
+    val scroll = rememberScrollState()
+
+    RefreshBox(catalog.loading && catalog.data != null, onRefresh) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .organicBackground(OrganicBlob.Home, NozcastColors.TintDeep)
+                .statusBarsPadding()
+                .padding(contentPadding)
+                .padding(top = 24.dp, bottom = 16.dp),
+        ) {
+            Header(userName, hour, onOpenTimer)
+            val error = catalog.error
+            val data = catalog.data
+            if (error != null) {
+                val modifier = Modifier.padding(start = ScreenPadding, top = 16.dp, end = ScreenPadding)
+                if (data == null) {
+                    ErrorPanel(error, onRefresh, onOpenSettings, modifier, catalog.errorDetail)
+                } else {
+                    ErrorBanner(error, onRefresh, modifier)
+                }
+            }
+            when {
+                data != null -> Content(data, onOpenPodcast, onOpenPhone, onPlay, onOpenMenu)
+                catalog.loading -> LoadingPanel(Modifier.padding(top = 32.dp))
+            }
+        }
+        StatusBarScrim(visible = scroll.canScrollBackward)
+    }
+}
+
+@Composable
+private fun Content(
+    catalog: CatalogUi,
+    onOpenPodcast: (Long) -> Unit,
+    onOpenPhone: () -> Unit,
+    onPlay: (EpisodeUi) -> Unit,
+    onOpenMenu: (EpisodeUi) -> Unit,
+) {
+    var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
+    // Une puce dessinée sur 34 dp occupe 48 dp (zone tactile), soit 7 dp vides en haut
+    // et en bas : 9 dp de marge donnent les 16 dp de la maquette.
+    Row(
+        Modifier
+            .padding(vertical = 9.dp)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HomeFilter.entries.forEach {
+            NozcastChip(stringResource(it.label), filter == it, onClick = { filter = it })
+        }
+    }
+    Tiles(catalog.favorites.filter(filter.keep), onOpenPodcast, onOpenPhone)
+    if (catalog.resume.isNotEmpty()) {
+        Resume(catalog.resume, onPlay, onOpenMenu, Modifier.padding(top = 16.dp))
+    }
+    val fresh = catalog.favorites.filter { it.newCount > 0 }
+    if (fresh.isNotEmpty()) NewEpisodes(fresh, onOpenPodcast, Modifier.padding(top = 14.dp))
+}
+
+@Composable
+private fun Header(account: String, hour: Int, onOpenTimer: () -> Unit) {
+    // Le nom du compte s'écrit souvent en minuscules (« marie ») : on met la majuscule.
+    val userName = account.replaceFirstChar { it.uppercase() }
+    Row(
+        Modifier.padding(horizontal = ScreenPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .background(NozcastColors.Sage, Pebbles.A)
+                .clearAndSetSemantics {}, // décoratif : le prénom est écrit à côté
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                userName.take(1).uppercase(),
+                style = MaterialTheme.typography.titleMedium,
+                color = NozcastColors.OnSage,
+            )
+        }
+        val day = hour in 5..17
+        // Sans prénom (pas encore connu du serveur) : « Bonjour » tout court.
+        val greeting = when {
+            userName.isBlank() -> if (day) R.string.greeting_day_plain else R.string.greeting_evening_plain
+            else -> if (day) R.string.greeting_day else R.string.greeting_evening
+        }
+        Text(
+            stringResource(greeting, userName),
+            Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        PebbleButton(
+            icon = painterResource(R.drawable.ic_moon),
+            contentDescription = stringResource(R.string.sleep_timer),
+            onClick = onOpenTimer,
+            size = 44.dp,
+            iconSize = 20.dp,
+            shape = Pebbles.B,
+            containerColor = NozcastColors.SageContainer,
+            contentColor = NozcastColors.OnSageContainer,
+        )
+    }
+}
+
+private class TileData(val title: String, val cover: CoverStyle, val onClick: () -> Unit)
+
+@Composable
+private fun Tiles(
+    podcasts: List<PodcastUi>,
+    onOpenPodcast: (Long) -> Unit,
+    onOpenPhone: () -> Unit,
+) {
+    val tiles = podcasts.take(5).map { TileData(it.title, it.cover) { onOpenPodcast(it.id) } } +
+        TileData(stringResource(R.string.phone_title), PhoneCover, onOpenPhone)
+
+    Column(
+        Modifier.padding(horizontal = ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        tiles.chunked(2).forEach { pair ->
+            // IntrinsicSize : les deux tuiles d'une ligne prennent la hauteur de la plus grande.
+            Row(
+                Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { Tile(it, Modifier.weight(1f).fillMaxHeight()) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tile(tile: TileData, modifier: Modifier) {
+    Surface(
+        onClick = tile.onClick,
+        modifier = modifier,
+        shape = bubbleShape(16.dp, 6.dp),
+        color = NozcastColors.Tile.copy(alpha = 0.92f),
+    ) {
+        Row(
+            Modifier.heightIn(min = 56.dp).height(IntrinsicSize.Min).padding(end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CoverArt(
+                tile.cover, RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp), tagSize = 17.dp,
+                Modifier.width(56.dp).fillMaxHeight(),
+            )
+            Text(
+                tile.title,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    // Un mot trop long est coupé avec un trait d'union, selon la langue de l'appli.
+                    hyphens = Hyphens.Auto,
+                    localeList = LocaleList.current,
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        Modifier.padding(horizontal = ScreenPadding).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+    )
+}
+
+@Composable
+private fun Resume(
+    episodes: List<EpisodeUi>,
+    onPlay: (EpisodeUi) -> Unit,
+    onOpenMenu: (EpisodeUi) -> Unit,
+    modifier: Modifier,
+) {
+    val corners = listOf(PinchedCorner.BottomStart, PinchedCorner.TopEnd, PinchedCorner.BottomEnd)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle(stringResource(R.string.home_resume))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = ScreenPadding),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
+                ResumeCard(
+                    episode, corners[index % corners.size],
+                    onClick = { onPlay(episode) }, onMenu = { onOpenMenu(episode) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResumeCard(episode: EpisodeUi, corner: PinchedCorner, onClick: () -> Unit, onMenu: () -> Unit) {
+    Column(
+        Modifier
+            .width(136.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.action_play),
+                onLongClickLabel = stringResource(R.string.action_more),
+                onLongClick = onMenu,
+                onClick = onClick,
+            ),
+    ) {
+        Box {
+            CoverArt(
+                episode.cover, bubbleShape(28.dp, 10.dp, corner), tagSize = 34.dp,
+                Modifier.size(136.dp),
+                tagAlignment = Alignment.TopStart,
+                tagPadding = PaddingValues(start = 14.dp, top = 14.dp),
+                blobs = CoverBlobs.One,
+            )
+            val photo = episode.cover.smallImage != null
+            if (photo) {
+                // Bas de l'image assombri : la barre reste lisible sur n'importe quelle photo.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clip(bubbleShape(28.dp, 10.dp, corner))
+                        .background(
+                            Brush.verticalGradient(
+                                0.6f to Color.Transparent,
+                                1f to NozcastColors.Background.copy(alpha = 0.85f),
+                            )
+                        )
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(12.dp)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(
+                        if (photo) NozcastColors.Text.copy(alpha = 0.35f)
+                        else NozcastColors.Background.copy(alpha = 0.45f),
+                        CircleShape,
+                    ),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(episode.progress)
+                        .height(4.dp)
+                        .background(NozcastColors.Text, CircleShape)
+                )
+            }
+        }
+        Text(
+            episode.title,
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            stringResource(R.string.time_remaining, durationText(episode.remainingSeconds)),
+            Modifier.padding(top = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun NewEpisodes(
+    podcasts: List<PodcastUi>,
+    onOpenPodcast: (Long) -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        SectionTitle(stringResource(R.string.home_new_episodes))
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                // 5 dp en haut : la pastille dépasse du galet et serait coupée sans cela.
+                .padding(start = ScreenPadding, top = 5.dp, end = ScreenPadding),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            podcasts.forEachIndexed { index, podcast ->
+                NewEpisodesPebble(podcast, index, onClick = { onOpenPodcast(podcast.id) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewEpisodesPebble(podcast: PodcastUi, index: Int, onClick: () -> Unit) {
+    val shape = Pebbles.at(index)
+    val description =
+        pluralStringResource(R.plurals.new_episodes, podcast.newCount, podcast.title, podcast.newCount)
+    Box {
+        // Le Box cliquable porte la description : la pochette, elle, est muette pour TalkBack.
+        Box(
+            Modifier
+                .clip(shape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+        ) {
+            CoverArt(podcast.cover, shape, tagSize = 17.dp, Modifier.size(54.dp))
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 5.dp, y = (-5).dp)
+                .sizeIn(minWidth = 22.dp, minHeight = 22.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "${podcast.newCount}",
+                Modifier.padding(horizontal = 6.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun HomePreview() {
+    NozcastTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            HomeScreen(
+                "Alice", Loadable(SampleData.catalog, loading = false), PaddingValues(0.dp),
+                {}, {}, {}, {}, {}, {}, {}, hour = 22,
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 390, heightDp = 500)
+@Composable
+private fun HomeErrorPreview() {
+    NozcastTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            HomeScreen(
+                "Alice", Loadable(loading = false, error = LoadError.Unreachable), PaddingValues(0.dp),
+                {}, {}, {}, {}, {}, {}, {}, hour = 22,
+            )
+        }
+    }
+}

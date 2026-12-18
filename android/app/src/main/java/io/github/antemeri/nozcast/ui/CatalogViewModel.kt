@@ -1,0 +1,125 @@
+package io.github.antemeri.nozcast.ui
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.AppContainer
+import io.github.antemeri.nozcast.NozcastApplication
+import io.github.antemeri.nozcast.data.repository.AccountRepository
+import io.github.antemeri.nozcast.data.LoadError
+import io.github.antemeri.nozcast.data.NetworkMonitor
+import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.data.loadingDetailed
+import io.github.antemeri.nozcast.data.repository.PodcastRepository
+import io.github.antemeri.nozcast.data.repository.ProgressRepository
+import io.github.antemeri.nozcast.data.repository.QueueRepository
+import io.github.antemeri.nozcast.settings.ConnectionState
+import io.github.antemeri.nozcast.settings.ConnectionStore
+import io.github.antemeri.nozcast.ui.model.CatalogUi
+import io.github.antemeri.nozcast.ui.model.toUi
+
+/** Données venues du serveur. Les dernières reçues restent affichées si la suite échoue. */
+@Immutable
+data class Loadable<T>(
+    val data: T? = null,
+    val loading: Boolean = true,
+    val error: LoadError? = null,
+    /** Cause technique de [error], montrée en petit. */
+    val errorDetail: String? = null,
+    /** Gardées sur le téléphone lors d'un passage précédent, peut-être dépassées. */
+    val stale: Boolean = false,
+)
+
+/** Retrouve les objets partagés de l'appli depuis la fabrique d'un ViewModel. */
+fun CreationExtras.container(): AppContainer = (this[APPLICATION_KEY] as NozcastApplication).container
+
+/** Podcasts et épisodes en cours, partagés par l'accueil et la bibliothèque. */
+class CatalogViewModel(
+    private val repository: PodcastRepository,
+    private val queue: QueueRepository,
+    private val progress: ProgressRepository,
+    connections: ConnectionStore,
+    network: NetworkMonitor,
+    account: AccountRepository,
+) : ViewModel() {
+    /** Vrai pour un administrateur (et tant qu'on ne sait pas) : seul lui change la bibliothèque. */
+    val isAdmin = account.isAdmin
+    val userName = account.userName
+
+    private val _state = MutableStateFlow(Loadable<CatalogUi>())
+    val state = _state.asStateFlow()
+
+    private var job: Job? = null
+    private var loadedAt: TimeMark? = null
+
+    init {
+        // Recharge tout quand le serveur change dans les réglages.
+        viewModelScope.launch {
+            connections.state.collect {
+                if (it != ConnectionState.Loading) {
+                    job?.cancel()
+                    loadedAt = null
+                    _state.value = Loadable()
+                    showSaved()
+                    refresh(animated = false)
+                }
+            }
+        }
+        viewModelScope.launch { repository.changes.collect { refresh(quiet = true) } }
+        viewModelScope.launch {
+            network.available.collect { if (_state.value.error != null) refresh(animated = false) }
+        }
+    }
+
+    /** Les listes de la dernière fois, affichées sans attendre le serveur. */
+    private suspend fun showSaved() {
+        val saved = loading(onError = {}) { repository.savedCatalog() } ?: return
+        _state.value = Loadable(saved.toUi(), loading = false, stale = true)
+    }
+
+    /**
+     * @param quiet tait aussi les erreurs, quand personne n'a rien demandé.
+     * @param animated montre le rond de chargement. Sans données à l'écran, il apparaît toujours.
+     */
+    fun refresh(quiet: Boolean = false, animated: Boolean = !quiet) {
+        // La file et les positions ont pu changer dans l'interface web.
+        viewModelScope.launch { queue.trySync() }
+        viewModelScope.launch { progress.trySync() }
+        job?.cancel()
+        job = viewModelScope.launch {
+            _state.update { it.copy(loading = animated || it.data == null) }
+            val catalog = loadingDetailed(onError = { failure ->
+                _state.update {
+                    if (quiet) it.copy(loading = false)
+                    else it.copy(loading = false, error = failure.error, errorDetail = failure.detail)
+                }
+            }) { repository.catalog() } ?: return@launch
+            loadedAt = TimeSource.Monotonic.markNow()
+            _state.value = Loadable(catalog.toUi(), loading = false)
+        }
+    }
+
+    /** Au retour dans l'appli : inutile de recharger si les données sont fraîches. */
+    fun refreshIfOld() {
+        val age = loadedAt?.elapsedNow()
+        if (age != null && age > 2.minutes || _state.value.error != null) refresh(animated = false)
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer { container().run { CatalogViewModel(podcasts, queue, progress, connections, network, account) } }
+        }
+    }
+}

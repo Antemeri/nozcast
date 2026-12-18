@@ -1,0 +1,18 @@
+{{define "content"}}<header class="top"><h1>{{t "users.title"}}</h1><a class="button" href="/reglages">{{t "nav.settings"}}</a></header>
+<section class="panel"><h2>{{t "users.people"}}</h2>
+<p>{{t "users.help"}}</p>
+{{with .Data.NewPassword}}<div class="fresh-token" role="status"><p>{{h "users.new_password" $.Data.NewFor}}</p>
+  <div class="copy"><input readonly value="{{.}}" aria-label="{{t "users.new_password_label"}}"><button type="button" class="button" data-copy>{{t "js.copy"}}</button></div></div>{{end}}
+<ul class="tokens">{{range .Data.Users}}<li><div><strong>{{.Name}}</strong>{{if eq .ID $.Data.Me}} <span class="meta">{{t "users.you"}}</span>{{end}}
+  <p class="meta"><span>{{if .Admin}}{{t "users.admin"}}{{else}}{{t "users.member"}}{{end}}</span>{{if .Disabled}}<span class="state state-error">{{t "users.disabled"}}</span>{{end}}<span>{{t "users.created" (moment .CreatedAt)}}</span></p></div>
+  <div class="actions">
+    <form method="post" action="/utilisateurs/{{.ID}}/mot-de-passe" hx-swap="outerHTML show:none" hx-confirm="{{t "users.reset_confirm" .Name}}"><button class="button small" aria-label="{{t "users.reset_label" .Name}}">{{t "users.reset"}}</button></form>
+    {{if .Disabled}}<form method="post" action="/utilisateurs/{{.ID}}/activer" hx-swap="outerHTML show:none"><button class="button small" aria-label="{{t "users.enable_label" .Name}}">{{t "users.enable"}}</button></form>
+    {{else}}<form method="post" action="/utilisateurs/{{.ID}}/desactiver" hx-swap="outerHTML show:none" hx-confirm="{{t "users.disable_confirm" .Name}}"><button class="button small" aria-label="{{t "users.disable_label" .Name}}">{{t "users.disable"}}</button></form>{{end}}
+  </div></li>{{end}}</ul></section>
+<section class="panel"><h2>{{t "users.add"}}</h2>
+<form method="post" action="/utilisateurs" hx-swap="outerHTML show:none" hx-disabled-elt="find button">
+  <label>{{t "users.name"}}<input name="nom" maxlength="60" autocomplete="off" required></label>
+  <label>{{t "users.password"}}<input type="text" name="mot_de_passe" autocomplete="off" minlength="10" required></label>
+  <label class="choice"><input type="checkbox" name="administrateur" value="oui"><span><strong>{{t "users.is_admin"}}</strong><span class="hint">{{t "users.is_admin.help"}}</span></span></label>
+  <button class="button primary">{{t "users.create"}}</button></form></section>{{end}}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fond affiché par Android avant que Compose ne dessine le premier écran. -->
+    <color name="nozcast_background">#FF080706</color>
+</resources>

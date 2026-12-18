@@ -1,0 +1,22 @@
+{{define "content"}}{{template "halo"}}
+<header class="top"><h1>{{greeting}} {{.User}}</h1></header>
+{{with .Data.Troubled}}<section class="flash flash-error trouble" role="alert"><h2>{{if gt (len .) 1}}{{t "home.trouble.several"}}{{else}}{{t "home.trouble.single"}}{{end}}</h2>
+  <ul>{{range .}}<li>{{if .Gone}}{{h "home.trouble.gone" .ID .Title (n "count.days" .Days)}}{{else}}{{h "home.trouble.silent" .ID .Title (n "count.days" .Days)}}{{end}}</li>{{end}}</ul>
+  <p>{{t "home.trouble.safe"}}</p></section>{{end}}
+{{with .Data.Podcasts}}<ul class="shelf">{{range .}}
+  <li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span class="shelf-title">{{.Title}}</span></a></li>{{end}}
+  <li><a href="/file"><span class="cover tint-file" aria-hidden="true"><span class="initials">{{icon "queue"}}</span></span><span class="shelf-title">{{t "nav.queue"}}<small>{{n "count.episodes" $.Data.Queued}}</small></span></a></li>
+</ul>{{end}}
+{{with .Data.Resume}}<section><h2>{{t "resume"}}</h2><ul class="cards">{{range .}}
+  <li><button type="button" class="card" {{player .}}><span class="hidden">{{t "resume"}}</span>
+    <span class="card-art">{{template "episode-cover" .}}<progress max="100" value="{{percent .Position .Length}}" aria-hidden="true"></progress></span>
+    <span class="card-title">{{.Episode.Title}}</span><span class="meta">{{t "row.left" (remaining .)}}</span></button></li>{{end}}
+</ul></section>{{end}}
+{{if .Data.Fresh}}<section><h2>{{t "home.fresh"}}</h2><ul class="rows">{{range .Data.Fresh}}{{template "row" dict "E" . "Where" ""}}
+{{end}}</ul></section>
+{{else if not .Data.Resume}}<section class="empty"><h2>{{t "home.empty.title"}}</h2>
+  {{if .Data.Podcasts}}<p>{{t "home.empty.downloaded"}}</p>{{if .Admin}}<a class="button" href="/telechargements">{{t "home.empty.see_downloads"}}</a>{{end}}
+  {{else if .Admin}}<p>{{t "home.empty.subscribe"}}</p>
+  <p class="actions"><a class="button primary" href="/podcasts/ajouter">{{t "add.title"}}</a><a class="button" href="/bibliotheque">{{t "library.open"}}</a></p>
+  {{else}}<p>{{t "home.empty.no_podcast"}}</p>{{end}}</section>{{end}}
+{{end}}

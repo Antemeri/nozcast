@@ -1,0 +1,944 @@
+openapi: 3.1.0
+info:
+  title: Nozcast
+  version: "1"
+  summary: API of the Nozcast server, a personal podcast server.
+  description: |
+    All the routes need an API token, created in the settings of the web
+    interface (each person creates their own) and sent in the
+    `Authorization: Bearer noz_…` header. `GET /me` says who is signed in.
+    The session cookie of the web interface works too.
+
+    Durations and positions are in seconds, dates in UTC (RFC 3339).
+    The `cover_url`, `image_url` and `audio_url` addresses are relative to the
+    server and need the same authentication as the rest.
+
+    ## Syncing the listening position
+
+    1. Send to `POST /progress` what was listened to, offline included, with
+       `updated_at`: the most recent action wins.
+    2. Ask `GET /progress?since=<revision>` with the last `revision`
+       received from this same route (0 the first time) and apply the
+       changements.
+servers:
+  - url: /api/v1
+security:
+  - token: []
+  - session: []
+tags:
+  - name: podcasts
+  - name: episodes
+  - name: directory
+    description: Search for new podcasts
+  - name: listening
+    description: Listening position and queue
+  - name: server
+paths:
+  /me:
+    get:
+      tags: [server]
+      operationId: getMe
+      summary: The account making the request
+      description: |
+        The API token is a person's: the listening positions and the
+        queue are theirs, the library is shared. An
+        administrator (`is_admin`) manages the library; a member listens.
+        The routes reserved for administrators answer 403 to members:
+        the directory, adding, subscribing, settings, checking a
+        feed and downloads. The app can hide them when `is_admin`
+        is false.
+      responses:
+        "200":
+          description: Le compte
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Error" }
+  /status:
+    get:
+      tags: [server]
+      operationId: getStatus
+      summary: State of the downloads
+      responses:
+        "200":
+          description: State of the downloads
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        default: { $ref: "#/components/responses/Error" }
+  /directory:
+    get:
+      tags: [directory]
+      operationId: searchDirectory
+      summary: Search for new podcasts in the Apple Podcasts directory
+      description: |
+        The same search as the search page of the web interface: Apple Podcasts directory, French
+        store, 20 results at most, in the order of the directory. Results without a feed address are
+        dropped. Only the searched words leave the server. A given search is kept for 15 minutes,
+        and that memory is shared with the web interface.
+
+        To subscribe to a result: `POST /podcasts` with its `feed_url`, as is. If the podcast
+        is already known but not subscribed (`subscribed` false), this call subscribes to it.
+
+        Without a result, or with fewer than two characters, the answer is 200 with an empty list.
+        Answers 400 if `q` is missing or empty, and 502 if the directory does not answer or answers wrongly.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The searched words, 100 characters at most
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: The results, in the order of the directory
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: { $ref: "#/components/schemas/DirectoryResult" }
+        default: { $ref: "#/components/responses/Error" }
+  /explore:
+    get:
+      tags: [directory]
+      operationId: explore
+      summary: Charts of the Apple Podcasts directory, to find podcasts
+      description: |
+        The most listened podcasts of a country, or of a category of that country. It is the Explore page of
+        the web interface. Podcasts without a public feed address are dropped: each one can be followed with
+        `POST /podcasts` and its `feed_url`, like a result of `GET /directory`. The server asks Apple for the
+        charts only a few times a day and keeps them: if Apple stops answering, the last
+        known chart is returned. Reserved for administrators (403 for a member).
+
+        Answers 400 if `country` is not one of `countries`, or if `category` is not one of the
+        `id` of `categories`. Answers 502 if Apple does not answer and nothing was kept.
+      parameters:
+        - name: country
+          in: query
+          description: "Country of the chart; the first of `countries` by default (`fr`)"
+          schema: { type: string, pattern: "^[a-z]{2}$" }
+        - name: category
+          in: query
+          description: "Identifier of a category of `categories`; absent: overall chart"
+          schema: { type: string }
+      responses:
+        "200":
+          description: The chart, from first to last
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [country, countries, category, categories, podcasts]
+                properties:
+                  country: { type: string }
+                  countries: { type: array, items: { type: string }, description: "The countries whose charts are offered" }
+                  category: { type: string, description: "The requested category, empty for the overall chart" }
+                  categories:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                  podcasts:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/DirectoryResult"
+                        - type: object
+                          required: [rank]
+                          properties:
+                            rank: { type: integer, description: "Its place in Apple's chart, starting at 1" }
+                            genres: { type: array, items: { type: string }, description: "Its categories at Apple" }
+        default: { $ref: "#/components/responses/Error" }
+  /explore/episodes:
+    get:
+      tags: [directory]
+      operationId: exploreEpisodes
+      summary: Most listened episodes of a country
+      description: |
+        The Apple Podcasts chart of episodes. Each episode comes with the feed of its podcast
+        (`feed_url`): you subscribe to the podcast, not to the episode. Same rules as `GET /explore` (administrators
+        only, 400, 502, chart kept).
+      parameters:
+        - name: country
+          in: query
+          schema: { type: string, pattern: "^[a-z]{2}$" }
+      responses:
+        "200":
+          description: The chart, from first to last
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [country, episodes]
+                properties:
+                  country: { type: string }
+                  episodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [rank, title, show, feed_url]
+                      properties:
+                        rank: { type: integer }
+                        title: { type: string, description: "The title of the episode" }
+                        show: { type: string, description: "The title of its podcast" }
+                        feed_url: { type: string, format: uri, description: "The feed of its podcast, to send as is to `POST /podcasts`" }
+                        page_url: { type: string, format: uri, description: Sa page chez Apple }
+                        image_url: { type: string, description: "Cover, relative to the server, like the one of a directory result" }
+                        podcast_id: { type: integer, format: int64, description: "Present if its podcast is already in the library" }
+                        subscribed: { type: boolean }
+        default: { $ref: "#/components/responses/Error" }
+  /explore/preview:
+    post:
+      tags: [directory]
+      operationId: previewPodcast
+      summary: Look at and listen to a podcast of the charts without subscribing
+      description: |
+        The server reads the feed, saves the podcast with the list of its episodes, and returns it with
+        `discovery` true and `subscribed` false. Nothing is downloaded, the feed is not checked again, and the podcast
+        **is not in the list of `GET /podcasts`**: only `GET /podcasts/{id}`, its episodes
+        (`GET /episodes?podcast_id=`) and its feed are reachable, and its episodes play as a stream
+        (`audio_url`). The episodes that were started or put in the queue stay in `GET /episodes`
+        (“resume”, queue). To follow it: `POST /podcasts` with the same `feed_url`, it then enters
+        the library (`discovery` becomes false). A podcast that is already known is returned as it is,
+        without asking its host. This route deletes nothing. Reserved for administrators (403 for a member).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feed_url]
+              properties:
+                feed_url: { type: string, format: uri, description: "The `feed_url` of a result of `GET /explore`, as is" }
+      responses:
+        "200":
+          description: Le podcast
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Podcast" }
+        "422":
+          description: The feed cannot be read
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /directory/image:
+    get:
+      tags: [directory]
+      operationId: getDirectoryImage
+      summary: Cover of a directory result
+      description: |
+        The server fetches the image from Apple: the app never contacts the directory. To call with
+        the `image_url` of a result, as is. Only images from Apple's servers are given
+        (`mzstatic.com`, over https), as JPEG, PNG or WebP, 1 MB at most. Answers 400 for any other
+        address, and 502 if Apple does not give the image.
+      parameters:
+        - name: u
+          in: query
+          required: true
+          description: Address of the image, the one of `image_url` without the path of the server
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Image" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts:
+    get:
+      tags: [podcasts]
+      operationId: listPodcasts
+      summary: All the podcasts, by title, paused ones last
+      description: The podcasts of the library. The ones that were only looked at from the charts (`POST /explore/preview`, `discovery` true) are not in it until you subscribe to them.
+      responses:
+        "200":
+          description: Les podcasts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [podcasts]
+                properties:
+                  podcasts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [podcasts]
+      operationId: addPodcast
+      summary: Subscribe to an RSS feed
+      description: |
+        The feed is read right away. Nothing is saved if it cannot be read.
+        The address can come from a result of `GET /directory`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feed_url]
+              properties:
+                feed_url: { type: string, format: uri }
+      responses:
+        "201":
+          description: Podcast added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Podcast" }
+        "200":
+          description: "Podcast already followed; its feed was just checked, unless it is paused"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Podcast" }
+        "422":
+          description: Feed unreachable or unreadable
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    get:
+      tags: [podcasts]
+      operationId: getPodcast
+      summary: Un podcast
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/refresh:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [podcasts]
+      operationId: refreshPodcast
+      summary: Check the feed now
+      description: |
+        Answers 409 for a podcast that is not subscribed and 422 for an unreadable feed. With the
+        `auto` mode, the new episodes found are put in the download queue
+        (`max_new_per_check` at most, the most recent ones).
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/subscribe:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [podcasts]
+      operationId: subscribePodcast
+      summary: Subscribe to a known podcast
+      description: |
+        Fetches the list of its episodes, then follows its feed. The episodes already in the feed are
+        listed, never downloaded on their own: only those that arrive later are, depending on the
+        download mode. Answers 422 if the feed is unreadable, and the podcast stays unsubscribed.
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/unsubscribe:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [podcasts]
+      operationId: unsubscribePodcast
+      summary: Unsubscribe from a podcast
+      description: Its feed is no longer checked and nothing more is downloaded. What is downloaded stays, and stays playable.
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/activate:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [podcasts]
+      operationId: activatePodcast
+      deprecated: true
+      summary: "Old name of `subscribe`"
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/pause:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [podcasts]
+      operationId: pausePodcast
+      deprecated: true
+      summary: "Old name of `unsubscribe`"
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/settings:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    patch:
+      tags: [podcasts]
+      operationId: updatePodcastSettings
+      summary: Set the download and the feed check
+      description: |
+        Absent fields do not change. Answers 400 for a refused value or an unknown field,
+        and the podcast stays as it was.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PodcastSettings" }
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/download-all:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [podcasts]
+      operationId: downloadAllEpisodes
+      summary: Download all the episodes that were not downloaded
+      description: |
+        Puts the episodes in the `missing` state in the queue, never those that failed (see
+        `POST /episodes/{id}/download`). Answers 409 if the podcast is not subscribed or is only
+        streamed.
+      responses:
+        "200":
+          description: The number of episodes put in the queue
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queued]
+                properties:
+                  queued: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/groups:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    get:
+      tags: [podcasts]
+      operationId: listPodcastGroups
+      summary: The groups of a podcast
+      description: |
+        A podcast that mixes several shows can sort its episodes into groups (chosen in
+        the web interface, from the titles). The list is empty if the podcast has not enabled groups.
+        Groups are created and set in the web interface only. An episode is in a single group.
+      responses:
+        "200":
+          description: The groups, in the order of their rules
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups]
+                properties:
+                  groups:
+                    type: array
+                    items: { $ref: "#/components/schemas/Group" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/cover:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+      - $ref: "#/components/parameters/ImageSize"
+    get:
+      tags: [podcasts]
+      operationId: getPodcastCover
+      summary: Pochette d'un podcast
+      responses:
+        "200": { $ref: "#/components/responses/Image" }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes:
+    get:
+      tags: [episodes]
+      operationId: listEpisodes
+      summary: Search for episodes
+      parameters:
+        - { name: podcast_id, in: query, schema: { type: integer, format: int64 } }
+        - name: group_id
+          in: query
+          description: "Only the episodes of this group; -1 for those that are in no group"
+          schema: { type: integer, format: int64, minimum: -1 }
+        - name: state
+          in: query
+          description: State of the download. An episode being downloaded is part of `pending`.
+          schema: { type: string, enum: [downloaded, pending, failed, missing] }
+        - { name: listening, in: query, schema: { $ref: "#/components/schemas/Listening" } }
+        - name: search
+          in: query
+          description: Part of the title, ignoring case and accents
+          schema: { type: string }
+        - name: order
+          in: query
+          description: From newest to oldest, the reverse, or the last listened first
+          schema: { type: string, enum: [newest, oldest, listened], default: newest }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200": { $ref: "#/components/responses/Episodes" }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    get:
+      tags: [episodes]
+      operationId: getEpisode
+      summary: An episode, with its description
+      responses:
+        "200":
+          description: The episode
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Episode" }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/audio:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    get:
+      tags: [episodes]
+      operationId: getEpisodeAudio
+      summary: Audio of the episode
+      description: |
+        The downloaded file if the episode is. Otherwise, the server asks the host of the
+        podcast for the audio and passes it on as it comes (streaming), without keeping it: this is what makes
+        it possible to listen to an episode before downloading it.
+
+        Accepts `Range` and `If-Range`, passed on to the host; seeking in a streamed episode
+        therefore depends on it. `If-None-Match` only applies to a downloaded file.
+        Answers 404 if the episode has neither a file nor an audio address, and 502 if its host does not give it.
+      responses:
+        "200":
+          description: Le fichier entier
+          content:
+            audio/*: {}
+        "206":
+          description: The part requested with `Range`
+          content:
+            audio/*: {}
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/image:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+      - $ref: "#/components/parameters/ImageSize"
+    get:
+      tags: [episodes]
+      operationId: getEpisodeImage
+      summary: Image of the episode, or else the cover of the podcast
+      responses:
+        "200": { $ref: "#/components/responses/Image" }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/chapters:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    get:
+      tags: [episodes]
+      operationId: getEpisodeChapters
+      summary: Chapters of the episode (Podcasting 2.0)
+      description: |
+        Only the episodes whose feed announces chapters (`has_chapters` is true) have any. The server
+        asks the host for the file the first time, then keeps it. Answers 404 when the episode has none
+        (or none to show), 502 when the host does not answer or gives something other than a chapters file.
+        The chapters are sorted by start; the ones that the host hides from the table of contents are left out.
+        The `url` and `image_url` addresses are always http or https.
+      responses:
+        "200":
+          description: Les chapitres
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chapters]
+                properties:
+                  chapters:
+                    type: array
+                    items:
+                      type: object
+                      required: [start_seconds, title]
+                      properties:
+                        start_seconds: { type: number }
+                        title: { type: string }
+                        url: { type: string, description: "Web page of the chapter" }
+                        image_url: { type: string, description: "Image of the chapter" }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/transcript:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    get:
+      tags: [episodes]
+      operationId: getEpisodeTranscript
+      summary: Transcript of the episode provided by the feed (Podcasting 2.0)
+      description: |
+        Only the episodes whose feed announces a transcript (`has_transcript` is true) have one. The server
+        does not transcribe anything itself: it reads the transcript of the host (WebVTT, SRT, JSON, text or HTML),
+        asks for it the first time, then keeps it. Answers 404 when there is none, 502 when the host does not
+        answer. A transcript in plain text or HTML has no times: `start_seconds` is then absent.
+      responses:
+        "200":
+          description: The passages, in order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [segments]
+                properties:
+                  segments:
+                    type: array
+                    items:
+                      type: object
+                      required: [text]
+                      properties:
+                        start_seconds: { type: number, description: "Absent when the transcript has no times" }
+                        end_seconds: { type: number }
+                        speaker: { type: string }
+                        text: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/download:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    post:
+      tags: [episodes]
+      operationId: downloadEpisode
+      summary: Download an episode, or try again after an error
+      description: |
+        The episode enters the download queue of the server. Answers 409 if the podcast is not
+        subscribed, or if it is set to `stream` (streaming only).
+      responses:
+        "202":
+          description: In the queue
+          content:
+            application/json:
+              schema: { type: object }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/progress:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    put:
+      tags: [listening]
+      operationId: saveProgress
+      summary: Save the listening position
+      description: An episode that was listened to (`played`) leaves the queue.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProgressInput" }
+      responses:
+        "200":
+          description: "The position kept, a different one from that sent if a more recent one was known"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Progress" }
+        default: { $ref: "#/components/responses/Error" }
+  /progress:
+    get:
+      tags: [listening]
+      operationId: listProgress
+      summary: Listening positions changed since a revision
+      parameters:
+        - { name: since, in: query, schema: { type: integer, format: int64, minimum: 0, default: 0 } }
+      responses:
+        "200": { $ref: "#/components/responses/ProgressList" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [listening]
+      operationId: sendProgress
+      summary: Save several listening positions
+      description: Unknown episodes are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [progress]
+              properties:
+                progress:
+                  type: array
+                  items:
+                    allOf:
+                      - { $ref: "#/components/schemas/ProgressInput" }
+                      - type: object
+                        required: [episode_id]
+                        properties:
+                          episode_id: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: "The positions kept: the more recent ones win over those sent, when the server knew some"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [progress]
+                properties:
+                  progress:
+                    type: array
+                    items: { $ref: "#/components/schemas/Progress" }
+        default: { $ref: "#/components/responses/Error" }
+  /queue:
+    get:
+      tags: [listening]
+      operationId: listQueue
+      summary: The queue, in order
+      responses:
+        "200": { $ref: "#/components/responses/Episodes" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [listening]
+      operationId: replaceQueue
+      summary: Replace the whole queue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [episode_ids]
+              properties:
+                episode_ids:
+                  type: array
+                  items: { type: integer, format: int64 }
+      responses:
+        "204": { description: Fait }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [listening]
+      operationId: enqueue
+      summary: Add an episode to the queue, or move it there
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [episode_id]
+              properties:
+                episode_id: { type: integer, format: int64 }
+                first: { type: boolean, default: false, description: "At the start rather than at the end" }
+      responses:
+        "204": { description: Fait }
+        default: { $ref: "#/components/responses/Error" }
+  /queue/{id}:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    delete:
+      tags: [listening]
+      operationId: dequeue
+      summary: Remove an episode from the queue
+      responses:
+        "204": { description: Fait }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: Jeton d'API
+    session:
+      type: apiKey
+      in: cookie
+      name: nozcast_session
+  parameters:
+    PodcastID: { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    EpisodeID: { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    ImageSize:
+      name: size
+      in: query
+      description: "`small` for a square image of 480 pixels at most on a side"
+      schema: { type: string, enum: [small] }
+  responses:
+    Error:
+      description: |
+        Failure: 400 invalid request, 401 not authenticated, 403 reserved for administrators, 404 not found,
+        502 host of an episode or directory that does not answer,
+        503 downloads folder or database unavailable
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Podcast:
+      description: Le podcast
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Podcast" }
+    Episodes:
+      description: The episodes, without their description
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [episodes, total]
+            properties:
+              episodes:
+                type: array
+                items: { $ref: "#/components/schemas/Episode" }
+              total: { type: integer, description: "Number of episodes, regardless of limit and offset" }
+    ProgressList:
+      description: The changes, from oldest to newest
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [revision, progress]
+            properties:
+              revision: { type: integer, format: int64, description: "To give to `since` next time" }
+              progress:
+                type: array
+                items: { $ref: "#/components/schemas/Progress" }
+    Image:
+      description: L'image
+      content:
+        image/*: {}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    DirectoryResult:
+      type: object
+      required: [title, feed_url]
+      properties:
+        title: { type: string }
+        author: { type: string, description: "Absent if the directory does not give it" }
+        feed_url: { type: string, format: uri, description: "To send as is to `POST /podcasts`" }
+        image_url:
+          type: string
+          description: "Cover, relative to the server (`/api/v1/directory/image?u=…`), with the same token. Absent if the directory gives none."
+        podcast_id: { type: integer, format: int64, description: "Only present if this podcast is already followed; its identifier" }
+        subscribed: { type: boolean, description: "With `podcast_id`: true if you are subscribed to this podcast; otherwise `POST /podcasts` subscribes to it" }
+        paused: { type: boolean, deprecated: true, description: "With `podcast_id`: the opposite of `subscribed`" }
+    Listening:
+      type: string
+      description: Never started, in progress or listened to
+      enum: [unplayed, in_progress, played]
+    Counts:
+      type: object
+      required: [episode_count, downloaded_count, pending_count, failed_count, missing_count, to_hear_count, downloaded_bytes]
+      properties:
+        episode_count: { type: integer }
+        downloaded_count: { type: integer }
+        pending_count: { type: integer, description: "Requested (by hand, or by the `auto` mode): to download or in progress" }
+        failed_count: { type: integer, description: "Given up after several tries" }
+        missing_count: { type: integer, description: "Not downloaded and not requested: to stream or to download by hand" }
+        to_hear_count: { type: integer, description: "Downloaded and not listened to yet" }
+        downloaded_bytes: { type: integer, format: int64 }
+    Status:
+      allOf:
+        - $ref: "#/components/schemas/Counts"
+        - type: object
+          required: [version, podcast_count, paused_count, unsubscribed_count, feed_error_count, free_bytes]
+          properties:
+            version: { type: string }
+            podcast_count: { type: integer }
+            unsubscribed_count: { type: integer, description: "Podcasts you are not subscribed to" }
+            paused_count: { type: integer, deprecated: true, description: "The same number as `unsubscribed_count`" }
+            feed_error_count: { type: integer, description: "Podcasts whose last check failed" }
+            free_bytes: { type: integer, format: int64, description: "Free space on the downloads disk" }
+            downloads_error: { type: string, description: "Why the downloads folder cannot be used, absent if all is well" }
+    DownloadMode:
+      type: string
+      description: |
+        `auto`: new episodes are downloaded (those already in the feed when subscribing are
+        not). `manual`: only the episodes asked for are. `stream`: nothing is downloaded, the
+        episodes are streamed from their host.
+      enum: [auto, manual, stream]
+    PodcastSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        download_mode: { $ref: "#/components/schemas/DownloadMode" }
+        max_new_per_check: { type: integer, minimum: 1, maximum: 50 }
+        check_every_minutes: { type: integer, enum: [0, 30, 60, 120, 360, 720, 1440] }
+    Podcast:
+      allOf:
+        - $ref: "#/components/schemas/Counts"
+        - type: object
+          required: [id, title, description, author, link, language, feed_url, cover_url, paused, subscribed, download_mode, max_new_per_check, check_every_minutes]
+          properties:
+            id: { type: integer, format: int64 }
+            failing_since: { type: string, format: date-time, description: "First failed check of the feed, with no successful check since: the feed may be gone (the copies already downloaded stay on the server). Absent when all is well. See also `last_error`." }
+            discovery: { type: boolean, description: "Only looked at from the charts: not in the library (`GET /podcasts`) until you subscribe to it" }
+            title: { type: string }
+            description: { type: string, description: "HTML from the feed, not sanitized" }
+            author: { type: string }
+            link: { type: string }
+            language: { type: string }
+            feed_url: { type: string }
+            cover_url: { type: string, description: "Answers 404 without a cover" }
+            subscribed: { type: boolean, description: "Subscribed: the feed is checked and the episodes can be downloaded. Otherwise nothing is checked or downloaded, and what already is stays." }
+            paused: { type: boolean, deprecated: true, description: "The opposite of `subscribed`" }
+            download_mode: { $ref: "#/components/schemas/DownloadMode" }
+            max_new_per_check: { type: integer, minimum: 1, maximum: 50, description: "With the `auto` mode: number of new episodes downloaded per check, the most recent ones; the others wait for a request" }
+            check_every_minutes: { type: integer, description: "Minutes between two checks of the feed; 0 for the interval of the server" }
+            groups_enabled: { type: boolean, description: "The episodes are sorted into groups, see `/podcasts/{id}/groups`" }
+            last_checked_at: { type: string, format: date-time }
+            last_error: { type: string, description: "Reason of the failure of the last check" }
+    Episode:
+      type: object
+      required: [id, podcast_id, podcast_title, title, link, duration_seconds, type, image_url, state, listening, position_seconds, queued]
+      properties:
+        id: { type: integer, format: int64 }
+        podcast_id: { type: integer, format: int64 }
+        podcast_title: { type: string }
+        title: { type: string }
+        description: { type: string, description: "HTML from the feed, not sanitized; only for a single episode" }
+        link: { type: string }
+        published_at: { type: string, format: date-time }
+        duration_seconds: { type: number, description: "Measured by the player when possible, otherwise announced by the feed; 0 if unknown" }
+        type: { type: string, description: "full, trailer or bonus" }
+        season: { type: integer }
+        number: { type: integer }
+        image_url: { type: string }
+        audio_url: { type: string, description: "Present if the episode can be played: downloaded, or streamed from its host" }
+        audio_type: { type: string, description: "Only if the episode is downloaded" }
+        size: { type: integer, format: int64, description: "Only if the episode is downloaded" }
+        sha256: { type: string, description: "Only if the episode is downloaded" }
+        state:
+          type: string
+          description: Downloaded, to download, in progress, given up after several tries, or not requested
+          enum: [downloaded, pending, downloading, failed, missing]
+        last_error: { type: string }
+        listening: { $ref: "#/components/schemas/Listening" }
+        position_seconds: { type: number }
+        listened_at: { type: string, format: date-time }
+        queued: { type: boolean }
+        has_chapters: { type: boolean, description: "The feed announces chapters: see GET /episodes/{id}/chapters. Nothing to show when it is false." }
+        has_transcript: { type: boolean, description: "The feed announces a transcript: see GET /episodes/{id}/transcript. Nothing to show when it is false." }
+        group:
+          type: object
+          description: "The group of the episode, only if its podcast sorts its episodes into groups. A group set to streaming is not downloaded: the download request answers 409."
+          required: [id, name]
+          properties:
+            id: { type: integer, format: int64 }
+            name: { type: string }
+    Me:
+      type: object
+      required: [id, name, is_admin]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        is_admin: { type: boolean }
+    Group:
+      type: object
+      required: [id, name, download_mode, episodes]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        download_mode:
+          description: "What happens to the episodes of the group; null: the group follows the mode of its podcast"
+          oneOf:
+            - $ref: "#/components/schemas/DownloadMode"
+            - type: "null"
+        episodes: { type: integer }
+    ProgressInput:
+      type: object
+      properties:
+        position_seconds: { type: number, minimum: 0, default: 0 }
+        duration_seconds: { type: number, minimum: 0, default: 0, description: "Real length of the file, 0 if unknown" }
+        played: { type: boolean, default: false }
+        updated_at: { type: string, format: date-time, description: "Moment of the listening, now by default" }
+    Progress:
+      type: object
+      required: [episode_id, position_seconds, duration_seconds, played, updated_at]
+      properties:
+        episode_id: { type: integer, format: int64 }
+        position_seconds: { type: number }
+        duration_seconds: { type: number }
+        played: { type: boolean }
+        updated_at: { type: string, format: date-time }

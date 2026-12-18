@@ -1,0 +1,148 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Listening is where the listener is in an episode.
+type Listening struct {
+	EpisodeID int64
+	Position  float64 // seconds
+	Duration  float64 // seconds, measured by the player, 0 when unknown
+	Played    bool
+	UpdatedAt time.Time // when it was listened to
+	Revision  int64     // grows with every change, see ListeningSince
+}
+
+const listeningColumns = "episode_id, position_seconds, duration_seconds, played, updated_at, revision"
+
+func (l *Listening) fields() []any {
+	return []any{&l.EpisodeID, &l.Position, &l.Duration, &l.Played, (*dbTime)(&l.UpdatedAt), &l.Revision}
+}
+
+// SaveListening records a position unless a later one is already known, and
+// returns the one that is kept. An app may thus send what happened offline.
+func (s *Store) SaveListening(ctx context.Context, l Listening) (Listening, error) {
+	user := UserID(ctx)
+	if user == 0 {
+		return Listening{}, ErrNoUser
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Listening{}, err
+	}
+	defer tx.Rollback()
+
+	var exists bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM episodes WHERE id = ?)", l.EpisodeID).Scan(&exists); err != nil {
+		return Listening{}, err
+	}
+	if !exists {
+		return Listening{}, ErrEpisodeNotFound
+	}
+	_, err = tx.ExecContext(ctx, `
+INSERT INTO listening (user_id, `+listeningColumns+`)
+VALUES (?6, ?1, ?2, ?3, ?4, ?5, (SELECT coalesce(max(revision), 0) + 1 FROM listening))
+ON CONFLICT (user_id, episode_id) DO UPDATE SET
+    position_seconds = excluded.position_seconds, played = excluded.played, updated_at = excluded.updated_at,
+    duration_seconds = CASE WHEN excluded.duration_seconds > 0 THEN excluded.duration_seconds ELSE duration_seconds END,
+    revision = excluded.revision
+WHERE excluded.updated_at >= updated_at`, l.EpisodeID, l.Position, l.Duration, l.Played, formatTime(l.UpdatedAt), user)
+	if err != nil {
+		return Listening{}, fmt.Errorf("save listening: %w", err)
+	}
+	err = tx.QueryRowContext(ctx, "SELECT "+listeningColumns+" FROM listening WHERE user_id = ? AND episode_id = ?", user, l.EpisodeID).Scan(l.fields()...)
+	if err != nil {
+		return Listening{}, err
+	}
+	return l, tx.Commit()
+}
+
+// ListeningSince returns the changes of the user after a revision, oldest
+// first, so that an app only asks for what it has not seen.
+func (s *Store) ListeningSince(ctx context.Context, revision int64) ([]Listening, error) {
+	user := UserID(ctx)
+	if user == 0 {
+		return nil, ErrNoUser
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT "+listeningColumns+" FROM listening WHERE user_id = ? AND revision > ? ORDER BY revision", user, revision)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var all []Listening
+	for rows.Next() {
+		var l Listening
+		if err := rows.Scan(l.fields()...); err != nil {
+			return nil, err
+		}
+		all = append(all, l)
+	}
+	return all, rows.Err()
+}
+
+// Enqueue adds an episode at the end of the play queue of the user, or at its
+// start. An episode already there moves.
+func (s *Store) Enqueue(ctx context.Context, episodeID int64, first bool) error {
+	user := UserID(ctx)
+	if user == 0 {
+		return ErrNoUser
+	}
+	res, err := s.db.ExecContext(ctx, `
+INSERT INTO play_queue (user_id, episode_id, place)
+SELECT ?3, id, CASE WHEN ?2 THEN (SELECT coalesce(min(place), 0) - 1 FROM play_queue WHERE user_id = ?3)
+                    ELSE (SELECT coalesce(max(place), 0) + 1 FROM play_queue WHERE user_id = ?3) END
+FROM episodes WHERE id = ?1
+ON CONFLICT (user_id, episode_id) DO UPDATE SET place = excluded.place`, episodeID, first, user)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrEpisodeNotFound)
+	}
+	return nil
+}
+
+// Dequeue removes an episode from the play queue of the user.
+func (s *Store) Dequeue(ctx context.Context, episodeID int64) error {
+	user := UserID(ctx)
+	if user == 0 {
+		return ErrNoUser
+	}
+	_, err := s.db.ExecContext(ctx, "DELETE FROM play_queue WHERE user_id = ? AND episode_id = ?", user, episodeID)
+	return err
+}
+
+// ReplaceQueue sets the whole play queue of the user.
+func (s *Store) ReplaceQueue(ctx context.Context, episodeIDs []int64) error {
+	user := UserID(ctx)
+	if user == 0 {
+		return ErrNoUser
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM play_queue WHERE user_id = ?", user); err != nil {
+		return err
+	}
+	for place, id := range episodeIDs {
+		var known int64
+		err := tx.QueryRowContext(ctx, "SELECT id FROM episodes WHERE id = ?", id).Scan(&known)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrEpisodeNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO play_queue (user_id, episode_id, place) VALUES (?, ?, ?)", user, id, place); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

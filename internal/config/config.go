@@ -1,0 +1,169 @@
+// Package config reads and validates the server settings from NOZCAST_* environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/url"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config holds the validated settings of the server.
+type Config struct {
+	Addr         string     // listen address, e.g. ":8080"
+	DataDir      string     // SQLite database; must be on a local disk, never on SMB/NFS
+	DownloadsDir string     // root of the podcast downloads folder
+	PublicURL    string     // base URL seen by clients, without trailing slash
+	LogFormat    string     // "text" or "json"
+	LogLevel     slog.Level // minimum level written to the log
+
+	MinFreeBytes int64 // downloads pause when the downloads disk has less free space
+
+	RefreshInterval time.Duration // between two checks of a feed
+
+	BackupKeep int // daily database backups kept in DataDir/backups; 0 turns them off
+
+	ExploreCountries string // countries whose charts the Explore page shows, comma separated, the first is the default
+
+	NotifyURL     string // where to tell that a feed seems gone, a secret; empty: nowhere, the home page shows it anyway
+	FeedAlertDays int    // days a feed has to fail, without a good check, for that
+}
+
+// Load builds a Config from getenv, usually os.Getenv.
+// It reports every invalid variable at once rather than stopping at the first one.
+func Load(getenv func(string) string) (Config, error) {
+	get := func(key, fallback string) string {
+		if v := getenv(key); v != "" {
+			return v
+		}
+		return fallback
+	}
+
+	cfg := Config{
+		Addr:         get("NOZCAST_ADDR", ":8080"),
+		DataDir:      get("NOZCAST_DATA_DIR", ""),
+		DownloadsDir: get("NOZCAST_DOWNLOADS_DIR", ""),
+		PublicURL:    strings.TrimRight(get("NOZCAST_PUBLIC_URL", ""), "/"),
+		LogFormat:    get("NOZCAST_LOG_FORMAT", "json"),
+	}
+
+	var errs []error
+	check := func(key string, err error) {
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", key, err))
+		}
+	}
+	_, _, err := net.SplitHostPort(cfg.Addr)
+	check("NOZCAST_ADDR", err)
+	check("NOZCAST_DATA_DIR", checkDir(cfg.DataDir))
+	check("NOZCAST_DOWNLOADS_DIR", checkDir(cfg.DownloadsDir))
+	check("NOZCAST_PUBLIC_URL", checkPublicURL(cfg.PublicURL))
+	check("NOZCAST_LOG_FORMAT", checkLogFormat(cfg.LogFormat))
+	check("NOZCAST_LOG_LEVEL", cfg.LogLevel.UnmarshalText([]byte(get("NOZCAST_LOG_LEVEL", "info"))))
+
+	minFreeGB, err := parseCount(get("NOZCAST_MIN_FREE_GB", "10"))
+	check("NOZCAST_MIN_FREE_GB", err)
+	cfg.MinFreeBytes = int64(minFreeGB) * 1_000_000_000
+
+	cfg.RefreshInterval, err = parseInterval(get("NOZCAST_REFRESH_INTERVAL", "1h"))
+	check("NOZCAST_REFRESH_INTERVAL", err)
+
+	cfg.BackupKeep, err = parseCount(get("NOZCAST_BACKUP_KEEP", "7"))
+	check("NOZCAST_BACKUP_KEEP", err)
+
+	cfg.ExploreCountries, err = parseCountries(get("NOZCAST_EXPLORE_COUNTRIES", "fr"))
+	check("NOZCAST_EXPLORE_COUNTRIES", err)
+
+	cfg.NotifyURL = get("NOZCAST_NOTIFY_URL", "")
+	if cfg.NotifyURL != "" {
+		if u, err := url.Parse(cfg.NotifyURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			check("NOZCAST_NOTIFY_URL", errors.New("is not an http(s) address")) // never the value: it is a secret
+		}
+	}
+	cfg.FeedAlertDays, err = parseCount(get("NOZCAST_FEED_ALERT_DAYS", "3"))
+	if err == nil && (cfg.FeedAlertDays < 1 || cfg.FeedAlertDays > 365) {
+		err = fmt.Errorf("%d is not a number of days from 1 to 365", cfg.FeedAlertDays)
+	}
+	check("NOZCAST_FEED_ALERT_DAYS", err)
+
+	if err := errors.Join(errs...); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
+}
+
+// checkDir requires an existing directory and never creates it: a missing
+// downloads directory may mean that the NAS is not mounted.
+func checkDir(path string) error {
+	if path == "" {
+		return errors.New("required")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s is not a directory", path)
+	}
+	return nil
+}
+
+func checkPublicURL(raw string) error {
+	if raw == "" {
+		return errors.New("required")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return err
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("%q is not an absolute http(s) URL", raw)
+	}
+	return nil
+}
+
+// parseCount reads a number from 0 to a million, which keeps gigabytes far from overflowing.
+func parseCount(text string) (int, error) {
+	n, err := strconv.Atoi(text)
+	if err != nil || n < 0 || n > 1_000_000 {
+		return 0, fmt.Errorf("%q is not a number from 0 to 1000000", text)
+	}
+	return n, nil
+}
+
+// parseInterval reads a duration such as "1h" or "90m", long enough to spare the podcast hosts.
+func parseInterval(text string) (time.Duration, error) {
+	d, err := time.ParseDuration(text)
+	if err != nil || d < 5*time.Minute {
+		return 0, fmt.Errorf(`%q is not a duration of at least 5 minutes, such as "1h" or "30m"`, text)
+	}
+	return d, nil
+}
+
+func checkLogFormat(format string) error {
+	if format != "text" && format != "json" {
+		return fmt.Errorf(`%q is neither "text" nor "json"`, format)
+	}
+	return nil
+}
+
+// parseCountries reads two-letter country codes separated by commas, in lower case and without repeats.
+func parseCountries(text string) (string, error) {
+	var codes []string
+	for _, code := range strings.Split(text, ",") {
+		code = strings.ToLower(strings.TrimSpace(code))
+		if len(code) != 2 || code[0] < 'a' || code[0] > 'z' || code[1] < 'a' || code[1] > 'z' {
+			return "", fmt.Errorf("%q is not a two-letter country code such as fr", code)
+		}
+		if !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	return strings.Join(codes, ","), nil
+}

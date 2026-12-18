@@ -1,0 +1,18 @@
+# Guard: looks for secrets and personal data in all the tracked files (same rules as the pre-commit hook).
+# The personal words (.git/forbidden-terms) stay specific to each local copy: CI does not know them.
+name: scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh .githooks/scan.sh all

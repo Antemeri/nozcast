@@ -1,0 +1,273 @@
+package io.github.antemeri.nozcast.ui.screens.podcast
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.LoadError
+import io.github.antemeri.nozcast.data.NetworkMonitor
+import io.github.antemeri.nozcast.data.api.ApiValues
+import io.github.antemeri.nozcast.data.api.Group
+import io.github.antemeri.nozcast.data.api.PodcastSettings
+import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.data.repository.PodcastPage
+import io.github.antemeri.nozcast.data.repository.PodcastRepository
+import io.github.antemeri.nozcast.ui.container
+import io.github.antemeri.nozcast.ui.components.title
+import io.github.antemeri.nozcast.ui.model.DownloadChoice
+import io.github.antemeri.nozcast.ui.model.EpisodeUi
+import io.github.antemeri.nozcast.ui.model.PodcastUi
+import io.github.antemeri.nozcast.ui.model.toUi
+
+/** Filtres de la liste. C'est le serveur qui trie : l'appli n'a jamais toute la liste en main. */
+enum class EpisodeFilter(@StringRes val label: Int, val state: String?, val listening: String?) {
+    All(R.string.filter_all_episodes, null, null),
+    Downloaded(R.string.filter_downloaded, ApiValues.DOWNLOADED, null),
+    Unplayed(R.string.filter_unplayed, null, ApiValues.UNPLAYED),
+    InProgress(R.string.filter_in_progress, null, ApiValues.IN_PROGRESS),
+}
+
+/** Court message après une action : un texte, ou un texte au pluriel si [count] est donné (d'où l'identifiant sans type imposé). */
+data class PodcastNotice(val text: Int, val count: Int? = null)
+
+@Immutable
+data class PodcastUiState(
+    /** Groupes du podcast (vide s'il n'en a pas). */
+    val groups: List<Group> = emptyList(),
+    /** Groupe choisi : null pour tous, [ApiValues.NO_GROUP] pour ceux qui n'en ont pas. */
+    val group: Long? = null,
+    val podcast: PodcastUi? = null,
+    /** Épisode de « Lire la suite ». */
+    val next: EpisodeUi? = null,
+    val filter: EpisodeFilter = EpisodeFilter.All,
+    val episodes: List<EpisodeUi> = emptyList(),
+    val hasMore: Boolean = false,
+    val loading: Boolean = true,
+    /** Rechargement demandé en tirant la liste vers le bas. */
+    val refreshing: Boolean = false,
+    /** La liste vient du téléphone : elle est à remplacer, pas à compléter. */
+    val stale: Boolean = false,
+    val error: LoadError? = null,
+)
+
+class PodcastViewModel(
+    private val podcastId: Long,
+    private val repository: PodcastRepository,
+    network: NetworkMonitor,
+) : ViewModel() {
+    private val _state = MutableStateFlow(PodcastUiState())
+    val state = _state.asStateFlow()
+
+    private var headerJob: Job? = null
+    private var pageJob: Job? = null
+    private var settingsJob: Job? = null
+
+    /** Réglages touchés et pas encore envoyés : plusieurs appuis rapprochés partent en une seule requête. */
+    private var pending = PodcastSettings()
+
+    private val _notices = MutableSharedFlow<PodcastNotice>(extraBufferCapacity = 4)
+    val notices = _notices.asSharedFlow()
+
+    /** Nombre d'épisodes déjà reçus du serveur pour le filtre en cours. */
+    private var offset = 0
+
+    init {
+        loadHeader()
+        loadPage(first = true)
+        viewModelScope.launch { network.available.collect { if (_state.value.error != null) retry() } }
+    }
+
+    fun refresh() {
+        _state.update { it.copy(refreshing = true) }
+        loadHeader()
+        loadPage(first = true)
+    }
+
+    fun choose(filter: EpisodeFilter) {
+        if (filter == _state.value.filter) return
+        _state.update { it.copy(filter = filter, episodes = emptyList(), hasMore = false, stale = false) }
+        loadPage(first = true)
+    }
+
+    fun chooseGroup(group: Long?) {
+        if (group == _state.value.group) return
+        _state.update { it.copy(group = group, episodes = emptyList(), hasMore = false, stale = false) }
+        loadPage(first = true)
+    }
+
+    // --- Réglages du podcast (administrateur) ---
+
+    fun setMode(mode: DownloadChoice) =
+        change(PodcastSettings(downloadMode = mode.api)) { it.copy(downloadMode = mode) }
+
+    fun setMaxNew(count: Int) {
+        val value = count.coerceIn(1, MAX_NEW)
+        change(PodcastSettings(maxNewPerCheck = value)) { it.copy(maxNewPerCheck = value) }
+    }
+
+    fun setCheckEvery(minutes: Int) =
+        change(PodcastSettings(checkEveryMinutes = minutes)) { it.copy(checkEveryMinutes = minutes) }
+
+    /** Montre le choix tout de suite, puis l'envoie au serveur et relit ce qu'il a retenu. */
+    private fun change(settings: PodcastSettings, optimistic: (PodcastUi) -> PodcastUi) {
+        _state.update { it.copy(podcast = it.podcast?.let(optimistic)) }
+        pending = PodcastSettings(
+            settings.downloadMode ?: pending.downloadMode,
+            settings.maxNewPerCheck ?: pending.maxNewPerCheck,
+            settings.checkEveryMinutes ?: pending.checkEveryMinutes,
+        )
+        settingsJob?.cancel()
+        settingsJob = viewModelScope.launch {
+            delay(SETTINGS_PAUSE)
+            val toSend = pending
+            pending = PodcastSettings()
+            // Au retour, la page se recale sur le serveur : un choix refusé ne reste pas affiché.
+            act { repository.updateSettings(podcastId, toSend) }
+            loadHeader()
+        }
+    }
+
+    /** Vérifie le flux tout de suite, puis relit la liste : de nouveaux épisodes ont pu arriver. */
+    fun checkNow() = viewModelScope.launch {
+        if (act { repository.checkNow(podcastId) } != null) {
+            _notices.tryEmit(PodcastNotice(R.string.notice_checked))
+            loadHeader()
+            loadPage(first = true)
+        }
+    }
+
+    fun downloadAll() = viewModelScope.launch {
+        val queued = act { repository.downloadAll(podcastId) } ?: return@launch
+        _notices.tryEmit(
+            if (queued > 0) PodcastNotice(R.plurals.notice_download_queued, queued)
+            else PodcastNotice(R.string.notice_download_none)
+        )
+        loadHeader()
+    }
+
+    fun unsubscribe() = viewModelScope.launch {
+        if (act { repository.unsubscribe(podcastId) } != null) {
+            _notices.tryEmit(PodcastNotice(R.string.notice_unsubscribed))
+            loadHeader()
+        }
+    }
+
+    fun subscribe() = viewModelScope.launch {
+        if (act { repository.subscribe(podcastId) } != null) {
+            _notices.tryEmit(PodcastNotice(R.string.notice_subscribed))
+            loadHeader()
+            loadPage(first = true)
+        }
+    }
+
+    /** Lance une action du serveur ; un échec devient un court message au lieu d'un écran d'erreur. */
+    private suspend fun <T> act(block: suspend () -> T): T? =
+        loading(onError = { _notices.tryEmit(PodcastNotice(it.title)) }, block)
+
+    /** Appelé quand le bas de la liste approche. */
+    fun loadMore() {
+        val state = _state.value
+        if (state.hasMore && !state.loading && state.error == null) loadPage(first = false)
+    }
+
+    /** Après un échec : reprend là où la liste s'est arrêtée. */
+    fun retry() {
+        loadHeader()
+        loadPage(first = _state.value.stale || _state.value.episodes.isEmpty())
+    }
+
+    /** Après une écoute : met à jour les compteurs et « Lire la suite », sans toucher à la liste. */
+    fun refreshHeader() {
+        if (_state.value.podcast != null) loadHeader()
+    }
+
+    private fun loadHeader() {
+        headerJob?.cancel()
+        headerJob = viewModelScope.launch {
+            if (_state.value.podcast == null) {
+                loading(onError = {}) { repository.savedPodcast(podcastId) }?.let(::showHeader)
+            }
+            val page = loading(onError = { error -> _state.update { it.copy(error = error) } }) {
+                repository.podcast(podcastId)
+            } ?: return@launch
+            showHeader(page)
+            if (page.podcast.groupsEnabled) loadGroups() else _state.update { it.copy(groups = emptyList(), group = null) }
+        }
+    }
+
+    private suspend fun loadGroups() {
+        if (_state.value.groups.isEmpty()) {
+            loading(onError = {}) { repository.savedGroups(podcastId) }?.let { saved ->
+                _state.update { it.copy(groups = saved.groups) }
+            }
+        }
+        loading(onError = {}) { repository.groups(podcastId) }?.let { list ->
+            _state.update { it.copy(groups = list.groups) }
+        }
+    }
+
+    private fun showHeader(page: PodcastPage) = _state.update {
+        it.copy(podcast = page.podcast.toUi(page.server), next = page.next?.toUi(page.server))
+    }
+
+    private fun loadPage(first: Boolean) {
+        pageJob?.cancel()
+        _state.update { it.copy(loading = true, error = null) }
+        pageJob = viewModelScope.launch {
+            val start = if (first) 0 else offset
+            val filter = _state.value.filter
+            val group = _state.value.group
+            if (first && _state.value.episodes.isEmpty()) showSaved(filter, group)
+            val (server, page) = loading(onError = { error ->
+                _state.update { it.copy(loading = false, refreshing = false, error = error) }
+            }) {
+                repository.episodes(podcastId, filter.state, filter.listening, start, PAGE_SIZE, group)
+            } ?: return@launch
+            offset = start + page.episodes.size
+            _state.update { state ->
+                val known = if (first) emptyList() else state.episodes
+                state.copy(
+                    // distinctBy : un épisode publié entre deux pages décale la liste d'un cran.
+                    episodes = (known + page.episodes.map { it.toUi(server) }).distinctBy { it.id },
+                    hasMore = page.episodes.isNotEmpty() && offset < page.total,
+                    loading = false,
+                    refreshing = false,
+                    stale = false,
+                )
+            }
+        }
+    }
+
+    private suspend fun showSaved(filter: EpisodeFilter, group: Long?) {
+        val (server, page) = loading(onError = {}) {
+            repository.savedEpisodes(podcastId, filter.state, filter.listening, group)
+        } ?: return
+        _state.update { state -> state.copy(episodes = page.episodes.map { it.toUi(server) }, stale = true) }
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 60
+
+        /** Plafond de « nouveaux épisodes par vérification » fixé par le serveur. */
+        const val MAX_NEW = 50
+        private val SETTINGS_PAUSE = 400L
+
+        /** Fabrique liée à l'identifiant du podcast ouvert. */
+        fun factory(id: Long) = viewModelFactory {
+            initializer {
+                container().run { PodcastViewModel(id, podcasts, network) }
+            }
+        }
+    }
+}

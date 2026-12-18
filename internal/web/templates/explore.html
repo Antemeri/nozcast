@@ -1,0 +1,36 @@
+{{define "content"}}{{$d := .Data}}<header class="top"><h1>{{t "explore.title"}}</h1></header>
+{{if gt (len $d.Countries) 1}}<nav class="chips" aria-label="{{t "explore.country"}}">{{range $d.Countries}}<a href="{{call $d.CountryURL .}}"{{if eq . $d.Country}} aria-current="true"{{end}}>{{upper .}}</a>{{end}}</nav>{{end}}
+<nav class="chips" aria-label="{{t "explore.categories"}}">
+  <a href="{{if eq $d.Country (index $d.Countries 0)}}/explorer{{else}}/explorer?pays={{$d.Country}}{{end}}"{{if not $d.Category}} aria-current="true"{{end}}>{{t "explore.all"}}</a>
+  {{range $d.Genres}}<a href="/explorer?{{if ne $d.Country (index $d.Countries 0)}}pays={{$d.Country}}&amp;{{end}}categorie={{.ID}}"{{if eq .ID $d.Category}} aria-current="true"{{end}}>{{t (printf "genre.%s" .ID)}}</a>{{end}}
+</nav>
+{{if not $d.Episodes.Asked}}<section aria-labelledby="top-title">
+  <h2 id="top-title">{{if $d.GenreName}}{{t "explore.popular_in" (t (printf "genre.%s" $d.Category))}}{{else}}{{t "explore.popular"}}{{end}}</h2>
+  {{if $d.Failed}}<p class="flash flash-error" role="alert">{{h "explore.failed"}}</p>
+  {{else if $d.Podcasts}}<ol class="rows">{{range $d.Podcasts}}<li class="row">
+    <span class="rank" aria-label="{{t "explore.rank" .Rank}}">{{.Rank}}</span>
+    <span class="row-cover">{{template "cover" dict "ID" .Tint "Title" .Title "Image" .Picture}}</span>
+    <div class="row-text">{{template "chart-title" dict "ID" .InLibrary "Feed" .FeedURL "Name" .Title "Text" .Title}}
+      <p class="meta">{{with .Author}}<span>{{.}}</span>{{end}}{{range .Genres}}<span>{{.}}</span>{{end}}{{if .Page}}<a href="{{.Page}}" target="_blank" rel="noopener noreferrer">{{t "explore.apple"}}</a>{{end}}</p></div>
+    {{template "chart-subscribe" dict "Feed" .FeedURL "ID" .InLibrary "Off" .Unsubscribed "Name" .Title}}
+  </li>{{end}}</ol>
+  <p class="meta">{{t "explore.note"}}</p>
+  {{else}}<p>{{t "explore.empty"}}</p>{{end}}
+</section>{{end}}
+{{if $d.Episodes.Shown}}<section id="episodes" aria-labelledby="episodes-title"{{if not $d.Episodes.Asked}} hx-get="/explorer?{{if ne $d.Country (index $d.Countries 0)}}pays={{$d.Country}}&amp;{{end}}episodes=1" hx-trigger="load" hx-target="this" hx-select="#episodes" hx-swap="outerHTML" hx-push-url="false" aria-busy="true"{{end}}>
+  {{if not $d.Episodes.Asked}}<h2 id="episodes-title">{{t "explore.episodes"}}</h2><p class="meta">{{t "explore.episodes.loading"}}</p>
+  {{else if $d.Episodes.Failed}}<h2 id="episodes-title">{{t "explore.episodes"}}</h2><p class="flash flash-error" role="alert">{{t "explore.episodes.failed"}}</p>
+  {{else if $d.Episodes.List}}<h2 id="episodes-title">{{t "explore.episodes"}}</h2><ol class="rows">{{range $d.Episodes.List}}<li class="row">
+    <span class="rank" aria-label="{{t "explore.rank" .Rank}}">{{.Rank}}</span>
+    <span class="row-cover">{{template "cover" dict "ID" .Tint "Title" .Show "Image" .Picture}}</span>
+    <div class="row-text">{{template "chart-title" dict "ID" .InLibrary "Feed" .FeedURL "Name" .Show "Text" .Title}}
+      <p class="meta"><span>{{.Show}}</span>{{if .Page}}<a href="{{.Page}}" target="_blank" rel="noopener noreferrer">{{t "explore.apple"}}</a>{{end}}</p></div>
+    {{template "chart-subscribe" dict "Feed" .FeedURL "ID" .InLibrary "Off" .Unsubscribed "Name" .Show}}
+  </li>{{end}}</ol>{{end}}
+</section>{{end}}{{end}}
+
+{{define "chart-subscribe"}}{{if and .ID (not .Off)}}<a class="button small" href="/podcasts/{{.ID}}">{{t "explore.subscribed"}}</a>
+{{else}}<form method="post" action="/podcasts/ajouter" hx-disabled-elt="find button"><input type="hidden" name="adresse" value="{{.Feed}}"><button class="button small primary" aria-label="{{t "explore.subscribe_to" .Name}}">{{t "add.subscribe"}}</button></form>{{end}}{{end}}
+
+{{define "chart-title"}}{{if .ID}}<a class="row-title" href="/podcasts/{{.ID}}">{{.Text}}</a>
+{{else}}<form method="post" action="/explorer/apercu" hx-disabled-elt="find button"><input type="hidden" name="adresse" value="{{.Feed}}"><button class="row-title linklike" aria-label="{{t "explore.look" .Name}}">{{.Text}}</button></form>{{end}}{{end}}

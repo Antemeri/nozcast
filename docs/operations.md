@@ -1,0 +1,140 @@
+# Operating Nozcast
+
+Run the commands from the `deploy/` folder of the repository.
+
+## Going to production
+
+1. Create the folder of the database, on a **local** disk, and make sure the downloads folder exists (on a NAS, for instance):
+
+   ```bash
+   mkdir -p /opt/nozcast-data
+   ```
+
+2. Copy the configuration and fill it in. `NOZCAST_DOWNLOADS` and `NOZCAST_USER` are yours to decide.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   `NOZCAST_USER` must be able to write in both folders. On an SMB share, the owner of the files is set by the `uid=` and `gid=` mount options: use the same values.
+
+3. Build and start:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Create the first account, which is an administrator. The password is shown once, change it afterwards in the settings:
+
+   ```bash
+   docker compose exec nozcast /nozcast password alice
+   ```
+
+   The other people are then created in Settings → Users. If a password is forgotten, `nozcast password <name>` gives a new one to the account of that name, and to the first administrator when no name is given.
+
+5. In your reverse proxy (Pangolin, Traefik, Nginx…), create the resource `nozcast.example.com` pointing to `NOZCAST_LISTEN`. Two points to check:
+   - the authentication of the proxy must let at least `/rss/` and `/api/` through, otherwise podcast apps and the Android app stay out. Nozcast protects everything itself, except `/healthz` and the sign-in page;
+   - the proxy must pass `X-Forwarded-For` and `X-Forwarded-Proto` (Traefik does). Without them, the limit on sign-in attempts would count all the visitors as a single one.
+
+   `NOZCAST_LISTEN=127.0.0.1:8088` assumes that the proxy runs on the same machine, outside Docker or on the host network. Otherwise, use the local address of the server.
+
+If the downloads folder is not mounted, Nozcast refuses to start instead of writing somewhere else: it looks for the `.nozcast-downloads` file at its root. A folder created by a previous version, with `.nozcast-archive`, is recognized and its file is renamed at startup.
+
+## Searching for new podcasts
+
+The search page also queries the public Apple Podcasts directory (`itunes.apple.com`, no account or key), to find the feed of a podcast and subscribe to it. Only the searched words leave the server, over HTTPS, and the covers of the results go through Nozcast: the browser never contacts Apple. If the server has no access to the Internet, the page says so and the library stays usable; a podcast can always be added with the address of its feed. The API (`GET /api/v1/directory` and `/api/v1/directory/image`) gives the same search to the Android app, with the same 15-minute memory; an Apple outage becomes a 502 error there.
+
+## Streaming and covers
+
+An episode can be listened to without being downloaded. The browser (or the app) asks Nozcast for the audio, which asks the host of the podcast and passes it on as it comes, without keeping it. Seeking in the episode is passed on (`Range`): it works if the host accepts it, as almost all of them do.
+
+- The host sees a request coming from the server, named `Nozcast/…`, never the browser nor the session of the listener.
+- If the host does not give the audio (episode removed, link expired), the player says so and the API answers 502: a download would fail the same way.
+- Streaming does not replace the copy: an episode listened to as a stream is not kept. To keep it, download it from its page.
+
+Covers follow the same idea. For a downloaded episode, the image is the one stored next to the file. Otherwise Nozcast asks the host for it, keeps it in `NOZCAST_DATA_DIR/thumbs/originals/` (512 MB at most: the oldest are removed beyond that) and asks again after 14 days. An episode without an image of its own shows the cover of the podcast. This folder is only a display cache: it can be emptied safely, it is outside the downloads folder and does not need a backup.
+
+## Monitoring
+
+`/healthz` answers `{"status":"ok"}`. Docker queries it too (`docker ps` shows `healthy`). The logs are JSON:
+
+```bash
+docker compose logs -f --no-log-prefix
+```
+
+### Being told when a feed disappears
+
+In `deploy/.env` (never versioned), add the address that will receive the sentence, for instance an ntfy topic that only you know, then restart with `docker compose up -d`:
+
+```bash
+NOZCAST_NOTIFY_URL=https://ntfy.example.com/a-long-secret-name
+NOZCAST_FEED_ALERT_DAYS=3
+```
+
+A feed that has been failing for `NOZCAST_FEED_ALERT_DAYS` days (3 by default) without a single successful check is announced once, and shown as a banner on the home page (even without a notification). The address never appears in the logs. If the message does not arrive, look for "announcement not sent" in the logs: sending is retried about every 15 minutes.
+
+## Backing up
+
+The downloads folder is self-sufficient: audio, metadata and copies of the feeds are in its subfolders. The accounts, the listening positions, the queue, the tokens and the podcasts without files are only in the database.
+
+**Automatic backup.** Nozcast copies the database once a day, while the server runs, into `NOZCAST_DATA_DIR/backups/` (`nozcast-YYYY-MM-DD.db`). It does so at startup if there is no copy of the day yet, then whenever the date changes. It keeps the `NOZCAST_BACKUP_KEEP` most recent ones (7 by default) and removes the oldest. Only files with that name are removed, never another file of the folder, and never audio. `NOZCAST_BACKUP_KEEP=0` turns the automatic backup off. The copies are on the same disk as the database: they protect against a mistake or a failed migration, not against the loss of the disk.
+
+**Backup on demand**, for instance before an update:
+
+```bash
+docker compose exec -T nozcast /nozcast backup /data/before-update.db
+```
+
+The files contain the secret addresses of the local feeds: do not share them. Copy a backup somewhere other than this disk from time to time. Nozcast never overwrites an existing file.
+
+## Restoring the database
+
+1. `docker compose stop`
+2. Replace `nozcast.db` with the backup in `/opt/nozcast-data`, and delete `nozcast.db-wal` and `nozcast.db-shm` if they exist.
+3. Check that the file belongs to `NOZCAST_USER`, then `docker compose start`.
+
+## Rebuilding the database from the downloads
+
+Without a backup, start from an empty database folder, with the server stopped:
+
+```bash
+docker compose run --rm nozcast rebuild
+```
+
+Then create the account again. The addresses of the local feeds will have changed: subscribe again in your podcast app.
+
+## Checking the downloads
+
+Reads every audio file again and compares its fingerprint with the one of the download. Nothing is modified. Run it once a month, for instance:
+
+```bash
+docker compose exec -T nozcast /nozcast check
+```
+
+## Updating
+
+1. Back up the database: migrations are applied at startup and cannot be undone (migration 0014 adds the language of each account).
+2. Change `NOZCAST_VERSION` in `.env`.
+3. `docker compose up -d --build`
+
+To go back: put the old version back **and** the backup made before the update.
+
+## Importing Audiobookshelf
+
+Audiobookshelf is never modified: its folder is mounted read-only. Stop Nozcast during the import (`docker compose stop`).
+
+Compare, without copying anything:
+
+```bash
+docker compose run --rm -v /opt/audiobookshelf:/abs:ro nozcast abs /abs/config/absdatabase.sqlite /abs/podcasts
+```
+
+Copy one podcast, then listen to the result before going on:
+
+```bash
+docker compose run --rm -v /opt/audiobookshelf:/abs:ro nozcast abs --copy "The Lighthouse Hour" /abs/config/absdatabase.sqlite /abs/podcasts
+```
+
+`--copy-all` copies everything. Each copy is compared with the original. An interrupted copy resumes where it stopped if the same command is run again. An unknown podcast arrives without a subscription: its episodes can be listened to right away, and its feed is followed only once you subscribe (podcast page, or `nozcast subscribe <id>`).
+
+Import **before** subscribing: the copied episodes are then not downloaded a second time (and subscribing never downloads an episode that is already in the feed anyway).

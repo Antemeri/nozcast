@@ -1,0 +1,11 @@
+{{define "content"}}<header class="top"><h1>{{t "nav.library"}}</h1>{{if .Admin}}<a class="button primary" href="/podcasts/ajouter">{{icon "plus"}}{{t "library.add"}}</a>{{end}}</header>
+{{if .Data.Subscribed}}<ul class="covers">{{range .Data.Subscribed}}
+  <li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span class="card-title">{{.Title}}</span></a>
+  <p class="meta">{{if .LastError}}<span class="state state-error">{{icon "alert"}}{{t "library.feed_error"}}</span>{{else}}<span>{{n "library.to_hear" .Stats.ToHear}}</span>{{end}}</p></li>{{end}}
+</ul>{{else}}<section class="empty"><h2>{{t "library.none"}}</h2>{{if .Admin}}<p>{{t "library.none.help"}}</p><a class="button" href="/chercher">{{t "library.search"}}</a>{{else}}<p>{{t "library.none.member"}}</p>{{end}}</section>{{end}}
+{{with .Data.Others}}<section><h2>{{t "library.others"}}</h2>
+<p class="lead">{{t "library.others.help"}}</p>
+<ul class="paused">{{range .}}
+  <li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span>{{.Title}}{{if .Stats.Downloaded}}<small class="meta"> {{n "library.others.downloaded" .Stats.Downloaded}}</small>{{end}}</span></a>
+  {{if $.Admin}}<form method="post" action="/podcasts/{{.ID}}/abonner" hx-swap="outerHTML show:none" hx-disabled-elt="find button"><button class="button small" aria-label="{{t "explore.subscribe_to" .Title}}">{{t "add.subscribe"}}</button></form>{{end}}</li>{{end}}
+</ul></section>{{end}}{{end}}

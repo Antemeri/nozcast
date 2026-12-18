@@ -1,0 +1,16 @@
+# Propose les mises à jour des dépendances du serveur. Chaque proposition passe par les
+# mêmes vérifications que n'importe quel commit (workflow « server »).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: monthly}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}

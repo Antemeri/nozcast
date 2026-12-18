@@ -1,0 +1,174 @@
+package web
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/Antemeri/nozcast/internal/auth"
+	"github.com/Antemeri/nozcast/internal/i18n"
+	"github.com/Antemeri/nozcast/internal/store"
+)
+
+// form is a form shown again with what was wrong.
+type form struct {
+	Name  string
+	Error string
+}
+
+func (w *web) loginPage(rw http.ResponseWriter, r *http.Request) (page, error) {
+	ready, err := w.auth.HasAccount(r.Context())
+	if err != nil {
+		return page{}, err
+	}
+	if !ready {
+		http.Redirect(rw, r, "/bienvenue", http.StatusSeeOther)
+		return page{}, nil
+	}
+	return page{template: "login", Title: translator(r).T("login.title"), Data: form{}}, nil
+}
+
+func (w *web) login(rw http.ResponseWriter, r *http.Request) {
+	name := r.PostFormValue("nom")
+	if err := w.auth.Login(rw, r, name, r.PostFormValue("mot_de_passe")); err != nil {
+		w.log.Warn("login refused", "client", auth.ClientIP(r), "reason", err)
+		status, text := w.explain(r, err)
+		w.render(rw, r, status, page{template: "login", Title: translator(r).T("login.title"), Data: form{name, text}})
+		return
+	}
+	http.Redirect(rw, r, "/", http.StatusSeeOther)
+}
+
+// maySetup tells whether a request comes from the local network and not through
+// a reverse proxy: the first visitor creates the account, it must not be a stranger.
+func maySetup(r *http.Request) bool {
+	return r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("Forwarded") == "" && auth.IsPrivate(auth.ClientIP(r))
+}
+
+func (w *web) setupPage(rw http.ResponseWriter, r *http.Request) (page, error) {
+	ready, err := w.auth.HasAccount(r.Context())
+	if err != nil {
+		return page{}, err
+	}
+	if ready {
+		http.Redirect(rw, r, "/connexion", http.StatusSeeOther)
+		return page{}, nil
+	}
+	return page{template: "setup", Title: translator(r).T("setup.title"), Data: setupForm{Allowed: maySetup(r)}}, nil
+}
+
+type setupForm struct {
+	form
+	Allowed bool
+}
+
+func (w *web) setup(rw http.ResponseWriter, r *http.Request) {
+	name, password := r.PostFormValue("nom"), r.PostFormValue("mot_de_passe")
+	var err error
+	switch {
+	case !maySetup(r):
+		err = userErr("err.setup_local")
+	case password != r.PostFormValue("confirmation"):
+		err = userErr("err.passwords_differ")
+	default:
+		err = w.auth.CreateAccount(r.Context(), name, password)
+	}
+	if errors.Is(err, store.ErrAccountExists) {
+		http.Redirect(rw, r, "/connexion", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		status, text := w.explain(r, err)
+		w.render(rw, r, status, page{template: "setup", Title: translator(r).T("setup.title"), Data: setupForm{form{name, text}, maySetup(r)}})
+		return
+	}
+	w.log.Info("account created", "client", auth.ClientIP(r))
+	w.login(rw, r)
+}
+
+func (w *web) logout(rw http.ResponseWriter, r *http.Request) {
+	if err := w.auth.Logout(rw, r); err != nil {
+		w.showError(rw, r, err)
+		return
+	}
+	http.Redirect(rw, r, "/connexion", http.StatusSeeOther)
+}
+
+func (w *web) changePassword(r *http.Request) (string, error) {
+	next := r.PostFormValue("nouveau")
+	if next != r.PostFormValue("confirmation") {
+		return "", userErr("err.new_passwords_differ")
+	}
+	err := w.auth.ChangePassword(r, r.PostFormValue("actuel"), next)
+	if errors.Is(err, auth.ErrBadCredentials) {
+		err = userErr("err.password_wrong")
+	}
+	return translator(r).T("msg.password_changed"), err
+}
+
+type settings struct {
+	Language string // the language this person chose, empty to follow their browser
+	Tokens   []store.APIToken
+	NewToken string // shown once
+	NewName  string
+	Overview any
+	Previews int // previews that nobody went on with, for the administrator
+}
+
+func (w *web) settingsPage(rw http.ResponseWriter, r *http.Request) (page, error) {
+	return w.settings(r, settings{})
+}
+
+func (w *web) settings(r *http.Request, data settings) (p page, err error) {
+	data.Tokens, err = w.DB.ListAPITokens(r.Context(), store.UserID(r.Context()))
+	user, _ := auth.UserFrom(r.Context())
+	data.Language = user.Language
+	if err == nil && user.Admin {
+		data.Previews, err = w.AbandonedPreviews(r.Context())
+	}
+	return page{template: "settings", Title: translator(r).T("nav.settings"), Section: "settings", Data: data}, err
+}
+
+// createToken shows the new token itself, since it is kept nowhere.
+func (w *web) createToken(rw http.ResponseWriter, r *http.Request) (page, error) {
+	name := r.PostFormValue("nom")
+	token, err := w.auth.CreateAPIToken(r.Context(), store.UserID(r.Context()), name)
+	if err != nil {
+		w.answer(rw, r, "/reglages", "", err)
+		return page{}, nil
+	}
+	rw.Header().Set("HX-Push-Url", "/reglages")
+	return w.settings(r, settings{NewToken: token, NewName: name})
+}
+
+func (w *web) revokeToken(r *http.Request) (string, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return "", err
+	}
+	return translator(r).T("msg.token_revoked"), w.DB.DeleteAPIToken(r.Context(), store.UserID(r.Context()), id)
+}
+
+// cleanPreviews removes the previews that no one went on with. It removes no audio file.
+func (w *web) cleanPreviews(r *http.Request) (string, error) {
+	done, err := w.CleanPreviews(r.Context())
+	if err != nil {
+		return "", err
+	}
+	return translator(r).N("msg.previews_cleaned", done.Podcasts), nil
+}
+
+// setLanguage saves the language of the interface for the person who asks. The
+// message is already in the language they chose.
+func (w *web) setLanguage(r *http.Request) (string, error) {
+	language := r.PostFormValue("langue")
+	if err := w.DB.SetUserLanguage(r.Context(), store.UserID(r.Context()), language); err != nil {
+		if errors.Is(err, store.ErrBadLanguage) {
+			return "", userErr("err.language")
+		}
+		return "", err
+	}
+	if language == "" {
+		language = i18n.Negotiate(r.Header.Get("Accept-Language"))
+	}
+	return i18n.New(language).T("msg.language_saved"), nil
+}

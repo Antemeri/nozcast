@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-stylesheet type="text/xsl" href="/global/feed/rss.xslt" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:googleplay="http://www.google.com/schemas/play-podcasts/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:media="http://search.yahoo.com/mrss/" xmlns:podaccess="https://access.example.org/schema/1.0/" xmlns:host="https://schema.example.org/1.0/">
+   <script src="https://feeds.example.org/global/feed/xslt-polyfill.min.js" xmlns="http://www.w3.org/1999/xhtml"></script>
+    <channel>
+		<ttl>60</ttl>
+		<generator>example.org</generator>
+		<title><![CDATA[L'Heure du Phare]]></title>
+		<link>https://podcasts.example.org/l-heure-du-phare</link>
+		<atom:link href="https://feeds.example.org/public/shows/show-0001" rel="self" type="application/rss+xml"/>
+		<language>fr</language>
+		<copyright>Radio Phare</copyright>
+		<itunes:keywords/>
+		<itunes:author>Radio Phare</itunes:author>
+		<itunes:subtitle/>
+		<itunes:summary><![CDATA[<p>Texte raccourci.</p>]]></itunes:summary>
+		<description><![CDATA[<p>Texte raccourci.</p>]]></description>
+		<itunes:explicit>false</itunes:explicit>
+		<itunes:owner>
+			<itunes:name>Radio Phare</itunes:name>
+			<itunes:email>contact@example.org</itunes:email>
+		</itunes:owner>
+		<host:showId>show-0001</host:showId>
+		<host:showUrl>l-heure-du-phare</host:showUrl>
+		<host:importedFeed>https://feeds.example.org/old/show-0001</host:importedFeed>
+		<itunes:type>episodic</itunes:type>
+			<itunes:image href="https://assets.example.org/shows/show-0001/cover.jpeg"/>
+			<image>
+				<url>https://assets.example.org/shows/show-0001/cover.jpeg</url>
+				<link>https://podcasts.example.org/l-heure-du-phare</link>
+				<title><![CDATA[L'Heure du Phare]]></title>
+			</image>
+			<itunes:new-feed-url>https://feeds.example.org/public/shows/show-0001</itunes:new-feed-url>
+		<item>
+			<title>Ouessant : à la veille de l’automatisation du phare </title>
+			<itunes:title>Ouessant : à la veille de l’automatisation du phare </itunes:title>
+			<pubDate>Wed, 16 Dec 2026 03:00:00 GMT</pubDate>
+			<itunes:duration>23:54</itunes:duration>
+			<enclosure url="https://media.example.org/p/open/s/show-0001/e/5d1e7a90c2b84f3e9a6b1c07/media.mp3" length="57375125" type="audio/mpeg"/>
+			<guid isPermaLink="false">5d1e7a90c2b84f3e9a6b1c07</guid>
+			<itunes:explicit>false</itunes:explicit>
+			<link>https://podcasts.example.org/l-heure-du-phare/episodes/ouessant-a-la-veille-de-lautomatisation-du-phare</link>
+			<host:episodeId>5d1e7a90c2b84f3e9a6b1c07</host:episodeId>
+			<host:showId>show-0001</host:showId>
+			<host:episodeUrl>ouessant-a-la-veille-de-lautomatisation-du-phare</host:episodeUrl>
+			<itunes:episodeType>full</itunes:episodeType>
+			<itunes:image href="https://assets.example.org/shows/show-0001/ep-0001.jpeg"/>
+			<description><![CDATA[<p>Texte raccourci.</p>]]></description>
+			<itunes:summary><![CDATA[<p>Texte raccourci.</p>]]></itunes:summary>
+		</item>
+<item>
+			<title>Les phares de la mer du Nord : une histoire de lentilles</title>
+			<itunes:title>Les phares de la mer du Nord : une histoire de lentilles</itunes:title>
+			<pubDate>Tue, 30 Sep 2025 02:00:05 GMT</pubDate>
+			<itunes:duration>25:38</itunes:duration>
+			<enclosure url="https://media.example.org/p/open/s/show-0001/e/0f8e2a64-5b1c-4d7e-9a3f-6c2b8d1e4a70/media.mp3" length="61539968" type="audio/mpeg"/>
+			<guid isPermaLink="false">0f8e2a64-5b1c-4d7e-9a3f-6c2b8d1e4a70</guid>
+			<itunes:explicit>false</itunes:explicit>
+			<link>https://podcasts.example.org/l-heure-du-phare/episodes/6e1c2b8f5a0d4e93b7c1a842</link>
+			<host:episodeId>6e1c2b8f5a0d4e93b7c1a842</host:episodeId>
+			<host:showId>show-0001</host:showId>
+			<itunes:episodeType>full</itunes:episodeType>
+			<itunes:image href="https://assets.example.org/shows/show-0001/ep-0002.jpg"/>
+			<description><![CDATA[<p>Texte raccourci.</p>]]></description>
+			<itunes:summary><![CDATA[<p>Texte raccourci.</p>]]></itunes:summary>
+		</item>
+<item>
+			<title><![CDATA[Votez pour L'Heure du Phare aux Trophées du podcast 💌]]></title>
+			<itunes:title><![CDATA[Votez pour L'Heure du Phare aux Trophées du podcast 💌]]></itunes:title>
+			<pubDate>Wed, 25 Mar 2026 17:00:00 GMT</pubDate>
+			<itunes:duration>0:57</itunes:duration>
+			<enclosure url="https://media.example.org/p/open/s/show-0001/e/7c3e9a15b2d84f60a1e5c9d3/media.mp3" length="2323945" type="audio/mpeg"/>
+			<guid isPermaLink="false">7c3e9a15b2d84f60a1e5c9d3</guid>
+			<itunes:explicit>false</itunes:explicit>
+			<link>https://podcasts.example.org/l-heure-du-phare/episodes/votez-pour-lheure-du-phare-aux-trophees-du-podcast</link>
+			<host:episodeId>7c3e9a15b2d84f60a1e5c9d3</host:episodeId>
+			<host:showId>show-0001</host:showId>
+			<host:episodeUrl>votez-pour-lheure-du-phare-aux-trophees-du-podcast</host:episodeUrl>
+			<itunes:episodeType>trailer</itunes:episodeType>
+			<itunes:image href="https://assets.example.org/shows/show-0001/ep-0003.jpeg"/>
+			<description><![CDATA[<p>Texte raccourci.</p>]]></description>
+			<itunes:summary><![CDATA[<p>Texte raccourci.</p>]]></itunes:summary>
+		</item>
+<item>
+			<title>REDIFF : Éloïse, la chanteuse bretonne qui bouscule la pop</title>
+			<itunes:title>REDIFF : Éloïse, la chanteuse bretonne qui bouscule la pop</itunes:title>
+			<pubDate>Wed, 17 Aug 2022 00:00:00 GMT</pubDate>
+			<itunes:duration>22:04</itunes:duration>
+			<enclosure url="https://media.example.org/p/open/s/show-0001/e/b21a7c50-012f-11ed-99af-b72973e727d4/media.mp3" length="21197066" type="audio/mpeg"/>
+			<guid isPermaLink="false">b21a7c50-012f-11ed-99af-b72973e727d4</guid>
+			<itunes:explicit>false</itunes:explicit>
+			<link>https://podcasts.example.org/l-heure-du-phare/episodes/6e1c2b8f5a0d4e93b7c1a9f0</link>
+			<host:episodeId>6e1c2b8f5a0d4e93b7c1a9f0</host:episodeId>
+			<host:showId>show-0001</host:showId>
+			<itunes:episodeType>full</itunes:episodeType>
+			<itunes:season>605493</itunes:season>
+			<itunes:image href="https://assets.example.org/shows/show-0001/cover.jpeg"/>
+			<description><![CDATA[<p>Texte raccourci.</p>]]></description>
+			<itunes:summary><![CDATA[<p>Texte raccourci.</p>]]></itunes:summary>
+		</item>
+		<itunes:category text="News">
+			<itunes:category text="Daily News"/>
+		</itunes:category>
+    </channel>
+</rss>

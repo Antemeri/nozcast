@@ -1,0 +1,6 @@
+# Seul le code entre dans l'image : ni données, ni configuration.
+*
+!go.mod
+!go.sum
+!cmd
+!internal

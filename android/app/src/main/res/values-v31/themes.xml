@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 12 et plus : écran de démarrage dessiné par le système, fond Nozcast et icône. -->
+    <style name="Theme.Nozcast" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nozcast_background</item>
+        <item name="android:windowSplashScreenBackground">@color/nozcast_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

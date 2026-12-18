@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Serveur -->
+    <string name="settings_edit">Modifier</string>
+    <string name="settings_checking">Vérification…</string>
+
+    <!-- Lecture -->
+    <string name="settings_section_playback">Lecture</string>
+    <string name="settings_skip_back">Saut en arrière</string>
+    <string name="settings_skip_forward">Saut en avant</string>
+    <string name="settings_seconds">%1$d s</string>
+    <string name="settings_speed">Vitesse par défaut</string>
+    <string name="settings_speed_hint">Pour les podcasts dont tu n\'as pas choisi la vitesse</string>
+    <string name="settings_auto_advance">Enchaîner la file</string>
+    <string name="settings_auto_advance_hint">Passe à l\'épisode suivant à la fin de chaque épisode</string>
+
+    <!-- Minuteur de sommeil -->
+    <string name="settings_section_timer">Minuteur de sommeil</string>
+    <string name="timer_settings_link">Réglages du minuteur</string>
+    <string name="settings_timer_fade">Baisser le son avant l\'arrêt</string>
+    <string name="settings_timer_fade_hint">Fondu de 30 s, puis pause</string>
+
+    <!-- Téléchargements -->
+    <string name="settings_section_downloads">Téléchargements</string>
+    <string name="settings_wifi_only">Wi-Fi seulement</string>
+    <string name="settings_wifi_only_hint">Pas de téléchargement avec les données mobiles</string>
+    <string name="settings_remove_after">Retirer après écoute</string>
+    <string name="settings_remove_after_hint">Efface seulement la copie du téléphone</string>
+    <string name="settings_phone_usage">Place utilisée sur le téléphone</string>
+    <string name="settings_phone_usage_empty">Aucun épisode</string>
+
+    <!-- Apparence -->
+    <string name="settings_section_appearance">Apparence</string>
+    <string name="settings_theme">Thème</string>
+    <string name="settings_theme_night">Nuit</string>
+    <string name="settings_theme_night_hint">Presque noir</string>
+    <string name="settings_theme_black">Noir pur</string>
+    <string name="settings_theme_black_hint">Pour écran OLED</string>
+    <string name="settings_theme_brown">Brun</string>
+    <string name="settings_theme_brown_hint">Plus chaud</string>
+    <string name="settings_cover_tints">Teintes des pochettes</string>
+    <string name="settings_cover_tints_hint">Colore le haut des écrans avec la pochette</string>
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Langue du système</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_language_english">English</string>
+</resources>

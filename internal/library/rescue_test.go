@@ -1,0 +1,112 @@
+package library
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/store"
+)
+
+const snapshot = `<rss version="2.0"><channel><title>Pod</title>
+<item><title>Deux</title><guid>2</guid><pubDate>Thu, 17 Dec 2026 05:00:00 +0000</pubDate><enclosure url="https://h/2.mp3" type="audio/mpeg"/></item>
+<item><title>Jamais archivé</title><guid>3</guid><enclosure url="https://h/3.mp3" type="audio/mpeg"/></item></channel></rss>`
+
+// downloaded fills a downloads folder: episode 2 whole, 1 (gone from the feed) whole, 4 reserved without audio.
+func downloaded(t *testing.T) *Library {
+	t.Helper()
+	l, _, _ := newLibrary(t)
+	check(t, os.RemoveAll(l.Files.Path("pod")))
+	check(t, l.Files.WritePodcast("pod-2", store.Podcast{Title: "Pod", FeedURL: "https://h/rss", Author: "A"}))
+	_, err := l.Files.SaveSnapshot("pod-2", []byte(snapshot), day)
+	check(t, err)
+	for _, id := range []string{"1", "2", "4"} {
+		e := store.Episode{Identity: id, GUID: id, Title: "Épisode " + id, PublishedAt: day, EnclosureURL: "https://h/" + id + ".mp3", Description: "notes"}
+		base, err := l.Files.Reserve("pod-2", e)
+		check(t, err)
+		if id != "4" {
+			write(t, l, base+".mp3", []byte("audio"))
+			check(t, l.Files.WriteEpisode(base, e, &downloads.AudioFile{File: filepath.Base(base) + ".mp3", Size: 5,
+				SHA256: "6ed8919ce20490a5e3ad8630a4fab69475297abd07db73918dd5f36fcfaeb11b", DownloadedAt: day}, ""))
+		}
+	}
+	return l
+}
+
+func emptyStore(t *testing.T) *store.Store {
+	t.Helper()
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "new.db"))
+	check(t, err)
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func TestRebuildFromTheDownloadsFolder(t *testing.T) {
+	files := downloaded(t).Files
+	write(t, &Library{Files: files}, "autre chose/notes.txt", []byte("x")) // not ours
+	db := emptyStore(t)
+	res, err := Rebuild(t.Context(), db, files, day)
+	if err != nil || res.Podcasts != 1 || res.Downloaded != 2 || len(res.Problems) != 0 {
+		t.Fatalf("Rebuild() = %+v, %v", res, err)
+	}
+	podcasts, err := db.ListPodcasts(t.Context())
+	check(t, err)
+	if len(podcasts) != 1 || podcasts[0].Slug != "pod-2" || podcasts[0].FeedURL != "https://h/rss" || podcasts[0].EpisodeCount != 4 {
+		t.Fatalf("podcasts = %+v", podcasts)
+	}
+	episodes, _, err := db.ListEpisodeViews(t.Context(), store.EpisodeFilter{})
+	check(t, err)
+	states := map[string]store.EpisodeView{}
+	for _, e := range episodes {
+		states[e.Episode.Identity] = e
+	}
+	for id, want := range map[string]store.EpisodeState{"1": store.StateDownloaded, "2": store.StateDownloaded, "3": store.StateMissing, "4": store.StatePending} {
+		if states[id].State != want {
+			t.Errorf("episode %s is %s, want %s", id, states[id].State, want)
+		}
+	}
+	if e := states["1"]; e.Episode.Description != "notes" || e.Size != 5 || e.SHA256 == "" || !e.CompletedAt.Equal(day) {
+		t.Errorf("episode 1 = %+v", e)
+	}
+	if states["4"].BasePath == "" {
+		t.Error("the place reserved for episode 4 is forgotten")
+	}
+	if _, err := Rebuild(t.Context(), db, files, day); err == nil {
+		t.Error("a database in use was rebuilt")
+	}
+}
+
+func TestRebuildReportsWhatItCannotRead(t *testing.T) {
+	l := downloaded(t)
+	write(t, l, "pod-2/2026/casse.json", []byte("{"))
+	write(t, l, "vide/podcast.json", []byte("{"))
+	check(t, os.Remove(l.Files.Path("pod-2/2026/2026-12-16 - Épisode 1.mp3")))
+	res, err := Rebuild(t.Context(), emptyStore(t), l.Files, day)
+	if err != nil || res.Podcasts != 1 || res.Downloaded != 1 || len(res.Problems) != 3 {
+		t.Errorf("Rebuild() = %+v, %v, want 3 problems", res, err)
+	}
+}
+
+func TestCheckDownloads(t *testing.T) {
+	files := downloaded(t).Files
+	db := emptyStore(t)
+	_, err := Rebuild(t.Context(), db, files, day)
+	check(t, err)
+	verify := func() (checked int, problems []Problem) {
+		t.Helper()
+		checked, problems, err := CheckDownloads(t.Context(), db, files, nil)
+		check(t, err)
+		return checked, problems
+	}
+	if checked, problems := verify(); checked != 2 || len(problems) != 0 {
+		t.Errorf("sound downloads: %d, %v", checked, problems)
+	}
+	check(t, os.WriteFile(files.Path("pod-2/2026/2026-12-16 - Épisode 1.mp3"), []byte("audix"), 0o644))
+	check(t, os.Remove(files.Path("pod-2/2026/2026-12-16 - Épisode 2.mp3")))
+	_, problems := verify()
+	if len(problems) != 2 || !strings.Contains(problems[0].Reason+problems[1].Reason, "missing") || !strings.Contains(problems[0].Reason+problems[1].Reason, "damaged") {
+		t.Errorf("damaged downloads: %v", problems)
+	}
+}

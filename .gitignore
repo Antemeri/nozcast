@@ -1,0 +1,53 @@
+# Nozcast: what must never enter Git.
+
+# Dev data: SQLite database (password hash, sessions, tokens), audio, logs, pid
+/dev-data/
+
+# Compiled binaries
+/bin/
+
+# Local settings: only the .env.example templates are versioned (in / and in deploy/)
+.env
+.env.*
+!.env.example
+
+# Private working notes and local Claude Code tools
+CLAUDE.md
+.claude/
+
+# Safety nets: a database, audio or a log have no business in the repository
+# (to version one on purpose: git add -f)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.part
+*.log
+*.pid
+*.mp3
+*.m4a
+*.ogg
+*.opus
+
+# Go
+*.test
+*.out
+coverage.*
+
+# Android: build, signing, machine settings
+.gradle/
+android/**/build/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Editors and systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

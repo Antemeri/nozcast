@@ -1,0 +1,249 @@
+package api
+
+import (
+	"fmt"
+	"net/url"
+	"time"
+
+	"github.com/Antemeri/nozcast/internal/directory"
+	"github.com/Antemeri/nozcast/internal/extras"
+	"github.com/Antemeri/nozcast/internal/library"
+	"github.com/Antemeri/nozcast/internal/store"
+)
+
+type counts struct {
+	Episodes   int   `json:"episode_count"`
+	Downloaded int   `json:"downloaded_count"`
+	Pending    int   `json:"pending_count"`
+	Failed     int   `json:"failed_count"`
+	Missing    int   `json:"missing_count"`
+	ToHear     int   `json:"to_hear_count"`
+	Bytes      int64 `json:"downloaded_bytes"`
+}
+
+func countsOf(s store.Stats) counts {
+	return counts{s.Episodes, s.Downloaded, s.Pending, s.Failed, s.Missing, s.ToHear, s.Bytes}
+}
+
+type statusJSON struct {
+	Version      string `json:"version"`
+	Podcasts     int    `json:"podcast_count"`
+	Paused       int    `json:"paused_count"` // the same as unsubscribed_count, for the apps that know the old name
+	Unsubscribed int    `json:"unsubscribed_count"`
+	FeedErrors   int    `json:"feed_error_count"`
+	counts
+	FreeBytes      int64  `json:"free_bytes"`
+	DownloadsError string `json:"downloads_error,omitempty"`
+}
+
+type podcastJSON struct {
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Author      string `json:"author"`
+	Link        string `json:"link"`
+	Language    string `json:"language"`
+	FeedURL     string `json:"feed_url"`
+	CoverURL    string `json:"cover_url"`
+	Paused      bool   `json:"paused"` // the opposite of subscribed, for the apps that know the old name
+	Subscribed  bool   `json:"subscribed"`
+	Discovery   bool   `json:"discovery"` // only looked at, from the charts: not in the list of the podcasts until it is subscribed to
+	// How the podcast is followed: see the specification.
+	DownloadMode      store.DownloadMode `json:"download_mode"`
+	MaxNewPerCheck    int                `json:"max_new_per_check"`
+	CheckEveryMinutes int                `json:"check_every_minutes"`
+	GroupsEnabled     bool               `json:"groups_enabled"`
+	counts
+	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
+	LastError     string     `json:"last_error,omitempty"`
+	// FailingSince is the first failed check of a feed that was not checked well since: it may be gone.
+	FailingSince *time.Time `json:"failing_since,omitempty"`
+}
+
+func podcastOf(p library.Podcast) podcastJSON {
+	j := podcastJSON{
+		ID: p.ID, Title: p.Title, Description: p.Description, Author: p.Author, Link: p.Link, Language: p.Language,
+		FeedURL: p.FeedURL, CoverURL: fmt.Sprintf("%s/podcasts/%d/cover", prefix, p.ID), Paused: !p.Subscribed,
+		Subscribed: p.Subscribed, Discovery: p.Discovery, DownloadMode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEveryMinutes: int(p.CheckEvery / time.Minute),
+		GroupsEnabled: p.GroupsEnabled, counts: countsOf(p.Stats), LastError: p.LastError,
+	}
+	if p.Subscribed {
+		j.LastCheckedAt = timeOrNil(p.LastFetchedAt)
+		j.FailingSince = timeOrNil(p.FailingSince)
+	}
+	return j
+}
+
+type directoryResultJSON struct {
+	Title      string `json:"title"`
+	Author     string `json:"author,omitempty"`
+	FeedURL    string `json:"feed_url"`
+	ImageURL   string `json:"image_url,omitempty"`
+	PodcastID  *int64 `json:"podcast_id,omitempty"` // when the podcast is already known
+	Paused     *bool  `json:"paused,omitempty"`     // with podcast_id: the opposite of subscribed
+	Subscribed *bool  `json:"subscribed,omitempty"` // with podcast_id
+}
+
+// exploreJSON is a podcast of a chart.
+type exploreJSON struct {
+	Rank   int      `json:"rank"`
+	Genres []string `json:"genres,omitempty"`
+	directoryResultJSON
+}
+
+// exploreEpisodeJSON is an episode of the chart of episodes; the podcast it comes from is described like a result of the directory.
+type exploreEpisodeJSON struct {
+	Rank    int    `json:"rank"`
+	Title   string `json:"title"`
+	Show    string `json:"show"`
+	PageURL string `json:"page_url,omitempty"`
+	directoryResultJSON
+}
+
+func directoryResultOf(p directory.Podcast) directoryResultJSON {
+	j := directoryResultJSON{Title: p.Title, Author: p.Author, FeedURL: p.FeedURL}
+	if p.ImageURL != "" {
+		j.ImageURL = prefix + "/directory/image?u=" + url.QueryEscape(p.ImageURL)
+	}
+	return j
+}
+
+type episodeJSON struct {
+	ID            int64                `json:"id"`
+	PodcastID     int64                `json:"podcast_id"`
+	PodcastTitle  string               `json:"podcast_title"`
+	Title         string               `json:"title"`
+	Description   string               `json:"description,omitempty"` // only for a single episode
+	Link          string               `json:"link"`
+	PublishedAt   *time.Time           `json:"published_at,omitempty"`
+	Duration      float64              `json:"duration_seconds"`
+	Type          string               `json:"type"`
+	Season        *int                 `json:"season,omitempty"`
+	Number        *int                 `json:"number,omitempty"`
+	ImageURL      string               `json:"image_url"`
+	AudioURL      string               `json:"audio_url,omitempty"` // when it can be played: downloaded, or streamed from its host
+	AudioType     string               `json:"audio_type,omitempty"`
+	Size          int64                `json:"size,omitempty"`
+	SHA256        string               `json:"sha256,omitempty"`
+	State         store.EpisodeState   `json:"state"`
+	LastError     string               `json:"last_error,omitempty"`
+	Listening     store.ListeningState `json:"listening"`
+	Position      float64              `json:"position_seconds"`
+	ListenedAt    *time.Time           `json:"listened_at,omitempty"`
+	Queued        bool                 `json:"queued"`
+	Group         *groupRef            `json:"group,omitempty"` // when its podcast sorts its episodes in groups
+	HasChapters   bool                 `json:"has_chapters"`    // the feed announces chapters: GET /episodes/{id}/chapters
+	HasTranscript bool                 `json:"has_transcript"`  // the feed announces a transcript: GET /episodes/{id}/transcript
+}
+
+type chapterJSON struct {
+	Start float64 `json:"start_seconds"`
+	Title string  `json:"title"`
+	URL   string  `json:"url,omitempty"`
+	Image string  `json:"image_url,omitempty"`
+}
+
+func chaptersOf(list []extras.Chapter) []chapterJSON {
+	out := make([]chapterJSON, len(list))
+	for i, c := range list {
+		out[i] = chapterJSON{c.Start, c.Title, c.URL, c.Image}
+	}
+	return out
+}
+
+// segmentJSON is a passage of a transcript; the times are absent when the transcript has none.
+type segmentJSON struct {
+	Start   *float64 `json:"start_seconds,omitempty"`
+	End     *float64 `json:"end_seconds,omitempty"`
+	Speaker string   `json:"speaker,omitempty"`
+	Text    string   `json:"text"`
+}
+
+func segmentsOf(list []extras.Segment) []segmentJSON {
+	out := make([]segmentJSON, len(list))
+	for i, s := range list {
+		out[i] = segmentJSON{Speaker: s.Speaker, Text: s.Text}
+		if s.Start >= 0 {
+			start := s.Start
+			out[i].Start = &start
+		}
+		if s.End >= 0 {
+			end := s.End
+			out[i].End = &end
+		}
+	}
+	return out
+}
+
+// groupRef is the group of an episode.
+type groupRef struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type groupJSON struct {
+	ID           int64               `json:"id"`
+	Name         string              `json:"name"`
+	DownloadMode *store.DownloadMode `json:"download_mode"` // null: the group follows the mode of its podcast
+	Episodes     int                 `json:"episodes"`
+}
+
+func groupOf(g store.Group) groupJSON {
+	return groupJSON{ID: g.ID, Name: g.Name, DownloadMode: g.Mode, Episodes: g.Episodes}
+}
+
+func episodeOf(v store.EpisodeView) episodeJSON {
+	e := v.Episode
+	j := episodeJSON{
+		ID: e.ID, PodcastID: e.PodcastID, PodcastTitle: v.PodcastTitle, Title: e.Title, Link: e.Link,
+		PublishedAt: timeOrNil(e.PublishedAt), Duration: v.Length(), Type: e.Type, Season: e.Season, Number: e.Number,
+		ImageURL: fmt.Sprintf("%s/episodes/%d/image", prefix, e.ID), State: v.State, LastError: v.LastError,
+		Listening: v.Listening(), Position: v.Position, ListenedAt: timeOrNil(v.ListenedAt), Queued: v.Queued,
+		HasChapters: e.ChaptersURL != "", HasTranscript: e.TranscriptURL != "",
+	}
+	if v.GroupID != 0 {
+		j.Group = &groupRef{ID: v.GroupID, Name: v.GroupName}
+	}
+	if v.Playable() {
+		j.AudioURL = fmt.Sprintf("%s/episodes/%d/audio", prefix, e.ID)
+	}
+	if v.AudioPath != "" {
+		j.AudioType, j.Size, j.SHA256 = library.AudioType(v.AudioPath), v.Size, v.SHA256
+	}
+	return j
+}
+
+type progressJSON struct {
+	EpisodeID int64      `json:"episode_id"`
+	Position  float64    `json:"position_seconds"`
+	Duration  float64    `json:"duration_seconds"`
+	Played    bool       `json:"played"`
+	UpdatedAt *time.Time `json:"updated_at"` // now when missing from a request
+}
+
+func (p progressJSON) listening() store.Listening {
+	l := store.Listening{EpisodeID: p.EpisodeID, Position: p.Position, Duration: p.Duration, Played: p.Played}
+	if p.UpdatedAt != nil {
+		l.UpdatedAt = *p.UpdatedAt
+	}
+	return l
+}
+
+func progressOf(l store.Listening) progressJSON {
+	return progressJSON{l.EpisodeID, l.Position, l.Duration, l.Played, &l.UpdatedAt}
+}
+
+func progressList(all []store.Listening) []progressJSON {
+	list := make([]progressJSON, len(all))
+	for i, l := range all {
+		list[i] = progressOf(l)
+	}
+	return list
+}
+
+// meJSON is the account that makes the request.
+type meJSON struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	IsAdmin bool   `json:"is_admin"` // only an administrator manages the library: adding podcasts, settings, downloads
+}

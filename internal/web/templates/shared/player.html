@@ -1,0 +1,64 @@
+{{define "player"}}<section id="player" aria-label="{{t "player.label"}}"{{with .Current}} {{player .}}{{end}} hidden>
+  <div class="bar">
+    <button type="button" class="now" data-do="open"><span class="hidden">{{t "player.open"}}</span>
+      <span class="cover" data-cover aria-hidden="true"><span class="initials"></span></span>
+      <span class="now-text"><span class="now-title" data-show="title"></span><span class="now-podcast" data-show="podcast"></span></span>
+    </button>
+    <div class="controls">
+      <button type="button" class="quiet" data-do="back" aria-label="{{t "player.back"}}">{{icon "back"}}</button>
+      <button type="button" class="toggle" data-do="toggle" aria-label="{{t "player.toggle"}}"><span class="when-paused">{{icon "play"}}</span><span class="when-playing">{{icon "pause"}}</span></button>
+      <button type="button" class="quiet" data-do="forward" aria-label="{{t "player.forward"}}">{{icon "forward"}}</button>
+    </div>
+    <div class="seek"><span class="time" data-show="position">0:00</span>{{template "wave"}}<span class="time" data-show="left">0:00</span></div>
+    <div class="extras">{{template "speed"}}{{template "volume"}}
+      <button type="button" class="quiet" data-do="timer" aria-label="{{t "player.timer"}}" title="{{t "player.timer"}}">{{icon "moon"}}<span class="timer-left" data-show="timer"></span></button>
+    </div>
+  </div>
+
+  <dialog id="full" aria-label="{{t "player.label"}}">
+    {{template "halo"}}
+    <div class="full">
+      <header>
+        <button type="button" class="quiet" data-do="close" aria-label="{{t "player.minimize"}}">{{icon "down"}}</button>
+        <button type="button" class="pill pill-ok" data-do="timer">{{icon "moon"}}<span data-show="timer-label">{{t "player.timer.pill"}}</span></button>
+        <a class="quiet" href="/file" data-do="leave" aria-label="{{t "nav.queue"}}">{{icon "queue"}}</a>
+      </header>
+      <span class="cover art" data-cover aria-hidden="true"><span class="initials"></span></span>
+      <div class="full-title">
+        <div><h2><a href="/" data-link="episode" data-do="leave" data-show="title"></a></h2><p><a href="/" data-link="podcast" data-do="leave" data-show="podcast"></a></p></div>
+        <span class="seal" data-seal="downloaded" role="img" aria-label="{{t "player.seal.downloaded"}}">{{icon "check"}}</span>
+        <span class="seal is-stream" data-seal="stream" role="img" aria-label="{{t "player.seal.stream"}}" hidden>{{icon "stream"}}</span>
+      </div>
+      <div>{{template "wave"}}<p class="times"><span data-show="position">0:00</span><span data-show="left">0:00</span></p></div>
+      <div class="controls">
+        {{template "speed"}}
+        <button type="button" class="quiet" data-do="back" aria-label="{{t "player.back"}}">{{icon "back"}}</button>
+        <button type="button" class="toggle" data-do="toggle" aria-label="{{t "player.toggle"}}"><span class="when-paused">{{icon "play"}}</span><span class="when-playing">{{icon "pause"}}</span></button>
+        <button type="button" class="quiet" data-do="forward" aria-label="{{t "player.forward"}}">{{icon "forward"}}</button>
+        <button type="button" class="quiet" data-do="next" aria-label="{{t "player.next"}}" title="{{t "player.next"}}">{{icon "next"}}</button>
+      </div>
+      {{template "volume"}}
+      <section class="next" aria-label="{{t "player.upnext"}}"><h3>{{t "player.upnext"}}</h3><ol data-next></ol></section>
+    </div>
+  </dialog>
+
+  <dialog id="timer" aria-labelledby="timer-title">
+    <div class="sheet">
+      <header><h2 id="timer-title">{{t "player.timer"}}</h2><button type="button" class="quiet" data-do="close" aria-label="{{t "player.close"}}">{{icon "close"}}</button></header>
+      <p class="timer-now" data-show="timer-state">{{t "player.timer.none"}}</p>
+      <div class="choices">
+        <button type="button" data-timer="10">10 min</button><button type="button" data-timer="15">15 min</button><button type="button" data-timer="20">20 min</button>
+        <button type="button" data-timer="30">30 min</button><button type="button" data-timer="45">45 min</button><button type="button" data-timer="end">{{t "player.timer.end"}}</button>
+      </div>
+      <button type="button" class="button" data-timer="0">{{t "player.timer.stop"}}</button>
+    </div>
+  </dialog>
+  <p class="player-error" role="alert" data-show="error"></p>
+</section>{{end}}
+
+{{define "wave"}}<span class="wave"><span class="wave-done"></span><input type="range" min="0" max="100" value="0" step="1" data-seek aria-label="{{t "player.seek"}}"></span>{{end}}
+
+{{define "speed"}}<label class="speed"><span class="hidden">{{t "player.speed"}}</span><select data-speed title="{{t "player.speed.title"}}">{{range speeds}}<option value="{{.Value}}"{{if eq .Value "1"}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+
+
+{{define "volume"}}<div class="volume"><button type="button" class="quiet" data-do="mute" aria-label="{{t "player.mute"}}" title="{{t "player.mute.title"}}">{{icon "volume"}}</button><input type="range" min="0" max="100" value="100" step="5" data-volume aria-label="{{t "player.volume"}}" title="{{t "player.volume.title"}}"></div>{{end}}

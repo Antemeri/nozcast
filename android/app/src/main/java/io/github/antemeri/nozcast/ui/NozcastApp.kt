@@ -1,0 +1,624 @@
+package io.github.antemeri.nozcast.ui
+
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.db.LocalProgress
+import io.github.antemeri.nozcast.ui.components.BottomBar
+import io.github.antemeri.nozcast.ui.components.MiniPlayer
+import io.github.antemeri.nozcast.ui.components.dragToCollapse
+import io.github.antemeri.nozcast.ui.components.Tab
+import io.github.antemeri.nozcast.ui.components.bottomFade
+import io.github.antemeri.nozcast.ui.model.CatalogUi
+import io.github.antemeri.nozcast.ui.model.CopyState
+import io.github.antemeri.nozcast.ui.model.EpisodeUi
+import io.github.antemeri.nozcast.ui.model.Listening
+import io.github.antemeri.nozcast.ui.model.ShelfUi
+import io.github.antemeri.nozcast.ui.model.TimerDuration
+import io.github.antemeri.nozcast.ui.model.TimerOption
+import io.github.antemeri.nozcast.ui.model.TimerUiState
+import io.github.antemeri.nozcast.ui.model.withLocal
+import io.github.antemeri.nozcast.ui.screens.episode.EpisodeScreen
+import io.github.antemeri.nozcast.ui.screens.episode.EpisodeSheet
+import io.github.antemeri.nozcast.ui.screens.episode.EpisodeViewModel
+import io.github.antemeri.nozcast.ui.screens.episode.RemoveCopyDialog
+import io.github.antemeri.nozcast.ui.screens.home.HomeScreen
+import io.github.antemeri.nozcast.ui.screens.library.LibraryScreen
+import io.github.antemeri.nozcast.ui.screens.phone.PhoneScreen
+import io.github.antemeri.nozcast.ui.screens.player.PlayerScreen
+import io.github.antemeri.nozcast.ui.screens.podcast.PodcastActions
+import io.github.antemeri.nozcast.ui.screens.podcast.PodcastScreen
+import io.github.antemeri.nozcast.ui.screens.podcast.PodcastViewModel
+import io.github.antemeri.nozcast.ui.screens.queue.QueueSheet
+import io.github.antemeri.nozcast.ui.screens.search.SearchScreen
+import io.github.antemeri.nozcast.ui.screens.search.SearchViewModel
+import io.github.antemeri.nozcast.ui.screens.settings.SettingsActions
+import io.github.antemeri.nozcast.ui.screens.settings.SettingsScreen
+import io.github.antemeri.nozcast.ui.screens.settings.SettingsViewModel
+import io.github.antemeri.nozcast.ui.screens.timer.SleepTimerSheet
+import io.github.antemeri.nozcast.ui.theme.NozcastColors
+
+private const val MOTION_MS = 300
+
+/** La page qui part se fond peu à peu pendant tout le retour, sans attendre la fin ni disparaître d'un coup. */
+private const val FADE_DELAY_MS = 40
+
+/** Le lecteur rétrécit de 10 % au bout du geste retour, ses coins s'arrondissent et il s'éclaircit. */
+private const val BACK_SHRINK = 0.1f
+private const val BACK_PLAYER_FADE = 0.45f
+private const val BACK_CORNER_DP = 32f
+
+private val PlayerBackCancelSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+)
+
+/**
+ * Racine de l'appli, en trois couches :
+ * 1. les onglets, avec la barre du bas et le mini-lecteur ;
+ * 2. le lecteur plein écran, qui monte par-dessus ;
+ * 3. le panneau du minuteur, accessible depuis les deux.
+ */
+@Composable
+fun NozcastApp(
+    openPlayerRequests: Int = 0,
+    timerViewModel: TimerViewModel = viewModel(factory = TimerViewModel.Factory),
+    playerViewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory),
+    catalogViewModel: CatalogViewModel = viewModel(factory = CatalogViewModel.Factory),
+    shelfViewModel: ShelfViewModel = viewModel(factory = ShelfViewModel.Factory),
+) {
+    val timer by timerViewModel.state.collectAsStateWithLifecycle()
+    val serverCatalog by catalogViewModel.state.collectAsStateWithLifecycle()
+    val localProgress by playerViewModel.localProgress.collectAsStateWithLifecycle()
+    val player by playerViewModel.state.collectAsStateWithLifecycle()
+    // Pas de « by » : lire la position ici redessinerait toute l'appli quatre fois par seconde.
+    val position = playerViewModel.positionMs.collectAsStateWithLifecycle()
+    val positionMs = { position.value }
+    val catalog = remember(serverCatalog, localProgress) { serverCatalog.withLocal(localProgress) }
+    val savedShelf by shelfViewModel.state.collectAsStateWithLifecycle()
+    val shelf = remember(savedShelf, localProgress) { savedShelf.withLocal(localProgress) }
+    val upNext = shelf.queue.filter { it.id != player?.episode?.id }
+    val navController = rememberNavController()
+    val detailStack = rememberDetailStackState()
+    // rememberSaveable : la valeur survit à une rotation ou à la mise en veille de l'appli.
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var timerOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    // Épisode dont le menu « ⋯ » est ouvert, et celui dont on s'apprête à retirer la copie.
+    var menuFor by remember { mutableStateOf<EpisodeUi?>(null) }
+    var removing by remember { mutableStateOf<EpisodeUi?>(null) }
+
+    // Petit message qui confirme un geste, puis s'efface tout seul.
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    val say: (Int) -> Unit = { text ->
+        messages.currentSnackbarData?.dismiss()
+        scope.launch { messages.showSnackbar(resources.getString(text)) }
+    }
+
+    // Un message qui peut porter un nombre : « 12 épisodes mis en file de téléchargement ».
+    val notice: (Int, Int?) -> Unit = { text, count ->
+        messages.currentSnackbarData?.dismiss()
+        scope.launch {
+            messages.showSnackbar(
+                if (count == null) resources.getString(text) else resources.getQuantityString(text, count, count)
+            )
+        }
+    }
+    val isAdmin by catalogViewModel.isAdmin.collectAsStateWithLifecycle()
+    val userName by catalogViewModel.userName.collectAsStateWithLifecycle()
+
+    val play: (EpisodeUi) -> Unit = {
+        playerViewModel.play(it)
+        playerOpen = true
+    }
+    val playAt: (EpisodeUi, Int) -> Unit = { episode, seconds ->
+        playerViewModel.playAt(episode, seconds)
+        playerOpen = true
+    }
+
+    val openTab: (Tab) -> Unit = { tab ->
+        detailStack.clear()
+        navController.navigate(tab.route) {
+            // Chaque onglet s'ouvre juste au-dessus de l'accueil : « retour » y ramène toujours.
+            popUpTo(Tab.Home.route)
+            launchSingleTop = true
+        }
+    }
+
+    // Ce que la liste savait déjà de l'épisode ouvert, montré en attendant le serveur.
+    var openedEpisode by remember { mutableStateOf<EpisodeUi?>(null) }
+    val openEpisode: (EpisodeUi) -> Unit = {
+        openedEpisode = it
+        playerOpen = false
+        detailStack.open(DetailPage.Episode(it.id))
+    }
+
+    val openPodcast: (Long) -> Unit = {
+        playerOpen = false
+        detailStack.open(DetailPage.Podcast(it))
+    }
+    val enqueue: (EpisodeUi) -> Unit = {
+        shelfViewModel.enqueue(it)
+        say(R.string.queue_added)
+    }
+    val toggleQueue: (EpisodeUi) -> Unit = {
+        if (shelf.isQueued(it.id)) {
+            shelfViewModel.dequeue(it)
+            say(R.string.queue_removed)
+        } else {
+            enqueue(it)
+        }
+    }
+    val toggleDownload: (EpisodeUi) -> Unit = {
+        when (shelf.copy(it.id)?.state) {
+            CopyState.Done -> removing = it
+            CopyState.Waiting -> shelfViewModel.removeCopy(it)
+            null, CopyState.Failed, CopyState.NoSpace -> {
+                shelfViewModel.download(it)
+                say(R.string.phone_started)
+            }
+        }
+    }
+
+    // Une liste gardée peut dater d'avant la dernière écoute : elle ne choisit pas l'épisode proposé.
+    LaunchedEffect(serverCatalog.data, serverCatalog.stale) {
+        serverCatalog.data?.takeIf { !serverCatalog.stale }?.let { playerViewModel.suggest(it.resume.firstOrNull()) }
+    }
+    LaunchedEffect(openPlayerRequests) { if (openPlayerRequests > 0) playerOpen = true }
+
+    // À l'arrêt de la lecture, les listes du serveur ont changé : on les relit discrètement.
+    val playing = player?.playing == true
+    var hasPlayed by remember { mutableStateOf(false) }
+    LaunchedEffect(playing) {
+        if (playing) hasPlayed = true
+        else if (hasPlayed) {
+            delay(1_500) // le temps que la dernière position parte
+            catalogViewModel.refresh(quiet = true)
+        }
+    }
+    // Appelé à chaque retour au premier plan.
+    LifecycleResumeEffect(Unit) {
+        catalogViewModel.refreshIfOld()
+        onPauseOrDispose {}
+    }
+
+    val playerVisible = playerOpen && player != null
+
+    Box(Modifier.fillMaxSize()) {
+        MainLayer(
+            catalog = catalog,
+            shelf = shelf,
+            localProgress = localProgress,
+            onRefresh = { catalogViewModel.refresh() },
+            navController = navController,
+            detailStack = detailStack,
+            openTab = openTab,
+            playerOpen = playerVisible,
+            miniPlayer = {
+                player?.let {
+                    MiniPlayer(
+                        state = it,
+                        positionMs = positionMs,
+                        timerSeconds = timer.countdownSeconds,
+                        onOpen = { playerOpen = true },
+                        onTogglePlaying = playerViewModel::togglePlaying,
+                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+                    )
+                }
+            },
+            onPlay = play,
+            playingEpisode = player?.takeIf { it.playing }?.episode?.id,
+            onPause = playerViewModel::togglePlaying,
+            openedEpisode = openedEpisode,
+            onOpenEpisode = openEpisode,
+            onOpenPodcast = openPodcast,
+            onOpenMenu = { menuFor = it },
+            onSay = say,
+            onNotice = notice,
+            onPlayAt = playAt,
+            isAdmin = isAdmin,
+            userName = userName.orEmpty(),
+            onEnqueue = enqueue,
+            onToggleQueue = toggleQueue,
+            onToggleDownload = toggleDownload,
+            onOpenTimer = { timerOpen = true },
+            timer = timer,
+            onTimerDuration = timerViewModel::setDuration,
+            onTimerToggle = timerViewModel::toggleOption,
+            onTimerFrom = timerViewModel::setFrom,
+            onTimerTo = timerViewModel::setTo,
+            // Sous le lecteur, TalkBack ne doit plus lire les onglets cachés.
+            modifier = if (playerVisible) Modifier.semantics { hideFromAccessibility() } else Modifier,
+        )
+
+        // Appelé inconditionnellement comme demandé par PredictiveBackHandler (après MainLayer pour primer sur DetailHost).
+        val playerBack = remember { Animatable(0f) }
+        LaunchedEffect(playerVisible) {
+            if (playerVisible) playerBack.snapTo(0f)
+        }
+        PredictiveBackHandler(enabled = playerVisible) { progress ->
+            try {
+                progress.collect { event -> playerBack.snapTo(event.progress.coerceIn(0f, 1f)) }
+                playerOpen = false
+            } catch (cancelled: CancellationException) {
+                // Lancer le retour sur un scope vivant : la coroutine du geste vient d'être annulée.
+                scope.launch { playerBack.animateTo(0f, PlayerBackCancelSpring) }
+                throw cancelled
+            }
+        }
+
+        AnimatedVisibility(
+            visible = playerVisible,
+            enter = slideInVertically(tween(MOTION_MS)) { it },
+            exit = slideOutVertically(tween(MOTION_MS)) { it } + fadeOut(tween(MOTION_MS - FADE_DELAY_MS, FADE_DELAY_MS, LinearEasing)),
+        ) {
+            player?.let { current ->
+                PlayerScreen(
+                    modifier = Modifier
+                        .dragToCollapse { playerOpen = false }
+                        .graphicsLayer {
+                            val backProgress = playerBack.value
+                            val scale = 1f - BACK_SHRINK * backProgress
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - BACK_PLAYER_FADE * backProgress
+                            shape = RoundedCornerShape((BACK_CORNER_DP * backProgress).dp)
+                            clip = backProgress > 0f
+                        },
+                    state = current.copy(upNext = upNext),
+                    positionMs = positionMs,
+                    timerSeconds = timer.countdownSeconds,
+                    timerAuto = timer.auto,
+                    onCollapse = { playerOpen = false },
+                    onOpenTimer = { timerOpen = true },
+                    onTogglePlaying = playerViewModel::togglePlaying,
+                    onSkip = playerViewModel::skip,
+                    onSeek = playerViewModel::seekTo,
+                    onNextSpeed = playerViewModel::nextSpeed,
+                    onPlay = playerViewModel::play,
+                    onOpenEpisode = { openEpisode(current.episode) },
+                    onPhone = shelf.copy(current.episode.id)?.done == true,
+                    onOpenQueue = { queueOpen = true },
+                    onOpenMenu = { menuFor = current.episode },
+                )
+            }
+        }
+
+        if (timerOpen) {
+            SleepTimerSheet(
+                state = timer,
+                onDismiss = { timerOpen = false },
+                onStart = timerViewModel::start,
+                onStop = timerViewModel::stop,
+                onExtend = timerViewModel::extend,
+                onChooseDuration = timerViewModel::choose,
+                onOpenSettings = {
+                    // Le panneau se ferme de lui-même ; le lecteur plein écran aussi, s'il est ouvert.
+                    playerOpen = false
+                    openTab(Tab.Settings)
+                },
+            )
+        }
+        if (queueOpen) {
+            QueueSheet(
+                queue = upNext,
+                onDismiss = { queueOpen = false },
+                onPlay = playerViewModel::play,
+                onRemove = shelfViewModel::dequeue,
+                onReorder = shelfViewModel::reorder,
+            )
+        }
+        menuFor?.let {
+            EpisodeSheet(it, shelf, { menuFor = null }, toggleQueue, toggleDownload, openEpisode, openPodcast)
+        }
+        removing?.let {
+            RemoveCopyDialog(
+                onConfirm = {
+                    shelfViewModel.removeCopy(it)
+                    removing = null
+                    say(R.string.phone_removed)
+                },
+                onDismiss = { removing = null },
+            )
+        }
+        SnackbarHost(
+            messages,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = if (playerOpen) 8.dp else 140.dp), // au-dessus du mini-lecteur
+        ) {
+            Snackbar(
+                it, shape = MaterialTheme.shapes.small,
+                containerColor = NozcastColors.SurfaceHigh, contentColor = NozcastColors.Text,
+            )
+        }
+    }
+}
+
+private fun ShelfUi.withLocal(local: Map<Long, LocalProgress>) = ShelfUi(
+    queue = queue.withLocal(local),
+    copies = copies.map { it.copy(episode = it.episode.withLocal(local[it.episode.id])) },
+)
+
+/** Applique aux listes les positions gardées sur le téléphone. */
+private fun Loadable<CatalogUi>.withLocal(local: Map<Long, LocalProgress>): Loadable<CatalogUi> {
+    val catalog = data ?: return this
+    return copy(
+        data = catalog.copy(
+            resume = catalog.resume.withLocal(local).filter { it.listening != Listening.Played },
+        )
+    )
+}
+
+@Composable
+private fun MainLayer(
+    catalog: Loadable<CatalogUi>,
+    shelf: ShelfUi,
+    localProgress: Map<Long, LocalProgress>,
+    onRefresh: () -> Unit,
+    navController: NavHostController,
+    detailStack: DetailStackState,
+    openTab: (Tab) -> Unit,
+    playerOpen: Boolean,
+    miniPlayer: @Composable () -> Unit,
+    onPlay: (EpisodeUi) -> Unit,
+    playingEpisode: Long?,
+    onPause: () -> Unit,
+    openedEpisode: EpisodeUi?,
+    onOpenEpisode: (EpisodeUi) -> Unit,
+    onOpenPodcast: (Long) -> Unit,
+    onOpenMenu: (EpisodeUi) -> Unit,
+    onSay: (Int) -> Unit,
+    onNotice: (Int, Int?) -> Unit,
+    onPlayAt: (EpisodeUi, Int) -> Unit,
+    isAdmin: Boolean,
+    userName: String,
+    onEnqueue: (EpisodeUi) -> Unit,
+    onToggleQueue: (EpisodeUi) -> Unit,
+    onToggleDownload: (EpisodeUi) -> Unit,
+    onOpenTimer: () -> Unit,
+    timer: TimerUiState,
+    onTimerDuration: (TimerDuration) -> Unit,
+    onTimerToggle: (TimerOption) -> Unit,
+    onTimerFrom: (Int) -> Unit,
+    onTimerTo: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    // Les pages d'un podcast, d'un épisode et des téléchargements font partie de la bibliothèque.
+    val selected = if (detailStack.isNotEmpty) {
+        Tab.Library
+    } else {
+        Tab.entries.firstOrNull { it.route == route } ?: Tab.Home
+    }
+    val openPhone = { detailStack.open(DetailPage.Phone) }
+
+    // Scaffold place la barre du bas et donne aux écrans la marge à laisser sous leur contenu.
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            Column(Modifier.bottomFade().padding(top = 20.dp)) {
+                miniPlayer()
+                BottomBar(selected, openTab)
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            NavHost(
+                navController = navController,
+                startDestination = Tab.Home.route,
+                // Sous une page de détail, TalkBack ne doit plus lire l'onglet caché.
+                modifier = if (detailStack.isNotEmpty) Modifier.semantics { hideFromAccessibility() } else Modifier,
+                enterTransition = { fadeIn(tween(MOTION_MS)) },
+                exitTransition = { fadeOut(tween(MOTION_MS)) },
+            ) {
+                tab(Tab.Home.route) {
+                    HomeScreen(
+                        userName = userName,
+                        catalog = catalog,
+                        contentPadding = padding,
+                        onRefresh = onRefresh,
+                        onOpenSettings = { openTab(Tab.Settings) },
+                        onOpenPodcast = onOpenPodcast,
+                        onOpenPhone = openPhone,
+                        onOpenTimer = onOpenTimer,
+                        onPlay = onPlay,
+                        onOpenMenu = onOpenMenu,
+                    )
+                }
+                tab(Tab.Search.route) {
+                    val search = viewModel<SearchViewModel>(factory = SearchViewModel.Factory)
+                    val state by search.state.collectAsStateWithLifecycle()
+                    LaunchedEffect(search) { search.messages.collect { onSay(it) } }
+                    SearchScreen(
+                        state = remember(state, localProgress) {
+                            state.copy(episodes = state.episodes.withLocal(localProgress))
+                        },
+                        podcasts = catalog.data?.podcasts.orEmpty(),
+                        shelf = shelf,
+                        contentPadding = padding,
+                        onQueryChange = search::type,
+                        onRetry = search::retry,
+                        onOpenSettings = { openTab(Tab.Settings) },
+                        onOpenPodcast = onOpenPodcast,
+                        onPlay = onPlay,
+                        onOpenEpisode = onOpenEpisode,
+                        onOpenMenu = onOpenMenu,
+                        onFollow = search::follow,
+                        onAddAddress = search::addAddress,
+                    )
+                }
+                tab(Tab.Library.route) {
+                    LibraryScreen(
+                        catalog, padding, onRefresh, { openTab(Tab.Settings) }, onOpenPodcast, shelf.copies, openPhone,
+                    )
+                }
+                tab(Tab.Settings.route) {
+                    val settings = viewModel<SettingsViewModel>(factory = SettingsViewModel.Factory)
+                    val state by settings.state.collectAsStateWithLifecycle()
+                    val app by settings.app.collectAsStateWithLifecycle()
+                    // Épisodes réellement sur le téléphone, et la place qu'ils prennent.
+                    val onPhone = remember(shelf.copies) { shelf.copies.filter { copy -> copy.done } }
+                    SettingsScreen(
+                        state = state,
+                        app = app,
+                        timer = timer,
+                        phoneEpisodes = onPhone.size,
+                        phoneBytes = onPhone.sumOf { copy -> copy.bytes },
+                        contentPadding = padding,
+                        token = settings.token,
+                        actions = SettingsActions(
+                            onAddressChange = settings::setAddress,
+                            onConnect = settings::connect,
+                            onEdit = settings::edit,
+                            onCancel = settings::cancel,
+                            onRetry = settings::retryCheck,
+                            onChangeApp = settings::change,
+                            onTimerDuration = onTimerDuration,
+                            onTimerToggle = onTimerToggle,
+                            onTimerFrom = onTimerFrom,
+                            onTimerTo = onTimerTo,
+                            onOpenPhone = openPhone,
+                        ),
+                    )
+                }
+            }
+
+            DetailHost(state = detailStack, backEnabled = !playerOpen) { page ->
+                when (page) {
+                    DetailPage.Phone -> PhoneScreen(
+                        shelf, padding, { detailStack.pop() }, onPlay, onOpenEpisode, onOpenMenu,
+                    )
+                    is DetailPage.Podcast -> {
+                        val podcast = viewModel<PodcastViewModel>(factory = PodcastViewModel.factory(page.id))
+                        val state by podcast.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(catalog.data?.podcasts) { podcast.refreshHeader() }
+                        LaunchedEffect(podcast) { podcast.notices.collect { onNotice(it.text, it.count) } }
+                        PodcastScreen(
+                            state = remember(state, localProgress) {
+                                state.copy(
+                                    next = state.next?.withLocal(localProgress[state.next?.id]),
+                                    episodes = state.episodes.withLocal(localProgress),
+                                )
+                            },
+                            preview = catalog.data?.podcasts?.firstOrNull { known -> known.id == page.id },
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onChooseFilter = podcast::choose,
+                            onChooseGroup = podcast::chooseGroup,
+                            actions = if (isAdmin) PodcastActions(
+                                onMode = podcast::setMode,
+                                onMaxNew = podcast::setMaxNew,
+                                onCheckEvery = podcast::setCheckEvery,
+                                onCheckNow = { podcast.checkNow() },
+                                onDownloadAll = { podcast.downloadAll() },
+                                onUnsubscribe = { podcast.unsubscribe() },
+                                onSubscribe = { podcast.subscribe() },
+                            ) else null,
+                            onLoadMore = podcast::loadMore,
+                            onRefresh = podcast::refresh,
+                            onRetry = podcast::retry,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                            onPlay = onPlay,
+                            onOpenEpisode = onOpenEpisode,
+                            shelf = shelf,
+                            onOpenMenu = onOpenMenu,
+                            onEnqueue = onEnqueue,
+                        )
+                    }
+                    is DetailPage.Episode -> {
+                        val episodePage = viewModel<EpisodeViewModel>(factory = EpisodeViewModel.factory(page.id))
+                        val state by episodePage.state.collectAsStateWithLifecycle()
+                        EpisodeScreen(
+                            state = remember(state, openedEpisode, localProgress) {
+                                val episode = state.episode ?: openedEpisode?.takeIf { known -> known.id == page.id }
+                                state.copy(episode = episode?.withLocal(localProgress[episode.id]))
+                            },
+                            shelf = shelf,
+                            playing = page.id == playingEpisode,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onPlay = onPlay,
+                            onPause = onPause,
+                            onToggleQueue = onToggleQueue,
+                            onToggleDownload = onToggleDownload,
+                            onOpenPodcast = onOpenPodcast,
+                            onRetry = episodePage::load,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                            onPlayAt = onPlayAt,
+                            onShowTranscript = episodePage::showTranscript,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Onglet de la barre du bas, opaque pour qu'on ne voie pas le précédent au milieu du fondu. */
+private fun NavGraphBuilder.tab(
+    route: String,
+    content: @Composable () -> Unit,
+) = composable(route) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) { content() }
+}

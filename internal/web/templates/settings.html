@@ -1,0 +1,25 @@
+{{define "content"}}<header class="top"><h1>{{t "nav.settings"}}</h1><form method="post" action="/deconnexion" hx-boost="false"><button class="button">{{t "settings.sign_out"}}</button></form></header>
+<section class="panel"><h2>{{t "settings.language"}}</h2>
+<form method="post" action="/reglages/langue" hx-boost="false"><p class="hint">{{t "settings.language.help"}}</p>
+  <label>{{t "settings.language"}}<select name="langue"><option value=""{{if eq .Data.Language ""}} selected{{end}}>{{t "settings.language.auto"}}</option><option value="fr"{{if eq .Data.Language "fr"}} selected{{end}}>Français</option><option value="en"{{if eq .Data.Language "en"}} selected{{end}}>English</option></select></label>
+  <button class="button">{{t "settings.language.save"}}</button></form></section>
+<section class="panel"><h2>{{t "settings.tokens"}}</h2>
+<p>{{t "settings.tokens.help"}}</p>
+{{with .Data.NewToken}}<div class="fresh-token" role="status"><p>{{h "settings.tokens.new" $.Data.NewName}}</p>
+  <div class="copy"><input readonly value="{{.}}" aria-label="{{t "settings.tokens.new_label"}}"><button type="button" class="button" data-copy>{{t "js.copy"}}</button></div></div>{{end}}
+{{with .Data.Tokens}}<ul class="tokens">{{range .}}<li><div><strong>{{.Name}}</strong><p class="meta"><span>{{t "settings.tokens.created" (moment .CreatedAt)}}</span><span>{{if .LastUsedAt.IsZero}}{{t "settings.tokens.never_used"}}{{else}}{{t "settings.tokens.used" (moment .LastUsedAt)}}{{end}}</span></p></div>
+  <form method="post" action="/reglages/jetons/{{.ID}}/revoquer" hx-swap="outerHTML show:none" hx-confirm="{{t "settings.tokens.revoke_confirm"}}"><button class="button small" aria-label="{{t "settings.tokens.revoke_label" .Name}}">{{t "settings.tokens.revoke"}}</button></form></li>{{end}}</ul>{{end}}
+<form class="inline" method="post" action="/reglages/jetons" hx-swap="outerHTML show:none"><label>{{t "settings.tokens.device"}}<input name="nom" placeholder="Pixel" maxlength="60" required></label><button class="button">{{t "settings.tokens.create"}}</button></form>
+<p class="hint">{{h "settings.tokens.api"}}</p></section>
+<section class="panel"><h2>{{t "settings.password"}}</h2>
+<form method="post" action="/reglages/mot-de-passe" hx-swap="outerHTML show:none"><input type="text" name="nom" value="{{.User}}" autocomplete="username" hidden>
+  <label>{{t "settings.password.current"}}<input type="password" name="actuel" autocomplete="current-password" required></label>
+  <label>{{t "settings.password.new"}}<input type="password" name="nouveau" autocomplete="new-password" minlength="10" required></label>
+  <label>{{t "settings.password.confirm"}}<input type="password" name="confirmation" autocomplete="new-password" minlength="10" required></label>
+  <button class="button">{{t "settings.password.change"}}</button></form></section>
+{{if .Admin}}{{with .Data.Previews}}<section class="panel"><h2>{{t "settings.previews"}}</h2>
+<p>{{t "settings.previews.help" (n "settings.previews.count" .)}}</p>
+<form method="post" action="/reglages/apercus/nettoyer" hx-swap="outerHTML show:none" hx-confirm="{{t "settings.previews.confirm"}}"><button class="button">{{t "settings.previews.clean"}}</button></form>
+<p class="hint">{{t "settings.previews.note"}}</p></section>{{end}}
+<section class="panel"><h2>{{t "settings.people"}}</h2><p>{{t "settings.people.help"}}</p><a class="button" href="/utilisateurs">{{t "settings.people.link"}}</a></section>{{end}}
+<p class="hint">{{t "settings.version" .Version}}</p>{{end}}

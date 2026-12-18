@@ -1,0 +1,67 @@
+package io.github.antemeri.nozcast
+
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.ui.NozcastApp
+import io.github.antemeri.nozcast.ui.components.AskLocalNetworkOnce
+import io.github.antemeri.nozcast.ui.components.LocalCoverTints
+import io.github.antemeri.nozcast.ui.theme.NozcastTheme
+
+class MainActivity : ComponentActivity() {
+    /** Augmente à chaque appui sur la notification, pour que l'écran ouvre le lecteur. */
+    private var openPlayerRequests by mutableIntStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handle(intent)
+        // L'appli dessine sous les barres d'état et de navigation. Le style « dark » garde
+        // leurs icônes claires, même si le téléphone est en thème clair.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
+        setContent {
+            val settings by (application as NozcastApplication).container.appSettings
+                .state.collectAsStateWithLifecycle()
+            // Tant que les réglages ne sont pas lus (quelques ms), on ne dessine rien : la fenêtre
+            // a déjà la couleur de fond, et on évite un flash dans le mauvais thème.
+            settings?.let { current ->
+                val scope = rememberCoroutineScope()
+                AskLocalNetworkOnce(current.localNetworkAsked) {
+                    scope.launch { (application as NozcastApplication).container.appSettings.update { it.copy(localNetworkAsked = true) } }
+                }
+                NozcastTheme(current.theme) {
+                    CompositionLocalProvider(LocalCoverTints provides current.coverTints) {
+                        NozcastApp(openPlayerRequests)
+                    }
+                }
+            }
+        }
+    }
+
+    /** L'appli était déjà ouverte : Android lui transmet la demande au lieu de la relancer. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_PLAYER) openPlayerRequests++
+    }
+
+    companion object {
+        const val ACTION_OPEN_PLAYER = "io.github.antemeri.nozcast.OPEN_PLAYER"
+    }
+}

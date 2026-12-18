@@ -1,0 +1,430 @@
+package io.github.antemeri.nozcast.player
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.view.KeyEvent
+import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.AppContainer
+import io.github.antemeri.nozcast.MainActivity
+import io.github.antemeri.nozcast.NozcastApplication
+import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.SyncWorker
+import io.github.antemeri.nozcast.data.db.LocalProgress
+import io.github.antemeri.nozcast.data.db.PodcastSpeed
+import io.github.antemeri.nozcast.data.db.QueueItem
+import io.github.antemeri.nozcast.data.repository.AudioFiles
+import io.github.antemeri.nozcast.data.repository.startPosition
+import io.github.antemeri.nozcast.settings.AppSettings
+import io.github.antemeri.nozcast.settings.ConnectionState
+import io.github.antemeri.nozcast.settings.ServerConnection
+
+/**
+ * Le lecteur audio. Un « service » vit en dehors des écrans : le son continue écran éteint ou
+ * appli fermée. Pendant la lecture il est « au premier plan », c'est-à-dire lié à une notification
+ * visible, et Android s'interdit alors de l'arrêter.
+ *
+ * Les boutons de l'appli, de la notification, de l'écran de verrouillage et du casque passent tous
+ * par la MediaSession : ils commandent donc le même lecteur.
+ */
+// Media3 marque « instable » une partie de son API : elle fonctionne, mais peut changer de nom.
+@OptIn(UnstableApi::class)
+class PlaybackService : MediaSessionService() {
+    private val scope = MainScope()
+    private lateinit var container: AppContainer
+    private lateinit var player: ExoPlayer
+    private var session: MediaSession? = null
+
+    /** File d'attente, tenue à jour par la base du téléphone. */
+    private var queue = emptyList<QueueItem>()
+    private var lining: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        container = (application as NozcastApplication).container
+        val http = OkHttpDataSource.Factory(container.httpClient)
+        val settings = container.appSettings.state.value ?: AppSettings() // pas encore lus : valeurs par défaut
+        player = buildPlayer(http, settings)
+        // La portée de l'appli, et non du service : la dernière position est écrite même à l'arrêt.
+        val recorder = ProgressRecorder(
+            player, container.mainScope, container.progress,
+            onUnsent = { SyncWorker.schedule(this) },
+            // Le serveur fait de même : un épisode écouté quitte la file.
+            onFinished = { server, id ->
+                container.queue.remove(server, id)
+                // Seulement la copie du téléphone : jamais rien sur le serveur. Si l'épisode est réécouté,
+                // LocalAudio ne trouve plus le fichier et lit le serveur.
+                if (container.appSettings.current().removeAfterListening) container.downloads.remove(server, id)
+            },
+        )
+        player.addListener(recorder)
+        scope.launch { recorder.follow() }
+        player.addListener(EpisodeListener())
+        container.sleepTimer.attach(player)
+
+        session = MediaSession.Builder(this, player)
+            .setCallback(SessionCallback())
+            .setSessionActivity(openPlayerIntent())
+            .setBitmapLoader(
+                CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(http).build())
+            )
+            .setMediaButtonPreferences(skipButtons(settings))
+            .build()
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this)
+                .setChannelName(R.string.playback_channel)
+                .build()
+                .apply { setSmallIcon(R.drawable.ic_moon) }
+        )
+
+        scope.launch { followSettings() }
+        scope.launch { container.progress.tryPush() }
+        scope.launch { stopWhenServerChanges() }
+        scope.launch { container.queue.trySync() }
+        scope.launch {
+            container.connections.perServer { server ->
+                combine(
+                    container.queue.watch(server), container.progress.watch(server), container.speeds.watch(server),
+                    container.appSettings.state.map { it?.defaultSpeed },
+                    ::Watched,
+                )
+            }.collect { (items, positions, speeds, defaultSpeed) ->
+                if (items != queue) {
+                    queue = items
+                    lineUpNext()
+                }
+                refreshNext(positions, speeds, defaultSpeed)
+            }
+        }
+    }
+
+    /** Ce que la base et les réglages disent de la file, des positions et des vitesses. */
+    private data class Watched(
+        val items: List<QueueItem>,
+        val positions: List<LocalProgress>,
+        val speeds: List<PodcastSpeed>,
+        val defaultSpeed: Float?,
+    )
+
+    /**
+     * Suit les réglages sans jamais toucher à la lecture en cours : les sauts de l'ExoPlayer et les boutons
+     * de la notification changent à chaud, et l'enchaînement est simplement recalculé.
+     */
+    private suspend fun followSettings() {
+        val settings = container.appSettings.state.filterNotNull()
+        scope.launch {
+            settings.map { it.skipBackSeconds to it.skipForwardSeconds }.distinctUntilChanged().collect { (back, fwd) ->
+                // Modifiables à chaud sur l'instance ExoPlayer (Media3 1.11) : pas besoin de la reconstruire.
+                player.setSeekBackIncrementMs(back * 1000L)
+                player.setSeekForwardIncrementMs(fwd * 1000L)
+                session?.setMediaButtonPreferences(skipButtons(back, fwd))
+            }
+        }
+        // Coupé : plus rien après l'épisode en cours. Rallumé : la suite est replacée.
+        settings.map { it.autoAdvance }.distinctUntilChanged().collect { lineUpNext() }
+    }
+
+    private fun buildPlayer(http: OkHttpDataSource.Factory, settings: AppSettings): ExoPlayer {
+        val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+        // Lit les fichiers du téléphone et, à défaut, le serveur.
+        val source = ResolvingDataSource.Factory(
+            DefaultDataSource.Factory(this, http), LocalAudio(container.audioFiles),
+        )
+        return ExoPlayer.Builder(this)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(source, extractors)
+                    .setLoadErrorHandlingPolicy(PatientRetryPolicy())
+            )
+            // Plusieurs minutes d'avance : un tunnel ou un ascenseur ne s'entend pas.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(5 * 60_000, 10 * 60_000, 1_500, 4_000)
+                    .setTargetBufferBytes(24 * 1024 * 1024)
+                    .setBackBuffer(60_000, true) // reculer de 10 s ne recharge rien
+                    .build()
+            )
+            // « true » : pause pendant un appel ou un message vocal, puis reprise toute seule.
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                    .build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true) // pause si le casque est débranché
+            .setWakeMode(C.WAKE_MODE_NETWORK) // processeur et Wi-Fi restent éveillés écran éteint
+            .setSeekBackIncrementMs(settings.skipBackSeconds * 1000L)
+            .setSeekForwardIncrementMs(settings.skipForwardSeconds * 1000L)
+            .build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onDestroy() {
+        scope.cancel()
+        container.sleepTimer.detach()
+        session?.release()
+        session = null
+        player.release()
+        super.onDestroy()
+    }
+
+    private suspend fun lastEpisode() = container.lastEpisodes.find(container.server.current().key)
+
+    /** Les numéros d'épisode n'ont plus de sens sur un autre serveur. */
+    private suspend fun stopWhenServerChanges() {
+        container.connections.state
+            .filterIsInstance<ConnectionState.Ready>()
+            .map { it.connection.key }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect {
+                player.stop()
+                player.clearMediaItems()
+            }
+    }
+
+    /**
+     * Complète un épisode demandé par son seul numéro : adresse du fichier audio, position de
+     * départ et vitesse du podcast. L'adresse ne vient jamais de l'extérieur, seulement des réglages.
+     */
+    private suspend fun prepare(
+        items: List<MediaItem>,
+        fallbackMs: Long,
+        askServer: Boolean = true,
+    ): MediaItemsWithStartPosition {
+        val server = container.server.current()
+        val item = items.first()
+        val id = item.mediaId.toLong()
+        val start = if (askServer) container.progress.startPosition(server.key, id, fallbackMs) else fallbackMs
+        return MediaItemsWithStartPosition(listOf(complete(item, server, start)), 0, start)
+    }
+
+    private suspend fun complete(item: MediaItem, server: ServerConnection, startMs: Long): MediaItem =
+        item.buildUpon()
+            .setUri(server.url.resolve(AudioFiles.path(item.mediaId.toLong())).toString())
+            .build()
+            .withExtras {
+                putString(KEY_SERVER, server.key)
+                putFloat(KEY_SPEED, container.speeds.find(server.key, item.podcastId) ?: container.appSettings.current().defaultSpeed)
+                putLong(KEY_START, startMs)
+            }
+
+    /**
+     * Place le premier épisode de la file juste après celui en cours. Le lecteur le charge d'avance
+     * et enchaîne sans s'arrêter : Android n'a aucune raison d'endormir le téléphone entre les deux.
+     */
+    private fun lineUpNext() {
+        lining?.cancel()
+        val current = player.currentMediaItem ?: return
+        val server = current.server ?: return
+        if (player.playbackState == Player.STATE_ENDED) return
+        val after = player.currentMediaItemIndex + 1
+        // « Enchaîner » coupé : la lecture s'arrête à la fin de l'épisode.
+        val advance = container.appSettings.state.value?.autoAdvance != false
+        val next = if (!advance) null else queue.firstOrNull {
+            it.playable && it.server == server && it.episode.episodeId.toString() != current.mediaId
+        }
+        val known = if (after < player.mediaItemCount) player.getMediaItemAt(after) else null
+        if (known?.mediaId == next?.episode?.episodeId?.toString()) return
+        if (known != null) player.removeMediaItems(after, player.mediaItemCount)
+        if (next == null) return
+        lining = scope.launch {
+            val connection = container.server.current()
+            if (connection.key != server) return@launch
+            val start = container.progress.startPosition(server, next.episode.episodeId, fallbackMs = 0)
+            val item = complete(next.episode.toMediaItem(), connection, start)
+            // Le lecteur a pu changer d'épisode pendant cette préparation.
+            if (player.currentMediaItem?.mediaId == current.mediaId && !player.hasNextMediaItem()) {
+                player.addMediaItem(item)
+            }
+        }
+    }
+
+    /**
+     * L'épisode suivant est préparé longtemps à l'avance. Sa position et sa vitesse peuvent changer
+     * entre-temps : sans cette mise à jour, il reprendrait au mauvais endroit.
+     */
+    private fun refreshNext(positions: List<LocalProgress>, speeds: List<PodcastSpeed>, defaultSpeed: Float?) {
+        val after = player.currentMediaItemIndex + 1
+        if (after >= player.mediaItemCount) return
+        val next = player.getMediaItemAt(after)
+        val local = positions.firstOrNull { it.server == next.server && it.episodeId.toString() == next.mediaId }
+        val start = if (local == null) next.startMs else startPosition(local, remote = null, fallbackMs = 0)
+        val speed = speeds.firstOrNull { it.server == next.server && it.podcastId == next.podcastId }?.speed
+            ?: defaultSpeed ?: next.speed
+        if (start == next.startMs && speed == next.speed) return
+        // Même adresse audio : Media3 change la fiche sans recharger le fichier.
+        player.replaceMediaItem(after, next.withExtras {
+            putLong(KEY_START, start)
+            putFloat(KEY_SPEED, speed)
+        })
+    }
+
+    private inner class SessionCallback : MediaSession.Callback {
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ) = scope.future {
+            prepare(mediaItems, fallbackMs = if (startPositionMs == C.TIME_UNSET) 0 else startPositionMs)
+        }
+
+        /** Bouton lecture du casque ou d'Android alors que rien n'est chargé : reprend le dernier épisode. */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ) = scope.future {
+            val last = checkNotNull(lastEpisode()) { "Aucun épisode à reprendre" }
+            val local = container.progress.find(last.server, last.episodeId)
+            prepare(listOf(last.toMediaItem()), local?.positionMs ?: 0, askServer = isForPlayback)
+        }
+
+        /** « Suivant » et « précédent » du casque sautent dans l'épisode : plus utile en courant. */
+        override fun onMediaButtonEvent(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            intent: Intent,
+        ): Boolean {
+            val key = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+            // Les durées de saut suivent les réglages : l'ExoPlayer les a déjà à jour.
+            val skip: () -> Unit = when (key?.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_NEXT -> player::seekForward
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> player::seekBack
+                else -> return super.onMediaButtonEvent(session, controllerInfo, intent)
+            }
+            if (key.action == KeyEvent.ACTION_DOWN) skip()
+            return true
+        }
+    }
+
+    /**
+     * Retient l'épisode, pour le retrouver après un redémarrage, et la vitesse de chaque podcast.
+     * Prépare aussi la suite à chaque changement d'épisode.
+     */
+    private inner class EpisodeListener : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val last = mediaItem?.toLastEpisode() ?: return
+            applySpeed(mediaItem.speed)
+            container.mainScope.launch { container.lastEpisodes.put(last) }
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                if (mediaItem.startMs > 0) player.seekTo(mediaItem.startMs)
+                // L'épisode terminé ne sert plus : le suivant redevient le premier.
+                player.removeMediaItems(0, player.currentMediaItemIndex)
+            }
+            lineUpNext()
+        }
+
+        /** Réécoute d'un épisode terminé : la suite est à replacer. */
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) lineUpNext()
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            // Un changement fait par le service lui-même n'est pas un choix de l'utilisateur : il ne doit
+            // pas figer la vitesse par défaut dans la table des podcasts.
+            if (appliedSpeed == playbackParameters.speed) {
+                appliedSpeed = null
+                return
+            }
+            val item = player.currentMediaItem ?: return
+            val speed = PodcastSpeed(item.server ?: return, item.podcastId, playbackParameters.speed)
+            container.mainScope.launch { container.speeds.put(speed) }
+        }
+    }
+
+    /** Vitesse que le service vient d'appliquer, en attente de son écho dans [EpisodeListener]. */
+    private var appliedSpeed: Float? = null
+
+    private fun applySpeed(speed: Float) {
+        if (player.playbackParameters.speed == speed) return // aucun écho à attendre
+        appliedSpeed = speed
+        player.setPlaybackSpeed(speed)
+    }
+
+    /** Un appui sur la notification ouvre l'appli sur le lecteur. */
+    private fun openPlayerIntent() = PendingIntent.getActivity(
+        this, 0,
+        Intent(this, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_OPEN_PLAYER)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun skipButtons(settings: AppSettings) = skipButtons(settings.skipBackSeconds, settings.skipForwardSeconds)
+
+    private fun skipButtons(back: Int, forward: Int) = listOf(
+        skipButton(
+            when (back) {
+                5 -> CommandButton.ICON_SKIP_BACK_5
+                10 -> CommandButton.ICON_SKIP_BACK_10
+                15 -> CommandButton.ICON_SKIP_BACK_15
+                30 -> CommandButton.ICON_SKIP_BACK_30
+                else -> CommandButton.ICON_SKIP_BACK
+            },
+            Player.COMMAND_SEEK_BACK, CommandButton.SLOT_BACK, getString(R.string.action_skip_back, back),
+        ),
+        skipButton(
+            when (forward) {
+                5 -> CommandButton.ICON_SKIP_FORWARD_5
+                10 -> CommandButton.ICON_SKIP_FORWARD_10
+                15 -> CommandButton.ICON_SKIP_FORWARD_15
+                30 -> CommandButton.ICON_SKIP_FORWARD_30
+                else -> CommandButton.ICON_SKIP_FORWARD // 45 et 60 : pas d'icône dédiée
+            },
+            Player.COMMAND_SEEK_FORWARD, CommandButton.SLOT_FORWARD, getString(R.string.action_skip_forward, forward),
+        ),
+    )
+
+    private fun skipButton(icon: Int, command: Int, slot: Int, name: String) =
+        CommandButton.Builder(icon).setPlayerCommand(command).setDisplayName(name).setSlots(slot).build()
+}
+
+/** Media3 attend un « futur » Java. Ce pont lui en donne un, rempli par une coroutine. */
+private fun <T : Any> CoroutineScope.future(block: suspend () -> T): ListenableFuture<T> {
+    val future = SettableFuture.create<T>()
+    launch {
+        try {
+            future.set(block())
+        } catch (e: Exception) {
+            future.setException(e)
+        }
+    }
+    return future
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Server -->
+    <string name="settings_edit">Edit</string>
+    <string name="settings_checking">Checking…</string>
+
+    <!-- Playback -->
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_skip_back">Skip back</string>
+    <string name="settings_skip_forward">Skip forward</string>
+    <string name="settings_seconds">%1$d s</string>
+    <string name="settings_speed">Default speed</string>
+    <string name="settings_speed_hint">For podcasts where you have not chosen a speed</string>
+    <string name="settings_auto_advance">Play through the queue</string>
+    <string name="settings_auto_advance_hint">Moves on to the next episode when one ends</string>
+
+    <!-- Sleep timer -->
+    <string name="settings_section_timer">Sleep timer</string>
+    <string name="timer_settings_link">Timer settings</string>
+    <string name="settings_timer_fade">Lower the volume before stopping</string>
+    <string name="settings_timer_fade_hint">30 s fade, then pause</string>
+
+    <!-- Downloads -->
+    <string name="settings_section_downloads">Downloads</string>
+    <string name="settings_wifi_only">Wi-Fi only</string>
+    <string name="settings_wifi_only_hint">No downloads on mobile data</string>
+    <string name="settings_remove_after">Remove after listening</string>
+    <string name="settings_remove_after_hint">Only deletes the copy on this phone</string>
+    <string name="settings_phone_usage">Space used on this phone</string>
+    <string name="settings_phone_usage_empty">No episodes</string>
+
+    <!-- Appearance -->
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_night">Night</string>
+    <string name="settings_theme_night_hint">Almost black</string>
+    <string name="settings_theme_black">Pure black</string>
+    <string name="settings_theme_black_hint">For OLED screens</string>
+    <string name="settings_theme_brown">Brown</string>
+    <string name="settings_theme_brown_hint">Warmer</string>
+    <string name="settings_cover_tints">Cover tints</string>
+    <string name="settings_cover_tints_hint">Colors the top of screens with the cover</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System language</string>
+    <string name="settings_language_french">Français</string>
+    <string name="settings_language_english">English</string>
+</resources>

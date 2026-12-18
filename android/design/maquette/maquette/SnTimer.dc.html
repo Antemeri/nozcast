@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Minuteur de sommeil</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0907}
+a{color:#E58B64;text-decoration:none}a:hover{color:#F2B08F}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#0B0907;color:#F5EDE0;font-family:Figtree,system-ui,sans-serif;position:relative;overflow:hidden">
+  <svg aria-hidden="true" style="position:absolute;left:-80px;top:-60px;opacity:0.45" width="560" height="360" viewBox="0 0 560 360"><path d="M80 40C190-20 400 0 500 80c80 64 70 200 10 260C440 380 120 380 40 330-20 290-30 100 80 40Z" fill="#5A2E1F"></path></svg>
+
+  <div style="position:absolute;left:0;right:0;bottom:0;top:64px;background:#1E1914;border-radius:48px 32px 0 0 / 40px 28px 0 0;padding:12px 20px 20px;display:flex;flex-direction:column;gap:16px">
+    <div aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#433829"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-0.02em">Minuteur de sommeil</h1>
+      <a href="SnPlayer.dc.html" aria-label="Fermer" style="width:44px;height:44px;border-radius:46% 54% 58% 42% / 44% 48% 52% 56%;background:#2A231C;color:#F5EDE0;display:flex;align-items:center;justify-content:center">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      </a>
+    </div>
+
+    <div style="position:relative;border-radius:32px 32px 32px 10px;background:#26301F;padding:16px 16px 16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden">
+      <div aria-hidden="true" style="position:absolute;right:110px;top:-40px;width:120px;height:110px;border-radius:58% 42% 38% 62% / 52% 58% 42% 48%;background:#2F3B26"></div>
+      <div style="position:relative">
+        <p style="margin:0;font-size:50px;font-weight:800;line-height:1;letter-spacing:-0.03em;color:#E2ECD0;font-variant-numeric:tabular-nums">18:42</p>
+        <p style="margin:8px 0 0;font-size:14px;color:#C6CEB6">Arrêt vers 23:32 · fondu 30 s</p>
+      </div>
+      <div style="position:relative;display:flex;flex-direction:column;gap:8px">
+        <button style="height:42px;padding:0 16px;border:0;border-radius:21px 21px 21px 8px;background:#C9D8B2;color:#1C2414;font-size:15px;font-weight:800">+5 min</button>
+        <button style="height:42px;padding:0 16px;border:1.5px solid #52633F;border-radius:21px 8px 21px 21px;background:transparent;color:#C9D8B2;font-size:15px;font-weight:700">Arrêter</button>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <h2 style="margin:0;font-size:17px;font-weight:800">Durée</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <sc-for list="{{durations}}" as="d" hint-placeholder-count="6">
+          <button aria-pressed="{{d.pressed}}" onClick="{{d.pick}}" style="height:40px;padding:0 16px;border:0;border-radius:{{d.shape}};background:{{d.bg}};color:{{d.fg}};font-size:15px;font-weight:700">{{d.label}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <h2 style="margin:0 0 4px;font-size:17px;font-weight:800">Automatique</h2>
+      <sc-for list="{{toggles}}" as="t" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:12px;min-height:56px">
+          <div style="flex:1;min-width:0">
+            <p style="margin:0;font-size:16px;font-weight:700">{{t.title}}</p>
+            <p style="margin:2px 0 0;font-size:13px;color:#C4B7A4">{{t.sub}}</p>
+          </div>
+          <button aria-pressed="{{t.pressed}}" aria-label="{{t.title}}" onClick="{{t.toggle}}" style="flex:none;width:54px;height:32px;border:0;border-radius:16px;background:{{t.track}};padding:0;position:relative">
+            <span style="position:absolute;top:4px;left:{{t.knobX}};width:24px;height:24px;border-radius:46% 54% 58% 42% / 44% 48% 52% 56%;background:{{t.knob}}"></span>
+          </button>
+        </div>
+        <sc-if value="{{t.showRange}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;gap:8px;padding:2px 0 8px">
+            <button style="flex:1;height:44px;border:0;border-radius:22px 22px 22px 8px;background:#2A231C;color:#F5EDE0;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px"><span style="color:#C4B7A4">De</span><span style="font-weight:800;font-variant-numeric:tabular-nums">22:00</span></button>
+            <button style="flex:1;height:44px;border:0;border-radius:22px 22px 8px 22px;background:#2A231C;color:#F5EDE0;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px"><span style="color:#C4B7A4">À</span><span style="font-weight:800;font-variant-numeric:tabular-nums">06:00</span></button>
+          </div>
+        </sc-if>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { dur: '20 min', on: { auto: true, run: true, shake: true, rewind: true } };
+  }
+  renderVals() {
+    const shapes = ['20px 20px 20px 7px', '20px 7px 20px 20px', '20px 20px 7px 20px', '7px 20px 20px 20px'];
+    const labels = ['10 min', '15 min', '20 min', '30 min', '45 min', "Fin de l'épisode"];
+    const durations = labels.map((label, i) => {
+      const sel = this.state.dur === label;
+      return {
+        label,
+        shape: shapes[i % shapes.length],
+        pressed: sel ? 'true' : 'false',
+        bg: sel ? '#C9D8B2' : '#2A231C',
+        fg: sel ? '#1C2414' : '#F5EDE0',
+        pick: () => this.setState({ dur: label })
+      };
+    });
+    const defs = [
+      { id: 'auto', title: 'Lancer à chaque lecture', sub: 'Pendant la plage horaire ci-dessous' },
+      { id: 'run', title: 'Sauf pendant une course', sub: 'Quand une activité sportive est détectée' },
+      { id: 'shake', title: 'Secouer pour prolonger', sub: '+10 min, même écran verrouillé' },
+      { id: 'rewind', title: 'Reculer de 30 s à la reprise', sub: "Pour retrouver où tu t'es endormi" }
+    ];
+    const toggles = defs.map((d) => {
+      const on = this.state.on[d.id];
+      return {
+        title: d.title,
+        sub: d.sub,
+        pressed: on ? 'true' : 'false',
+        track: on ? '#A9BC8E' : '#433829',
+        knob: on ? '#1C2414' : '#C4B7A4',
+        knobX: on ? '26px' : '4px',
+        showRange: d.id === 'auto' && on,
+        toggle: () => this.setState({ on: { ...this.state.on, [d.id]: !on } })
+      };
+    });
+    return { durations, toggles };
+  }
+}
+</script>
+</body>
+</html>

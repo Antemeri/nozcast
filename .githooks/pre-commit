@@ -1,0 +1,4 @@
+#!/bin/sh
+# Nozcast guard: refuses a commit that contains a secret, personal data or a file that has no business in Git.
+# Enable once per copy of the repository: git config core.hooksPath .githooks   (or: make hooks)
+exec sh "$(git rev-parse --show-toplevel)/.githooks/scan.sh" staged

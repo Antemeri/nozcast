@@ -1,0 +1,94 @@
+package io.github.antemeri.nozcast.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+/** Night : presque noir. Black : noir pur, pixels éteints. Brown : le brun des débuts. */
+enum class AppTheme { Night, Black, Brown }
+
+/** Réglages de lecture, de téléchargement et d'apparence. Ceux du minuteur sont dans [TimerStore]. */
+data class AppSettings(
+    val skipBackSeconds: Int = 10,
+    val skipForwardSeconds: Int = 30,
+    /** Vitesse des podcasts dont la vitesse n'a jamais été choisie. */
+    val defaultSpeed: Float = 1f,
+    /** Passer à l'épisode suivant de la file à la fin de chaque épisode. */
+    val autoAdvance: Boolean = true,
+    val wifiOnly: Boolean = false,
+    /** Effacer la copie du téléphone d'un épisode écouté jusqu'au bout. Jamais celle du serveur. */
+    val removeAfterListening: Boolean = false,
+    val theme: AppTheme = AppTheme.Night,
+    /** Teinter les écrans avec les couleurs de la pochette. */
+    val coverTints: Boolean = true,
+    /** La permission « réseau local » a déjà été demandée au premier lancement. */
+    val localNetworkAsked: Boolean = false,
+) {
+    companion object {
+        val SKIP_BACK_CHOICES = listOf(5, 10, 15, 30)
+        val SKIP_FORWARD_CHOICES = listOf(10, 15, 30, 45, 60)
+    }
+}
+
+/** Garde ces réglages dans le même fichier que la connexion. */
+class AppSettingsStore(context: Context, scope: CoroutineScope) {
+    private val store = context.applicationContext.settings
+
+    /** Null tant que le fichier n'est pas lu. */
+    val state: StateFlow<AppSettings?> = store.data.map(::read).stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun current(): AppSettings = state.filterNotNull().first()
+
+    suspend fun update(change: (AppSettings) -> AppSettings) {
+        store.edit {
+            val new = change(read(it))
+            it[SKIP_BACK] = new.skipBackSeconds
+            it[SKIP_FORWARD] = new.skipForwardSeconds
+            it[SPEED] = new.defaultSpeed
+            it[AUTO_ADVANCE] = new.autoAdvance
+            it[WIFI_ONLY] = new.wifiOnly
+            it[REMOVE_AFTER] = new.removeAfterListening
+            it[THEME] = new.theme.name
+            it[COVER_TINTS] = new.coverTints
+            it[LOCAL_NETWORK_ASKED] = new.localNetworkAsked
+        }
+    }
+
+    private fun read(saved: Preferences): AppSettings {
+        val default = AppSettings()
+        return AppSettings(
+            skipBackSeconds = saved[SKIP_BACK] ?: default.skipBackSeconds,
+            skipForwardSeconds = saved[SKIP_FORWARD] ?: default.skipForwardSeconds,
+            defaultSpeed = saved[SPEED] ?: default.defaultSpeed,
+            autoAdvance = saved[AUTO_ADVANCE] ?: default.autoAdvance,
+            wifiOnly = saved[WIFI_ONLY] ?: default.wifiOnly,
+            removeAfterListening = saved[REMOVE_AFTER] ?: default.removeAfterListening,
+            theme = AppTheme.entries.firstOrNull { it.name == saved[THEME] } ?: default.theme,
+            coverTints = saved[COVER_TINTS] ?: default.coverTints,
+            localNetworkAsked = saved[LOCAL_NETWORK_ASKED] ?: default.localNetworkAsked,
+        )
+    }
+
+    private companion object {
+        val SKIP_BACK = intPreferencesKey("skip_back")
+        val SKIP_FORWARD = intPreferencesKey("skip_forward")
+        val SPEED = floatPreferencesKey("default_speed")
+        val AUTO_ADVANCE = booleanPreferencesKey("auto_advance")
+        val WIFI_ONLY = booleanPreferencesKey("wifi_only")
+        val REMOVE_AFTER = booleanPreferencesKey("remove_after_listening")
+        val THEME = stringPreferencesKey("theme")
+        val COVER_TINTS = booleanPreferencesKey("cover_tints")
+        val LOCAL_NETWORK_ASKED = booleanPreferencesKey("local_network_asked")
+    }
+}
