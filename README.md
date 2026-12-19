@@ -53,16 +53,26 @@ The podcasts in these screenshots are made up.
 
 Nozcast runs in Docker behind the reverse proxy of your choice.
 
+**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64. You only need the compose file and the settings, no source and no build:
+
+```bash
+mkdir nozcast && cd nozcast
+curl -fsSLO https://raw.githubusercontent.com/Antemeri/nozcast/main/deploy/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/Antemeri/nozcast/main/deploy/.env.example -o .env
+# edit .env: version, public URL, and the two folders below
+docker compose pull && docker compose up -d --no-build
+```
+
+**2. By building it yourself.** If you prefer to build from the source (or want a version that is not released yet):
+
 ```bash
 git clone https://github.com/Antemeri/nozcast.git
 cd nozcast/deploy
-cp .env.example .env        # then edit it: public URL, and the two folders below
+cp .env.example .env        # then edit it, and comment the NOZCAST_IMAGE line
 docker compose up -d --build
 ```
 
-To use the published image (amd64 and arm64) instead of building it, set `NOZCAST_VERSION` to the version you want and uncomment `NOZCAST_IMAGE=ghcr.io/antemeri/nozcast` in `deploy/.env`, then run `docker compose pull && docker compose up -d --no-build` in place of the last command.
-
-In `deploy/.env`, `NOZCAST_DATA` is a folder on a **local disk** (it holds the SQLite database, never put it on a network share) and `NOZCAST_DOWNLOADS` is where the episodes go. Both must exist, and be writable by `NOZCAST_USER`. The first time, open the server address from your local network to create the admin account.
+In the `.env` file (`deploy/.env` if you build), `NOZCAST_DATA` is a folder on a **local disk** (it holds the SQLite database, never put it on a network share) and `NOZCAST_DOWNLOADS` is where the episodes go. Both must exist, and be writable by `NOZCAST_USER`. The first time, open the server address from your local network to create the admin account.
 
 Health check: `/healthz`. Backups, restore and updates are covered in the [operations guide](docs/operations.md).
 
