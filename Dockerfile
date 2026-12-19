@@ -1,12 +1,15 @@
-# Stage 1: build. The binary is static (no CGO).
-FROM golang:1.27.5 AS build
+# Stage 1: build. The binary is static (no CGO), so it is compiled for the target platform
+# (amd64, arm64) on the platform of the builder: no emulation, even for a multi-platform image.
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /nozcast ./cmd/nozcast
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /nozcast ./cmd/nozcast
 
 # Stage 2: the final image only holds the binary and the root certificates.
 FROM scratch

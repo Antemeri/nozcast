@@ -2,7 +2,7 @@
 # See docs/operations.md.
 services:
   nozcast:
-    image: nozcast:${NOZCAST_VERSION:?}
+    image: ${NOZCAST_IMAGE:-nozcast}:${NOZCAST_VERSION:?}
     build:
       context: ..
       args:

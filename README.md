@@ -60,6 +60,8 @@ cp .env.example .env        # then edit it: public URL, and the two folders belo
 docker compose up -d --build
 ```
 
+To use the published image (amd64 and arm64) instead of building it, set `NOZCAST_VERSION` to the version you want and uncomment `NOZCAST_IMAGE=ghcr.io/antemeri/nozcast` in `deploy/.env`, then run `docker compose pull && docker compose up -d --no-build` in place of the last command.
+
 In `deploy/.env`, `NOZCAST_DATA` is a folder on a **local disk** (it holds the SQLite database, never put it on a network share) and `NOZCAST_DOWNLOADS` is where the episodes go. Both must exist, and be writable by `NOZCAST_USER`. The first time, open the server address from your local network to create the admin account.
 
 Health check: `/healthz`. Backups, restore and updates are covered in the [operations guide](docs/operations.md).

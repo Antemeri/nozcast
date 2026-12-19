@@ -18,7 +18,7 @@ Run the commands from the `deploy/` folder of the repository.
 
    `NOZCAST_USER` must be able to write in both folders. On an SMB share, the owner of the files is set by the `uid=` and `gid=` mount options: use the same values.
 
-3. Build and start:
+3. Build and start (or, to use the published image, set `NOZCAST_IMAGE` in `.env` and run `docker compose pull && docker compose up -d --no-build`):
 
    ```bash
    docker compose up -d --build
@@ -127,7 +127,7 @@ docker compose exec -T nozcast /nozcast check
 
 1. Back up the database: migrations are applied at startup and cannot be undone (migration 0015 adds playlists, migration 0016 the rule that limits the copies of a podcast).
 2. Change `NOZCAST_VERSION` in `.env`.
-3. `docker compose up -d --build`
+3. `docker compose up -d --build`, or, with the published image (`NOZCAST_IMAGE=ghcr.io/antemeri/nozcast` in `.env`), `docker compose pull && docker compose up -d --no-build`.
 
 To go back: put the old version back **and** the backup made before the update.
 
