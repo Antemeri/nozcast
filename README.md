@@ -53,7 +53,7 @@ The podcasts in these screenshots are made up.
 
 Nozcast runs in Docker behind the reverse proxy of your choice.
 
-**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64. You only need the compose file and the settings, no source and no build:
+**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64 (`ghcr.io/antemeri/nozcast:0.9.0`, or `latest`). You only need the compose file and the settings, no source and no build:
 
 ```bash
 mkdir nozcast && cd nozcast
@@ -124,7 +124,7 @@ Built with Go and its standard library, SQLite (pure Go, no CGO), `html/template
 
 ## Android app
 
-The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. It is a work in progress and there is no prebuilt APK yet.
+The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. A signed APK is attached to each [release](https://github.com/Antemeri/nozcast/releases) (`nozcast-0.1.0.apk`): download it, allow the installation from your browser or file manager, then enter the address of your server. It is a young app, still a work in progress.
 
 ## How it's made
 
@@ -134,7 +134,7 @@ Nozcast is vibe-coded: written almost entirely by Claude, directed by a sysadmin
 
 Nozcast is young. It works, but expect rough edges.
 
-- The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is French only for now.
+- The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is in French and English too, and follows the language of the phone.
 - Search and charts call Apple's public APIs. Nothing else leaves your server except requests to the podcast hosts and, if you set one, the notification address. There is no telemetry.
 - It is meant to sit behind a reverse proxy that provides HTTPS.
 - Syncing progress with other podcast apps (gPodder) is not done.
