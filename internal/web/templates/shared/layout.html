@@ -74,7 +74,7 @@
       {{if $e.Played}}<span>{{t "row.played"}}</span>{{end}}
       {{if ne $e.State "downloaded"}}{{template "state" $e}}{{end}}</p>
     {{if eq $e.Listening "in_progress"}}<progress max="100" value="{{percent $e.Position $e.Length}}" aria-label="{{t "row.progress"}}"></progress>{{end}}
-    {{with .Match}}<p class="match-excerpt">{{if and (ge .TranscriptAt 0) $e.Playable}}<button type="button" class="stamp-inline" {{player $e}} data-at="{{.TranscriptAt}}" aria-label="{{t "episode.transcript.listen" (clock .TranscriptAt)}}">{{clock .TranscriptAt}}</button> {{end}}{{if eq .Where "transcript"}}<span class="match-tag">{{t "search.in_transcript"}}</span> {{end}}{{.Excerpt}}</p>{{end}}
+    {{with .Match}}<p class="match-excerpt">{{if and (ge .TranscriptAt 0.0) $e.Playable}}<button type="button" class="stamp-inline" {{player $e}} data-at="{{.TranscriptAt}}" aria-label="{{t "episode.transcript.listen" (clock .TranscriptAt)}}">{{clock .TranscriptAt}}</button> {{end}}{{if eq .Where "transcript"}}<span class="match-tag">{{t "search.in_transcript"}}</span> {{end}}{{.Excerpt}}</p>{{end}}
   </div>
   {{if $e.Playable}}
   <form class="row-more" method="post" action="/file" hx-swap="outerHTML show:none">
