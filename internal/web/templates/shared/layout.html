@@ -74,6 +74,7 @@
       {{if $e.Played}}<span>{{t "row.played"}}</span>{{end}}
       {{if ne $e.State "downloaded"}}{{template "state" $e}}{{end}}</p>
     {{if eq $e.Listening "in_progress"}}<progress max="100" value="{{percent $e.Position $e.Length}}" aria-label="{{t "row.progress"}}"></progress>{{end}}
+    {{with .Match}}<p class="match-excerpt">{{if and (ge .TranscriptAt 0) $e.Playable}}<button type="button" class="stamp-inline" {{player $e}} data-at="{{.TranscriptAt}}" aria-label="{{t "episode.transcript.listen" (clock .TranscriptAt)}}">{{clock .TranscriptAt}}</button> {{end}}{{if eq .Where "transcript"}}<span class="match-tag">{{t "search.in_transcript"}}</span> {{end}}{{.Excerpt}}</p>{{end}}
   </div>
   {{if $e.Playable}}
   <form class="row-more" method="post" action="/file" hx-swap="outerHTML show:none">
@@ -90,7 +91,7 @@
   {{if $e.Playable}}{{template "play" $e}}{{end}}
 </li>{{end}}
 
-{{define "episodes"}}{{$where := .Where}}<ul class="rows" id="episodes">
-{{range .Episodes}}{{template "row" dict "E" . "Where" $where}}
+{{define "episodes"}}{{$where := .Where}}{{$matches := .Matches}}<ul class="rows" id="episodes">
+{{range .Episodes}}{{$ep := .}}{{if $matches}}{{with index $matches $ep.Episode.ID}}{{template "row" dict "E" $ep "Where" $where "Match" .}}{{else}}{{template "row" dict "E" $ep "Where" $where}}{{end}}{{else}}{{template "row" dict "E" $ep "Where" $where}}{{end}}
 {{end}}{{if .More}}<li class="more"><a class="button" href="{{.More}}" hx-get="{{.More}}" hx-target="closest li" hx-select="#episodes > li" hx-swap="outerHTML" hx-push-url="false">{{t "episodes.more"}}</a></li>{{end}}
 </ul>{{end}}

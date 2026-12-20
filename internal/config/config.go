@@ -34,6 +34,9 @@ type Config struct {
 	NotifyURL     string // where to tell that a feed seems gone, a secret; empty: nowhere, the home page shows it anyway
 	FeedAlertDays int    // days a feed has to fail, without a good check, for that
 
+	PodcastIndexKey    string // optional API key for Podcast Index directory search
+	PodcastIndexSecret string // matching secret; never logged or shown in errors
+
 	AutoDelete bool // the rules that limit the copies of a podcast may delete audio files; off by default
 }
 
@@ -93,6 +96,12 @@ func Load(getenv func(string) string) (Config, error) {
 		err = fmt.Errorf("%d is not a number of days from 1 to 365", cfg.FeedAlertDays)
 	}
 	check("NOZCAST_FEED_ALERT_DAYS", err)
+
+	cfg.PodcastIndexKey = strings.TrimSpace(get("NOZCAST_PODCASTINDEX_KEY", ""))
+	cfg.PodcastIndexSecret = strings.TrimSpace(get("NOZCAST_PODCASTINDEX_SECRET", ""))
+	if (cfg.PodcastIndexKey == "") != (cfg.PodcastIndexSecret == "") {
+		check("NOZCAST_PODCASTINDEX_KEY", errors.New("must be set together with NOZCAST_PODCASTINDEX_SECRET"))
+	}
 
 	cfg.AutoDelete, err = parseSwitch(get("NOZCAST_AUTO_DELETE", "false"))
 	check("NOZCAST_AUTO_DELETE", err)

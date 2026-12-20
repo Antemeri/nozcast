@@ -120,7 +120,8 @@ SELECT ` + episodeColumns + `, ` + downloadColumns + `,
                AND ec.body <> '{"version":"1.2.0","chapters":[]}' AND ec.body <> '{"chapters":[]}')
 FROM views
 WHERE (?1 = 0 OR id = ?1) AND (?2 = 0 OR podcast_id = ?2) AND (?3 = '' OR state = ?3) AND (?4 = '' OR listening_state = ?4)
-  AND (?5 = '' OR instr(fold(title), fold(?5)) > 0) AND (NOT ?6 OR qid IS NOT NULL) AND (?9 = 0 OR season = ?9)
+  AND (?5 = '' OR instr(fold(title), fold(?5)) > 0 OR (?14 <> '' AND id IN (SELECT rowid FROM episodes_fts WHERE episodes_fts MATCH ?14)))
+  AND (NOT ?6 OR qid IS NOT NULL) AND (?9 = 0 OR season = ?9)
   AND (?10 = 0 OR (?10 = -1 AND group_id IS NULL) OR group_id = ?10) AND (NOT ?12 OR psubscribed) AND (?13 = 0 OR iid IS NOT NULL)
   AND (NOT pdiscovery OR ?1 <> 0 OR ?2 <> 0 OR coalesce(heard, 0) > 0 OR qid IS NOT NULL)`
 
@@ -142,8 +143,9 @@ func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []
 	if limit == 0 {
 		limit = -1
 	}
+	search := strings.TrimSpace(f.Search)
 	rows, err := s.db.QueryContext(ctx, episodeViews+order+" LIMIT ?7 OFFSET ?8",
-		f.EpisodeID, f.PodcastID, f.State, f.Listening, strings.TrimSpace(f.Search), f.Queued, limit, f.Offset, f.Season, f.Group, UserID(ctx), f.Subscribed, f.Playlist)
+		f.EpisodeID, f.PodcastID, f.State, f.Listening, search, f.Queued, limit, f.Offset, f.Season, f.Group, UserID(ctx), f.Subscribed, f.Playlist, ftsQuery(search))
 	if err != nil {
 		return nil, 0, err
 	}

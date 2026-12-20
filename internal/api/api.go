@@ -486,7 +486,11 @@ func (a *api) searchDirectory(w http.ResponseWriter, r *http.Request) (any, erro
 	if words == "" {
 		return nil, badRequest("q is required: the words to search for")
 	}
-	found, err := a.find.Search(r.Context(), words)
+	source := strings.TrimSpace(r.URL.Query().Get("source"))
+	found, err := a.find.SearchIn(r.Context(), source, words)
+	if errors.Is(err, directory.ErrUnknownSource) {
+		return nil, badRequest("source must be one of: %s", strings.Join(a.find.Sources(), ", "))
+	}
 	if err != nil {
 		return nil, a.directoryFailed(r, "directory search failed", err)
 	}
@@ -497,7 +501,7 @@ func (a *api) searchDirectory(w http.ResponseWriter, r *http.Request) (any, erro
 			return nil, err
 		}
 	}
-	return map[string]any{"results": list}, nil
+	return map[string]any{"results": list, "sources": a.find.Sources()}, nil
 }
 
 // directoryImage gives a picture of a result: the app never talks to the directory.

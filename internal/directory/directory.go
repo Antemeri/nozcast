@@ -20,6 +20,15 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Antemeri/nozcast/internal/feeds"
+)
+
+const (
+	// Directory sources supported by SearchIn.
+	SourceApple        = "apple"
+	SourceFyyd         = "fyyd"
+	SourcePodcastIndex = "podcastindex"
 )
 
 const (
@@ -39,6 +48,8 @@ var (
 	ErrUnavailable = errors.New("the podcast directory does not answer")
 	// ErrNotAllowed means a picture is not one the directory serves.
 	ErrNotAllowed = errors.New("not a picture of the podcast directory")
+	// ErrUnknownSource means the requested directory source is unknown or not configured.
+	ErrUnknownSource = errors.New("unknown podcast directory source")
 )
 
 // Podcast is a search result that can be subscribed to.
@@ -58,22 +69,28 @@ type remembered struct {
 	at       time.Time
 }
 
-// Client searches the directory.
+// Client searches the podcast directories.
 type Client struct {
-	http      *http.Client
-	images    *http.Client
-	search    string
-	itunes    string // root of the lookup and of the older charts
-	marketing string // root of the charts
-	userAgent string
-	testHost  string // the fake directory of the tests, whose pictures are fetched over http
-	now       func() time.Time
+	http       *http.Client
+	images     *http.Client
+	safeImages *feeds.Client // for covers from non-Apple directories (fyyd, Podcast Index): blocks local/private IPs
+	search     string
+	itunes     string // root of the lookup and of the older charts
+	marketing  string // root of the charts
+	fyydRoot   string
+	piRoot     string
+	piKey      string
+	piSecret   string
+	userAgent  string
+	testHost   string // the fake directory of the tests, whose pictures are fetched over http
+	now        func() time.Time
 
-	mu        sync.Mutex
-	seen      map[string]remembered
-	countries []string // the charts that can be looked at
-	charts    map[string]kept
-	feeds     map[string]knownFeed // by identifier in the directory
+	mu            sync.Mutex
+	seen          map[string]remembered
+	allowedImages map[string]time.Time // cover URLs recently returned by fyyd / Podcast Index
+	countries     []string             // the charts that can be looked at
+	charts        map[string]kept
+	feeds         map[string]knownFeed // by identifier in the directory
 }
 
 // New returns a Client that introduces itself as userAgent.
@@ -94,23 +111,56 @@ func NewAt(userAgent, root string) *Client {
 
 func newClient(userAgent, itunes, marketing, testHost string) *Client {
 	return &Client{
-		http:      &http.Client{Timeout: timeout},
-		images:    &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		search:    itunes + "/search",
-		itunes:    itunes,
-		marketing: marketing,
-		charts:    map[string]kept{},
-		feeds:     map[string]knownFeed{},
-		userAgent: userAgent,
-		testHost:  testHost,
-		now:       time.Now,
-		seen:      map[string]remembered{},
+		http:          &http.Client{Timeout: timeout},
+		images:        &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		safeImages:    feeds.NewClient(userAgent).PublicOnly().WithLimit(maxImage),
+		search:        itunes + "/search",
+		itunes:        itunes,
+		marketing:     marketing,
+		charts:        map[string]kept{},
+		feeds:         map[string]knownFeed{},
+		userAgent:     userAgent,
+		testHost:      testHost,
+		now:           time.Now,
+		seen:          map[string]remembered{},
+		allowedImages: map[string]time.Time{},
 	}
 }
 
-// Search returns the podcasts that match the words. The same words are not
-// searched again for a while, to be kind to the directory.
+// Sources returns the directory sources available on this server, Apple first.
+func (c *Client) Sources() []string {
+	out := []string{SourceApple, SourceFyyd}
+	if c.hasPodcastIndex() {
+		out = append(out, SourcePodcastIndex)
+	}
+	return out
+}
+
+// HasSource reports whether source is enabled.
+func (c *Client) HasSource(source string) bool {
+	switch source {
+	case "", SourceApple, SourceFyyd:
+		return true
+	case SourcePodcastIndex:
+		return c.hasPodcastIndex()
+	}
+	return false
+}
+
+// Search returns the podcasts that match the words in Apple Podcasts.
 func (c *Client) Search(ctx context.Context, words string) ([]Podcast, error) {
+	return c.SearchIn(ctx, SourceApple, words)
+}
+
+// SearchIn returns the podcasts that match the words in the chosen directory
+// source (apple, fyyd, or podcastindex). The same search is cached for a while.
+func (c *Client) SearchIn(ctx context.Context, source, words string) ([]Podcast, error) {
+	if source == "" {
+		source = SourceApple
+	}
+	if !c.HasSource(source) {
+		return nil, ErrUnknownSource
+	}
 	words = strings.Join(strings.Fields(words), " ")
 	if utf8.RuneCountInString(words) > maxTerm {
 		words = string([]rune(words)[:maxTerm])
@@ -118,11 +168,33 @@ func (c *Client) Search(ctx context.Context, words string) ([]Podcast, error) {
 	if utf8.RuneCountInString(words) < 2 {
 		return nil, nil
 	}
-	key := strings.ToLower(words)
+	key := source + "\x00" + strings.ToLower(words)
 	if found, ok := c.recall(key); ok {
 		return found, nil
 	}
 
+	var (
+		podcasts []Podcast
+		err      error
+	)
+	switch source {
+	case SourceApple:
+		podcasts, err = c.searchApple(ctx, words)
+	case SourceFyyd:
+		podcasts, err = c.searchFyyd(ctx, words)
+	case SourcePodcastIndex:
+		podcasts, err = c.searchPodcastIndex(ctx, words)
+	default:
+		return nil, ErrUnknownSource
+	}
+	if err != nil {
+		return nil, err
+	}
+	c.remember(key, podcasts)
+	return podcasts, nil
+}
+
+func (c *Client) searchApple(ctx context.Context, words string) ([]Podcast, error) {
 	q := url.Values{"term": {words}, "media": {"podcast"}, "entity": {"podcast"}, "country": {country}, "limit": {fmt.Sprint(limit)}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.search+"?"+q.Encode(), nil)
 	if err != nil {
@@ -157,7 +229,7 @@ func (c *Client) Search(ctx context.Context, words string) ([]Podcast, error) {
 	known := map[string]bool{}
 	for _, r := range answer.Results {
 		feed := strings.TrimSpace(r.FeedURL)
-		if u, err := url.Parse(feed); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.TrimSpace(r.Title) == "" || known[feed] {
+		if !validHTTPURL(feed) || strings.TrimSpace(r.Title) == "" || known[feed] {
 			continue // a podcast without a public feed cannot be subscribed to
 		}
 		known[feed] = true
@@ -165,8 +237,12 @@ func (c *Client) Search(ctx context.Context, words string) ([]Podcast, error) {
 		p.Latest, _ = time.Parse(time.RFC3339, r.Latest)
 		podcasts = append(podcasts, p)
 	}
-	c.remember(key, podcasts)
 	return podcasts, nil
+}
+
+func validHTTPURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 func (c *Client) recall(key string) ([]Podcast, bool) {
@@ -194,16 +270,55 @@ func (c *Client) remember(key string, podcasts []Podcast) {
 		}
 	}
 	c.seen[key] = remembered{podcasts, now}
+	if len(c.allowedImages) > remember*limit {
+		for img, at := range c.allowedImages {
+			if now.Sub(at) > keep*2 {
+				delete(c.allowedImages, img)
+			}
+		}
+	}
+	for _, p := range podcasts {
+		if p.ImageURL != "" {
+			c.allowedImages[p.ImageURL] = now
+		}
+	}
+}
+
+func (c *Client) isAllowedImage(address string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	at, ok := c.allowedImages[address]
+	return ok && c.now().Sub(at) <= keep*2
 }
 
 // Image returns a picture of the directory and its type. Any other address is
 // refused: this must not become a way to make the server fetch what it likes.
 func (c *Client) Image(ctx context.Context, address string) (data []byte, kind string, err error) {
 	u, err := url.Parse(address)
-	if err != nil || u.User != nil || u.Opaque != "" || !c.fromCDN(u) {
+	if err != nil || u.User != nil || u.Opaque != "" {
 		return nil, "", ErrNotAllowed
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if c.fromCDN(u) {
+		return c.fetchAppleImage(ctx, u.String())
+	}
+	if !validHTTPURL(address) || !c.isAllowedImage(address) {
+		return nil, "", ErrNotAllowed
+	}
+	data, err = c.safeImages.Fetch(ctx, address)
+	if err != nil {
+		return nil, "", fmt.Errorf("%w: %s", ErrUnavailable, shorten(err))
+	}
+	kind = http.DetectContentType(data)
+	switch kind {
+	case "image/jpeg", "image/png", "image/webp", "image/gif":
+		return data, kind, nil
+	default:
+		return nil, "", fmt.Errorf("%w: not a picture", ErrUnavailable)
+	}
+}
+
+func (c *Client) fetchAppleImage(ctx context.Context, address string) (data []byte, kind string, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, "", err
 	}

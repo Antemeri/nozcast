@@ -169,7 +169,7 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 	lib := library.New(db, files, sched, library.Options{
 		PublicURL: cfg.PublicURL, FeedAlertAfter: time.Duration(cfg.FeedAlertDays) * 24 * time.Hour, ThumbDir: filepath.Join(cfg.DataDir, "thumbs"), UserAgent: userAgent(), Downloading: downloads.Active,
 	})
-	find := directory.New(userAgent()).WithCountries(strings.Split(cfg.ExploreCountries, ",")...) // one for the web page and the API: they remember the same searches
+	find := directory.New(userAgent()).WithCountries(strings.Split(cfg.ExploreCountries, ",")...).WithPodcastIndex(cfg.PodcastIndexKey, cfg.PodcastIndexSecret) // one for the web page and the API: they remember the same searches
 	handler, err := server.NewHandler(version, cfg.PublicURL, server.Routes{
 		LocalRSS: localrss.NewHandler(db, files, logger, cfg.PublicURL),
 		API:      api.NewHandler(lib, accounts, find, logger, version),

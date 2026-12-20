@@ -225,6 +225,9 @@ func (s *Store) SavePodcast(ctx context.Context, p Podcast, episodes []Episode, 
 	if err := assignGroups(ctx, tx, res.PodcastID); err != nil {
 		return SaveResult{}, err
 	}
+	if err := syncPodcastFTS(ctx, tx, res.PodcastID, stamp); err != nil {
+		return SaveResult{}, err
+	}
 	res.Added = after - len(known)
 	res.Updated = int(changed) - res.Added
 	if res.AddedIDs, err = newEpisodeIDs(ctx, tx, res.PodcastID, known); err != nil {

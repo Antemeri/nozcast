@@ -48,6 +48,7 @@ func (s *Store) DeletePreview(ctx context.Context, id int64, before time.Time) (
 		return Podcast{}, err
 	}
 	for _, query := range []string{
+		"DELETE FROM episodes_fts WHERE rowid IN (SELECT id FROM episodes WHERE podcast_id = ?)",
 		"DELETE FROM episode_chapters WHERE episode_id IN (SELECT id FROM episodes WHERE podcast_id = ?)",
 		"DELETE FROM episode_transcripts WHERE episode_id IN (SELECT id FROM episodes WHERE podcast_id = ?)",
 		"DELETE FROM episodes WHERE podcast_id = ?",

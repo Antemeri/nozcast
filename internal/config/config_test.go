@@ -253,3 +253,16 @@ func TestLoadDoesNotRepeatTheNotificationAddress(t *testing.T) {
 		t.Errorf("Load() error = %v, want an error that does not hold the address", err)
 	}
 }
+
+func TestPodcastIndexKeysMustBePairedAndStaySecret(t *testing.T) {
+	env := validEnv(t)
+	env["NOZCAST_PODCASTINDEX_KEY"] = "only-key"
+	if _, err := load(env); err == nil || strings.Contains(err.Error(), "only-key") {
+		t.Errorf("key alone: error = %v, want paired error without echoing key", err)
+	}
+	env["NOZCAST_PODCASTINDEX_SECRET"] = "top-secret-value"
+	got, err := load(env)
+	if err != nil || got.PodcastIndexKey != "only-key" || got.PodcastIndexSecret != "top-secret-value" {
+		t.Errorf("paired keys: got (%q, %q), err = %v", got.PodcastIndexKey, got.PodcastIndexSecret, err)
+	}
+}

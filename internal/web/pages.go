@@ -122,6 +122,7 @@ type episodeList struct {
 	Total    int
 	More     string // address of the next part
 	Where    string // "podcast" when the name of the podcast goes without saying
+	Matches  map[int64]store.SearchMatch
 }
 
 func (w *web) episodeList(r *http.Request, f store.EpisodeFilter) (episodeList, error) {
@@ -130,6 +131,15 @@ func (w *web) episodeList(r *http.Request, f store.EpisodeFilter) (episodeList, 
 	f.Limit, f.Offset = perPage, (n-1)*perPage
 	episodes, total, err := w.Episodes(r.Context(), f)
 	list := episodeList{Episodes: episodes, Total: total}
+	if err == nil && strings.TrimSpace(f.Search) != "" && len(episodes) > 0 {
+		ids := make([]int64, len(episodes))
+		for i, e := range episodes {
+			ids[i] = e.Episode.ID
+		}
+		if matches, mErr := w.DB.SearchMatches(r.Context(), f.Search, ids); mErr == nil {
+			list.Matches = matches
+		}
+	}
 	if n*perPage < total {
 		q := r.URL.Query()
 		q.Set("page", strconv.Itoa(n+1))
@@ -326,10 +336,13 @@ type searchData struct {
 
 // directoryData is what the directory found, which is asked for once the rest of the page is there.
 type directoryData struct {
-	Show   bool // the words are enough to ask
-	Asked  bool
-	Failed bool
-	Found  []directoryResult
+	Show        bool // the words are enough to ask
+	Asked       bool
+	Failed      bool
+	Source      string   // "apple", "fyyd" or "podcastindex"
+	SourceLabel string   // display name of the selected source
+	Sources     []choice // available directories, to switch between them
+	Found       []directoryResult
 }
 
 type directoryResult struct {
@@ -359,20 +372,39 @@ func (w *web) searchPage(rw http.ResponseWriter, r *http.Request) (page, error) 
 	d.List, err = w.episodeList(r, store.EpisodeFilter{Search: d.Query})
 	// The directory is for the administrator, who is the one to add podcasts.
 	user, _ := auth.UserFrom(r.Context())
-	if d.Directory.Show = user.Admin && utf8.RuneCountInString(strings.TrimSpace(d.Query)) >= 2; d.Directory.Show && r.URL.Query().Get("annuaire") != "" {
-		d.Directory.Asked = true
-		d.Directory.Found, d.Directory.Failed = w.askDirectory(r, d.Query)
+	if d.Directory.Show = user.Admin && utf8.RuneCountInString(strings.TrimSpace(d.Query)) >= 2; d.Directory.Show {
+		source := r.URL.Query().Get("source")
+		if source == "" || !w.find.HasSource(source) {
+			source = directory.SourceApple
+		}
+		d.Directory.Source = source
+		d.Directory.SourceLabel = sourceLabel(translator(r), source)
+		for _, s := range w.find.Sources() {
+			q := url.Values{"q": {d.Query}, "annuaire": {"1"}}
+			if s != directory.SourceApple {
+				q.Set("source", s)
+			}
+			d.Directory.Sources = append(d.Directory.Sources, choice{
+				Label:    sourceLabel(translator(r), s),
+				URL:      "/chercher?" + q.Encode(),
+				Selected: s == source,
+			})
+		}
+		if r.URL.Query().Get("annuaire") != "" {
+			d.Directory.Asked = true
+			d.Directory.Found, d.Directory.Failed = w.askDirectory(r, source, d.Query)
+		}
 	}
 	p.Data = d
 	return p, err
 }
 
-// askDirectory searches the directory for podcasts to subscribe to.
-func (w *web) askDirectory(r *http.Request, words string) (found []directoryResult, failed bool) {
-	podcasts, err := w.find.Search(r.Context(), words)
+// askDirectory searches the chosen directory for podcasts to subscribe to.
+func (w *web) askDirectory(r *http.Request, source, words string) (found []directoryResult, failed bool) {
+	podcasts, err := w.find.SearchIn(r.Context(), source, words)
 	if err != nil {
 		if r.Context().Err() == nil {
-			w.log.Warn("directory search failed", "error", err)
+			w.log.Warn("directory search failed", "source", source, "error", err)
 		}
 		return nil, true
 	}
@@ -387,6 +419,18 @@ func (w *web) askDirectory(r *http.Request, words string) (found []directoryResu
 		found = append(found, result)
 	}
 	return found, false
+}
+
+// sourceLabel returns the display name of a directory source.
+func sourceLabel(tr *i18n.Translator, source string) string {
+	switch source {
+	case directory.SourceFyyd:
+		return tr.T("search.source.fyyd")
+	case directory.SourcePodcastIndex:
+		return tr.T("search.source.podcastindex")
+	default:
+		return tr.T("search.source.apple")
+	}
 }
 
 // directoryImage serves a picture of the directory: the browser only talks to this server.

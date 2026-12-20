@@ -26,11 +26,32 @@ INSERT INTO episode_chapters (episode_id, url, body, fetched_at) SELECT id, ?2, 
 ON CONFLICT (episode_id) DO UPDATE SET url = excluded.url, body = excluded.body, fetched_at = excluded.fetched_at`)
 }
 
-// SaveTranscript keeps the transcript of an episode, replacing an older one.
+// SaveTranscript keeps the transcript of an episode, replacing an older one,
+// and updates the full-text search index for that episode.
 func (s *Store) SaveTranscript(ctx context.Context, episodeID int64, f Fetched) error {
-	return s.saveFetched(ctx, episodeID, f, `
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
 INSERT INTO episode_transcripts (episode_id, url, type, body, fetched_at) SELECT id, ?2, ?5, ?3, ?4 FROM episodes WHERE id = ?1
-ON CONFLICT (episode_id) DO UPDATE SET url = excluded.url, type = excluded.type, body = excluded.body, fetched_at = excluded.fetched_at`)
+ON CONFLICT (episode_id) DO UPDATE SET url = excluded.url, type = excluded.type, body = excluded.body, fetched_at = excluded.fetched_at`,
+		episodeID, f.URL, f.Body, formatTime(f.At), f.Type)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrEpisodeNotFound)
+	}
+	var title, desc string
+	if err := tx.QueryRowContext(ctx, "SELECT title, description FROM episodes WHERE id = ?", episodeID).Scan(&title, &desc); err != nil {
+		return err
+	}
+	if err := replaceEpisodeFTS(ctx, tx, episodeID, title, plainIndexText(desc), plainTranscriptText(f.Body, f.Type)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) saveFetched(ctx context.Context, episodeID int64, f Fetched, query string) error {

@@ -88,6 +88,10 @@ paths:
           required: true
           description: The searched words, 100 characters at most
           schema: { type: string, minLength: 1 }
+        - name: source
+          in: query
+          description: Directory to search (`apple` by default, `fyyd`, or `podcastindex` when configured)
+          schema: { type: string, enum: [apple, fyyd, podcastindex] }
       responses:
         "200":
           description: The results, in the order of the directory
@@ -100,6 +104,10 @@ paths:
                   results:
                     type: array
                     items: { $ref: "#/components/schemas/DirectoryResult" }
+                  sources:
+                    type: array
+                    description: Directory sources enabled on this server
+                    items: { type: string }
         default: { $ref: "#/components/responses/Error" }
   /explore:
     get:
