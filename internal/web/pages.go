@@ -263,10 +263,15 @@ func (w *web) episodePage(rw http.ResponseWriter, r *http.Request) (page, error)
 		return page{}, err
 	}
 	// What the feed announces besides the audio is asked for to its host once the rest of the page is there.
+	// Chapters embedded in a downloaded audio file are local and read immediately.
 	if e.Episode.ChaptersURL != "" {
 		d.Chapters.Announced = true
 		if d.Chapters.Asked = r.URL.Query().Get("chapitres") != ""; d.Chapters.Asked {
 			d.Chapters.List, d.Chapters.Failed = askExtra(w, r, w.Library.Chapters, id)
+		}
+	} else if e.AudioPath != "" || e.EmbeddedChapters {
+		if list, _ := askExtra(w, r, w.Library.Chapters, id); len(list) > 0 {
+			d.Chapters = extra[extras.Chapter]{Announced: true, Asked: true, List: list}
 		}
 	}
 	if e.Episode.TranscriptURL != "" {

@@ -27,7 +27,7 @@
     {{if $e.Playable}}<button type="button" class="stamp" {{player $e}} data-at="{{.Start}}" aria-label="{{t "episode.chapter.listen" (clock .Start) .Title}}">{{clock .Start}}</button>{{else}}<span class="stamp">{{clock .Start}}</span>{{end}}
     <span class="stamp-text">{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</span></li>{{end}}</ol>{{end}}
 </section>{{end}}{{end}}
-{{if $e.Episode.Description}}<section class="notes"><h2>{{t "episode.description"}}</h2>{{notes $e.Episode.Description}}</section>{{end}}
+{{if $e.Episode.Description}}<section class="notes"><h2>{{t "episode.description"}}</h2>{{episodeNotes $e}}</section>{{end}}
 {{if $d.Transcript.Announced}}{{if or (not $d.Transcript.Asked) $d.Transcript.Failed $d.Transcript.List}}<section id="transcript" class="transcript" aria-labelledby="transcript-title">
   <h2 id="transcript-title">{{t "episode.transcript"}}</h2>
   {{if not $d.Transcript.Asked}}<p class="hint">{{t "episode.transcript.hint"}}</p>

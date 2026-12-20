@@ -203,7 +203,7 @@ func episodeOf(v store.EpisodeView) episodeJSON {
 		PublishedAt: timeOrNil(e.PublishedAt), Duration: v.Length(), Type: e.Type, Season: e.Season, Number: e.Number,
 		ImageURL: fmt.Sprintf("%s/episodes/%d/image", prefix, e.ID), State: v.State, LastError: v.LastError,
 		Listening: v.Listening(), Position: v.Position, ListenedAt: timeOrNil(v.ListenedAt), Queued: v.Queued,
-		HasChapters: e.ChaptersURL != "", HasTranscript: e.TranscriptURL != "",
+		HasChapters: v.HasChapters(), HasTranscript: e.TranscriptURL != "",
 	}
 	if v.GroupID != 0 {
 		j.Group = &groupRef{ID: v.GroupID, Name: v.GroupName}

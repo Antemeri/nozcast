@@ -697,6 +697,11 @@ func (a *api) getEpisode(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	e, err := a.Episode(r.Context(), id)
+	if err == nil && e.Episode.ChaptersURL == "" && e.AudioPath != "" && !e.EmbeddedChapters {
+		if ch, chErr := a.Chapters(r.Context(), id); chErr == nil && len(ch) > 0 {
+			e.EmbeddedChapters = true
+		}
+	}
 	answer := episodeOf(e)
 	answer.Description = e.Episode.Description
 	return answer, err

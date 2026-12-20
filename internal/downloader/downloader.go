@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/extras"
 	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/store"
 )
@@ -213,7 +214,31 @@ func (d *Downloader) handle(ctx context.Context, dl store.Download, p podcast) e
 			log.Warn("download failed", "attempts", dl.Attempts, "next_attempt", dl.NextAttemptAt, "error", err)
 		}
 	}
-	return d.db.SaveDownload(ctx, dl)
+	if err := d.db.SaveDownload(ctx, dl); err != nil {
+		return err
+	}
+	if dl.Status == store.DownloadDone && dl.Episode.ChaptersURL == "" && dl.AudioPath != "" {
+		d.extractEmbeddedChapters(ctx, dl)
+	}
+	return nil
+}
+
+// extractEmbeddedChapters caches chapters found inside a freshly downloaded audio file.
+// Any error is ignored so it never turns a completed download into a failure.
+func (d *Downloader) extractEmbeddedChapters(ctx context.Context, dl store.Download) {
+	chapters, err := extras.ReadEmbeddedChapters(d.files.Path(dl.AudioPath))
+	if err != nil {
+		return
+	}
+	body, err := extras.MarshalChapters(chapters)
+	if err != nil {
+		return
+	}
+	key := "embedded:" + dl.SHA256
+	if dl.SHA256 == "" {
+		key = "embedded:" + dl.AudioPath
+	}
+	_ = d.db.SaveChapters(ctx, dl.Episode.ID, store.Fetched{URL: key, Body: string(body), At: d.now()})
 }
 
 // download brings the files of an episode into the downloads folder and fills dl. Files

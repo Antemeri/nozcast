@@ -1,10 +1,13 @@
 package library
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -182,4 +185,68 @@ func TestWhatTheFeedAnnouncesIsKnownWithoutAskingTheHost(t *testing.T) {
 	if h.chapters.Load()+h.captions.Load() != 0 {
 		t.Error("looking at an episode asked the host")
 	}
+}
+
+func TestEmbeddedChaptersAreReadFromDownloadedAudioAndCached(t *testing.T) {
+	l, _, _ := newLibrary(t)
+	res, err := l.DB.SavePodcast(t.Context(), store.Podcast{FeedURL: "emb", Title: "Embarqué"}, []store.Episode{{
+		Identity: "e1", Title: "Avec chapitres", PublishedAt: day, EnclosureURL: "https://example.org/e1.mp3",
+	}}, day)
+	check(t, err)
+	eps, err := l.DB.ListEpisodes(t.Context(), res.PodcastID)
+	check(t, err)
+	id := eps[0].ID
+
+	audioRel := filepath.Join("embarque", "2026", "ep.mp3")
+	check(t, os.MkdirAll(filepath.Dir(l.Files.Path(audioRel)), 0o755))
+	check(t, os.WriteFile(l.Files.Path(audioRel), minimalMP3WithChapter(65_000, "Sujet principal"), 0o644))
+	check(t, l.DB.SaveDownload(t.Context(), store.Download{
+		Episode: store.Episode{ID: id}, Status: store.DownloadDone,
+		BasePath: filepath.Join("embarque", "2026", "ep"), AudioPath: audioRel, Size: 100, SHA256: "abc123", CompletedAt: day,
+	}))
+
+	got, err := l.Chapters(t.Context(), id)
+	check(t, err)
+	if len(got) != 1 || got[0].Start != 65 || got[0].Title != "Sujet principal" {
+		t.Fatalf("chapters = %+v", got)
+	}
+	// Once cached, EpisodeView reports HasChapters() = true and the audio file is not needed again.
+	view, err := l.Episode(t.Context(), id)
+	check(t, err)
+	if !view.HasChapters() {
+		t.Error("EpisodeView.HasChapters() = false, want true")
+	}
+	check(t, os.Remove(l.Files.Path(audioRel)))
+	got2, err := l.Chapters(t.Context(), id)
+	check(t, err)
+	if len(got2) != 1 || got2[0].Title != "Sujet principal" {
+		t.Fatalf("cached chapters = %+v", got2)
+	}
+}
+
+func minimalMP3WithChapter(startMS uint32, title string) []byte {
+	tit2Body := append([]byte{0x03}, []byte(title)...)
+	var tit2 []byte
+	tit2 = append(tit2, "TIT2"...)
+	tit2 = binary.BigEndian.AppendUint32(tit2, uint32(len(tit2Body)))
+	tit2 = append(tit2, 0, 0)
+	tit2 = append(tit2, tit2Body...)
+
+	var chapBody []byte
+	chapBody = append(chapBody, 'c', '1', 0)
+	chapBody = binary.BigEndian.AppendUint32(chapBody, startMS)
+	chapBody = binary.BigEndian.AppendUint32(chapBody, startMS+60_000)
+	chapBody = binary.BigEndian.AppendUint32(chapBody, 0xFFFFFFFF)
+	chapBody = binary.BigEndian.AppendUint32(chapBody, 0xFFFFFFFF)
+	chapBody = append(chapBody, tit2...)
+
+	var frame []byte
+	frame = append(frame, "CHAP"...)
+	frame = binary.BigEndian.AppendUint32(frame, uint32(len(chapBody)))
+	frame = append(frame, 0, 0)
+	frame = append(frame, chapBody...)
+
+	n := uint32(len(frame))
+	hdr := []byte{'I', 'D', '3', 3, 0, 0, byte((n >> 21) & 0x7F), byte((n >> 14) & 0x7F), byte((n >> 7) & 0x7F), byte(n & 0x7F)}
+	return append(hdr, frame...)
 }

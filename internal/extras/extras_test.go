@@ -126,4 +126,9 @@ func TestParseTranscriptRefusesWhatItCannotRead(t *testing.T) {
 	if _, err := ParseTranscript([]byte("pas du json"), "application/json"); err == nil {
 		t.Error("broken JSON accepted")
 	}
+	// A malformed cue line containing "-->" must be skipped cleanly without panicking.
+	got, err := ParseTranscript([]byte("WEBVTT\n\n--> 00:01:00.000\nTexte ignoré\n\n00:00:01.000 --> 00:00:02.000\nValide\n"), "text/vtt")
+	if err != nil || len(got) != 1 || got[0].Text != "Valide" {
+		t.Errorf("malformed cue = %+v, %v, want only the valid segment", got, err)
+	}
 }

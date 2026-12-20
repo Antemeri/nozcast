@@ -95,3 +95,50 @@ func TestNumberingAndRules(t *testing.T) {
 		t.Errorf("en rule %q", got)
 	}
 }
+
+func TestFormatEpisodeNotesClickableTimestamps(t *testing.T) {
+	ep := store.EpisodeView{
+		PodcastTitle: "L'Heure du Phare",
+		Download: store.Download{
+			Episode: store.Episode{
+				ID: 7, PodcastID: 3, Title: "Tempête", DurationSeconds: 4000,
+				EnclosureURL: "https://example.org/ep.mp3",
+				Description: `<p>00:05 Intro, (12:34) Débat, 1:05:30 Fin.</p>` +
+					`<p>Ne pas toucher : 10:30 AM, 99:00, <a href="https://example.org/12:34">02:00</a>, v1.2:30, 01:02:03:04.</p>` +
+					`<script>alert(1)</script>`,
+			},
+		},
+	}
+	got := string(formatEpisodeNotes(i18n.New("fr"), ep))
+	for _, want := range []string{
+		`class="stamp-inline"`,
+		`data-play="7"`,
+		`data-at="5"`,
+		`data-at="754"`,
+		`data-at="3930"`,
+		`aria-label="Écouter à partir de 12:34"`,
+		`>00:05</button>`,
+		`>12:34</button>`,
+		`>1:05:30</button>`,
+		`>02:00</a>`,
+		`10:30 AM`,
+		`99:00`,
+		`v1.2:30`,
+		`01:02:03:04`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("notes missing %q in:\n%s", want, got)
+		}
+	}
+	for _, forbidden := range []string{`data-at="630"`, `data-at="5940"`, `data-at="120"`, `<script`} {
+		if strings.Contains(got, forbidden) {
+			t.Errorf("notes unexpectedly contains %q in:\n%s", forbidden, got)
+		}
+	}
+
+	// Unplayable episodes must keep plain text without clickable buttons.
+	ep.Episode.EnclosureURL = ""
+	if plain := string(formatEpisodeNotes(i18n.New("en"), ep)); strings.Contains(plain, "<button") {
+		t.Errorf("unplayable episode produced buttons: %s", plain)
+	}
+}

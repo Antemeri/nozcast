@@ -145,6 +145,7 @@
   "episode.retry_download": "Réessayer le téléchargement",
   "episode.stream_note": "Écoute en streaming : l'épisode vient de l'hébergeur du podcast, rien n'est gardé sur ton serveur.",
   "episode.stream_waiting": "Écoute en streaming en attendant la fin du téléchargement.",
+  "episode.timestamp.listen": "Écouter à partir de %s",
   "episode.transcript": "Transcription",
   "episode.transcript.failed": "La transcription n'est pas disponible pour le moment. Réessaie dans un instant.",
   "episode.transcript.hint": "Fournie par le podcast. Elle est demandée à son hébergeur la première fois, puis gardée sur ton serveur.",

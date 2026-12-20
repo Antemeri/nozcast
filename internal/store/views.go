@@ -33,18 +33,22 @@ const (
 // EpisodeView is an episode with all that is known around it.
 type EpisodeView struct {
 	Download
-	State        EpisodeState
-	PodcastTitle string
-	PodcastSlug  string
-	Position     float64
-	Measured     float64 // duration found by the player, 0 when unknown
-	Played       bool
-	ListenedAt   time.Time
-	Queued       bool
-	CanDownload  bool  // its podcast is subscribed and neither its group nor its podcast is only streamed
-	GroupID      int64 // 0 when it is in no group
-	GroupName    string
+	State            EpisodeState
+	PodcastTitle     string
+	PodcastSlug      string
+	Position         float64
+	Measured         float64 // duration found by the player, 0 when unknown
+	Played           bool
+	ListenedAt       time.Time
+	Queued           bool
+	CanDownload      bool  // its podcast is subscribed and neither its group nor its podcast is only streamed
+	GroupID          int64 // 0 when it is in no group
+	GroupName        string
+	EmbeddedChapters bool // cached chapters extracted from the downloaded audio file
 }
+
+// HasChapters reports whether the episode has chapters from its feed or embedded in its audio file.
+func (v EpisodeView) HasChapters() bool { return v.Episode.ChaptersURL != "" || v.EmbeddedChapters }
 
 // Length returns the duration in seconds, the measured one if possible: feeds
 // do not count the advertisements their host inserts.
@@ -111,7 +115,9 @@ WITH views AS (
 )
 SELECT ` + episodeColumns + `, ` + downloadColumns + `,
        state, podcast_title, podcast_slug, coalesce(heard, 0), coalesce(measured, 0), coalesce(played, 0), listened_at, qid IS NOT NULL,
-       count(*) OVER (), can_download, coalesce(group_id, 0), coalesce(group_name, '')
+       count(*) OVER (), can_download, coalesce(group_id, 0), coalesce(group_name, ''),
+       EXISTS (SELECT 1 FROM episode_chapters ec WHERE ec.episode_id = views.id AND ec.url LIKE 'embedded:%'
+               AND ec.body <> '{"version":"1.2.0","chapters":[]}' AND ec.body <> '{"chapters":[]}')
 FROM views
 WHERE (?1 = 0 OR id = ?1) AND (?2 = 0 OR podcast_id = ?2) AND (?3 = '' OR state = ?3) AND (?4 = '' OR listening_state = ?4)
   AND (?5 = '' OR instr(fold(title), fold(?5)) > 0) AND (NOT ?6 OR qid IS NOT NULL) AND (?9 = 0 OR season = ?9)
@@ -145,7 +151,7 @@ func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []
 	for rows.Next() {
 		var v EpisodeView
 		fields := append(v.Download.fields(), &v.State, &v.PodcastTitle, &v.PodcastSlug, &v.Position, &v.Measured, &v.Played,
-			(*dbTime)(&v.ListenedAt), &v.Queued, &total, &v.CanDownload, &v.GroupID, &v.GroupName)
+			(*dbTime)(&v.ListenedAt), &v.Queued, &total, &v.CanDownload, &v.GroupID, &v.GroupName, &v.EmbeddedChapters)
 		if err := rows.Scan(fields...); err != nil {
 			return nil, 0, err
 		}

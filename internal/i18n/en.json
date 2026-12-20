@@ -145,6 +145,7 @@
   "episode.retry_download": "Try the download again",
   "episode.stream_note": "Streaming: the episode comes from the host of the podcast, nothing is kept on your server.",
   "episode.stream_waiting": "Streaming while the download finishes.",
+  "episode.timestamp.listen": "Listen from %s",
   "episode.transcript": "Transcript",
   "episode.transcript.failed": "The transcript is not available right now. Try again in a moment.",
   "episode.transcript.hint": "Provided by the podcast. It is requested from its host the first time, then kept on your server.",

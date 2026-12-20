@@ -20,27 +20,28 @@ func (w *web) funcs(tr *i18n.Translator, now func() time.Time) template.FuncMap 
 		"icon": func(name string) template.HTML {
 			return template.HTML(`<svg class="icon" aria-hidden="true"><use href="` + w.assets + "icons.svg#" + template.HTMLEscapeString(name) + `"></use></svg>`)
 		},
-		"day":       func(t time.Time) string { return formatDay(tr, t, now()) },
-		"moment":    func(t time.Time) string { return formatMoment(tr, t, now()) },
-		"duration":  formatDuration,
-		"clock":     formatClock,
-		"upper":     strings.ToUpper,
-		"size":      func(bytes int64) string { return formatSize(tr, bytes) },
-		"remaining": func(e store.EpisodeView) string { return formatDuration(max(e.Length()-e.Position, 60)) },
-		"greeting":  func() string { return greeting(tr, now()) },
-		"initials":  initials,
-		"tint":      func(id int64) int64 { return id % 6 },
-		"percent":   percent,
-		"notes":     func(text string) template.HTML { return template.HTML(sanitize(text)) },
-		"plain":     plainText,
-		"subscribe": func(address string) template.URL { return template.URL("pcast:" + address) }, // opens AntennaPod, see its UrlChecker
-		"left":      func(total int, shares ...int) int { return total - sum(shares) },
-		"player":    playerData,
-		"dict":      dict,
-		"numbering": func(e store.Episode) string { return numbering(tr, e) },
-		"modes":     func() any { return downloadModes(tr) },
-		"intervals": func() any { return checkIntervals(tr) },
-		"keeps":     func() []int { return store.KeepChoices },
+		"day":          func(t time.Time) string { return formatDay(tr, t, now()) },
+		"moment":       func(t time.Time) string { return formatMoment(tr, t, now()) },
+		"duration":     formatDuration,
+		"clock":        formatClock,
+		"upper":        strings.ToUpper,
+		"size":         func(bytes int64) string { return formatSize(tr, bytes) },
+		"remaining":    func(e store.EpisodeView) string { return formatDuration(max(e.Length()-e.Position, 60)) },
+		"greeting":     func() string { return greeting(tr, now()) },
+		"initials":     initials,
+		"tint":         func(id int64) int64 { return id % 6 },
+		"percent":      percent,
+		"notes":        func(text string) template.HTML { return template.HTML(sanitize(text)) },
+		"episodeNotes": func(e store.EpisodeView) template.HTML { return formatEpisodeNotes(tr, e) },
+		"plain":        plainText,
+		"subscribe":    func(address string) template.URL { return template.URL("pcast:" + address) }, // opens AntennaPod, see its UrlChecker
+		"left":         func(total int, shares ...int) int { return total - sum(shares) },
+		"player":       playerData,
+		"dict":         dict,
+		"numbering":    func(e store.Episode) string { return numbering(tr, e) },
+		"modes":        func() any { return downloadModes(tr) },
+		"intervals":    func() any { return checkIntervals(tr) },
+		"keeps":        func() []int { return store.KeepChoices },
 		"modeLabel": func(m store.DownloadMode) string {
 			for _, o := range downloadModes(tr) {
 				if o.Mode == m {
@@ -97,6 +98,24 @@ func playerData(e store.EpisodeView) template.HTMLAttr {
 	esc := template.HTMLEscapeString
 	return template.HTMLAttr(fmt.Sprintf(`data-play="%d" data-title="%s" data-podcast="%s" data-podcast-id="%d" data-position="%.1f" data-duration="%.1f" data-downloaded="%t"`,
 		e.Episode.ID, esc(e.Episode.Title), esc(e.PodcastTitle), e.Episode.PodcastID, position, e.Length(), e.AudioPath != ""))
+}
+
+// formatEpisodeNotes sanitizes an episode description and turns timestamps into
+// clickable buttons that seek the player when the episode can be played.
+func formatEpisodeNotes(tr *i18n.Translator, e store.EpisodeView) template.HTML {
+	if !e.Playable() {
+		return template.HTML(sanitize(e.Episode.Description))
+	}
+	attrs := string(playerData(e))
+	maxSeconds := int(e.Length())
+	esc := template.HTMLEscapeString
+	return template.HTML(sanitizeNotes(e.Episode.Description, func(label string, secs int) string {
+		if maxSeconds > 0 && secs >= maxSeconds {
+			return ""
+		}
+		return fmt.Sprintf(`<button type="button" class="stamp-inline" %s data-at="%d" aria-label="%s">%s</button>`,
+			attrs, secs, esc(tr.T("episode.timestamp.listen", label)), esc(label))
+	}))
 }
 
 // formatDay writes a date the way people say it: "Today", "Yesterday", "Aug 1", with the year when it is not this one.

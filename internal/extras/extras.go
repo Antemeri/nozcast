@@ -61,6 +61,26 @@ func ParseChapters(body []byte) ([]Chapter, error) {
 	return chapters, nil
 }
 
+// MarshalChapters encodes chapters in the Podcasting 2.0 JSON format, so that
+// chapters extracted from an audio file can be kept and read the same way as
+// those fetched from a host.
+func MarshalChapters(chapters []Chapter) ([]byte, error) {
+	type item struct {
+		Start float64 `json:"startTime"`
+		Title string  `json:"title"`
+		URL   string  `json:"url,omitempty"`
+		Image string  `json:"img,omitempty"`
+	}
+	list := make([]item, len(chapters))
+	for i, c := range chapters {
+		list[i] = item{Start: c.Start, Title: c.Title, URL: c.URL, Image: c.Image}
+	}
+	return json.Marshal(struct {
+		Version  string `json:"version"`
+		Chapters []item `json:"chapters"`
+	}{Version: "1.2.0", Chapters: list})
+}
+
 // webAddress returns text when it is an http or https address, and "" otherwise:
 // an address from a feed must never be a script.
 func webAddress(text string) string {
@@ -123,9 +143,12 @@ func parseCues(text string) []Segment {
 			continue
 		}
 		m := cueTimes.FindStringSubmatch(lines[at])
+		if m == nil {
+			continue
+		}
 		start, ok1 := seconds(m[1])
 		end, ok2 := seconds(m[2])
-		if m == nil || !ok1 || !ok2 {
+		if !ok1 || !ok2 {
 			continue
 		}
 		speech := strings.Join(lines[at+1:], " ")
