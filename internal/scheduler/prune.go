@@ -3,6 +3,8 @@ package scheduler
 import (
 	"context"
 	"time"
+
+	"github.com/Antemeri/nozcast/internal/store"
 )
 
 // A podcast may keep only its most recent copies (see store.Settings.KeepLast). This is the one place where an
@@ -60,6 +62,10 @@ func (s *Scheduler) Prune(ctx context.Context) (int, error) {
 			return removed, err
 		}
 		removed++
+		_ = s.db.LogActivity(ctx, store.Activity{
+			At: now, Category: store.ActivitySystem, Level: store.LevelInfo,
+			Event: "prune.removed", Summary: r.Title, PodcastID: r.PodcastID, EpisodeID: r.EpisodeID,
+		})
 		s.log.Info("audio removed: the podcast keeps only its most recent copies",
 			"podcast_id", r.PodcastID, "episode_id", r.EpisodeID, "episode", r.Title, "file", r.AudioPath, "bytes", r.Size)
 	}

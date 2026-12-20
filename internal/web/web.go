@@ -103,6 +103,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"GET /file":             w.queuePage,
 		"GET /playlists":        w.playlistsPage,
 		"GET /playlists/{id}":   w.playlistPage,
+		"GET /statistiques":     w.statsPage,
 		"GET /reglages":         w.settingsPage,
 		"POST /reglages/jetons": w.createToken,
 		"GET /":                 func(http.ResponseWriter, *http.Request) (page, error) { return page{}, errNotFound },
@@ -133,6 +134,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"GET /podcasts/{id}/modifier/conservation": w.keepPage,
 		"GET /telechargements":                     w.downloadsPage,
 		"GET /utilisateurs":                        w.usersPage,
+		"GET /systeme":                             w.systemPage,
 		"POST /utilisateurs/{id}/mot-de-passe":     w.resetUserPassword,
 	} {
 		mux.HandleFunc(route, w.administrator(w.page(h)))
@@ -156,6 +158,8 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"POST /episodes/{id}/telecharger":            w.download,
 		"POST /telechargements/reessayer":            w.retryAll,
 		"POST /reglages/apercus/nettoyer":            w.cleanPreviews,
+		"POST /systeme/sauvegarder":                  w.systemBackup,
+		"POST /systeme/verifier":                     w.systemCheck,
 	} {
 		mux.HandleFunc(route, w.administrator(w.action(h)))
 	}

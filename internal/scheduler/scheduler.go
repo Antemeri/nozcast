@@ -148,6 +148,12 @@ func (s *Scheduler) Refresh(ctx context.Context, p store.Podcast) (Result, error
 	switch {
 	case err == nil:
 		log.Debug("feed checked", "not_modified", res.NotModified, "added", res.Added, "updated", res.Updated)
+		if p.FetchFailures > 0 {
+			_ = s.db.LogActivity(ctx, store.Activity{
+				At: s.now(), Category: store.ActivityFeed, Level: store.LevelInfo,
+				Event: "feed.recovered", Summary: p.Title, PodcastID: p.ID,
+			})
+		}
 		if res.Added > 0 {
 			res.Queued = s.queueNew(ctx, res, log)
 			log.Info("new episodes", "added", res.Added, "queued", res.Queued)
@@ -158,6 +164,12 @@ func (s *Scheduler) Refresh(ctx context.Context, p store.Podcast) (Result, error
 	}
 	next := s.now().Add(s.retryDelay(p))
 	log.Warn("feed check failed", "failures", p.FetchFailures+1, "next_check", next, "error", err)
+	if p.FetchFailures == 0 {
+		_ = s.db.LogActivity(ctx, store.Activity{
+			At: s.now(), Category: store.ActivityFeed, Level: store.LevelWarn,
+			Event: "feed.failed", Summary: p.Title + ": " + err.Error(), PodcastID: p.ID,
+		})
+	}
 	return Result{}, errors.Join(err, s.db.MarkFetchFailed(ctx, p.ID, err.Error(), next, s.now()))
 }
 

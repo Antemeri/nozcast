@@ -1,0 +1,61 @@
+{{define "content"}}{{$d := .Data}}{{$h := $d.Health}}
+<header class="top"><h1>{{t "system.title"}}</h1><a class="button" href="/reglages">{{t "nav.settings"}}</a></header>
+
+<section class="panel">
+  <h2>{{t "system.health"}}</h2>
+  <dl class="kpi-grid">
+    <div><dt>{{t "system.version"}}</dt><dd>{{.Version}}</dd></div>
+    <div><dt>{{t "system.uptime"}}</dt><dd>{{with duration $h.Uptime.Seconds}}{{.}}{{else}}&lt; 1 min{{end}}</dd></div>
+    <div><dt>{{t "system.database"}}</dt><dd>{{size $h.DatabaseBytes}}</dd></div>
+    <div><dt>{{t "system.free_space"}}</dt><dd{{if $h.LowSpace}} class="accent"{{end}}>{{size $h.FreeBytes}}</dd></div>
+    <div><dt>{{t "system.downloads_total"}}</dt><dd>{{size $h.Bytes}} ({{$h.Downloaded}})</dd></div>
+    <div><dt>{{t "system.auto_delete"}}</dt><dd>{{if $h.AutoDelete}}{{t "system.on"}}{{else}}{{t "system.off"}}{{end}}</dd></div>
+    <div><dt>{{t "system.feeds_errors"}}</dt><dd>{{$h.FeedErrors}}</dd></div>
+    <div><dt>{{t "system.downloads_failed"}}</dt><dd>{{$h.Failed}}</dd></div>
+  </dl>
+  {{if $h.DownloadsError}}<p class="flash flash-error" role="alert">{{$h.DownloadsError}}</p>{{end}}
+  <p class="meta">
+    {{if $h.LastBackupName}}{{t "system.last_backup" $h.LastBackupName (moment $h.LastBackupAt) (size $h.LastBackupBytes) $h.BackupCount}}
+    {{else}}{{t "system.no_backup"}}{{end}}
+  </p>
+  <div class="actions">
+    <form method="post" action="/systeme/sauvegarder" hx-swap="outerHTML show:none"><button class="button primary">{{t "system.backup.run"}}</button></form>
+    <form method="post" action="/systeme/verifier" hx-swap="outerHTML show:none"><button class="button"{{if $h.Check.Running}} disabled{{end}}>{{t "system.check.run"}}</button></form>
+  </div>
+</section>
+
+{{if or $h.Check.Running (not $h.Check.FinishedAt.IsZero)}}
+<section class="panel">
+  <h2>{{t "system.check.title"}}</h2>
+  {{if $h.Check.Running}}
+    <p class="meta">{{t "system.check.running" $h.Check.Checked $h.Check.Total}}</p>
+    {{if gt $h.Check.Total 0}}<progress max="{{$h.Check.Total}}" value="{{$h.Check.Checked}}"></progress>{{end}}
+  {{else if $h.Check.Err}}
+    <p class="flash flash-error" role="alert">{{$h.Check.Err}}</p>
+  {{else}}
+    <p class="meta">{{t "system.check.summary" $h.Check.Checked (len $h.Check.Problems) (moment $h.Check.FinishedAt)}}</p>
+    {{if $h.Check.Problems}}
+    <ul class="activity-list">
+    {{range $h.Check.Problems}}<li><div><code>{{.Path}}</code><p class="meta">{{.Reason}}</p></div></li>{{end}}
+    </ul>
+    {{end}}
+  {{end}}
+</section>
+{{end}}
+
+<section class="panel">
+  <h2>{{t "system.activity"}}</h2>
+  <nav class="pills" aria-label="{{t "system.activity"}}">{{range $d.Filters}}<a class="pill{{if .Selected}} is-on{{end}}" href="{{.URL}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  {{if $d.Events}}
+  <ul class="activity-list">
+  {{range $d.Events}}<li class="level-{{.Level}}">
+    <span class="activity-badge">{{.Category}}</span>
+    <div>
+      <p><strong>{{.Event}}</strong> {{.Summary}}</p>
+      <p class="meta"><span>{{moment .At}}</span>{{if .EpisodeID}}<a href="/episodes/{{.EpisodeID}}">{{t "system.view_episode"}}</a>{{else if .PodcastID}}<a href="/podcasts/{{.PodcastID}}">{{t "system.view_podcast"}}</a>{{end}}</p>
+    </div>
+  </li>{{end}}
+  </ul>
+  {{else}}<p class="hint">{{t "system.activity.empty"}}</p>{{end}}
+</section>
+{{end}}

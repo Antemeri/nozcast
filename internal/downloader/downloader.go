@@ -217,8 +217,20 @@ func (d *Downloader) handle(ctx context.Context, dl store.Download, p podcast) e
 	if err := d.db.SaveDownload(ctx, dl); err != nil {
 		return err
 	}
-	if dl.Status == store.DownloadDone && dl.Episode.ChaptersURL == "" && dl.AudioPath != "" {
-		d.extractEmbeddedChapters(ctx, dl)
+	switch dl.Status {
+	case store.DownloadDone:
+		_ = d.db.LogActivity(ctx, store.Activity{
+			At: d.now(), Category: store.ActivityDownload, Level: store.LevelInfo,
+			Event: "download.done", Summary: dl.Episode.Title, PodcastID: dl.Episode.PodcastID, EpisodeID: dl.Episode.ID,
+		})
+		if dl.Episode.ChaptersURL == "" && dl.AudioPath != "" {
+			d.extractEmbeddedChapters(ctx, dl)
+		}
+	case store.DownloadFailed:
+		_ = d.db.LogActivity(ctx, store.Activity{
+			At: d.now(), Category: store.ActivityDownload, Level: store.LevelError,
+			Event: "download.failed", Summary: dl.Episode.Title + ": " + dl.LastError, PodcastID: dl.Episode.PodcastID, EpisodeID: dl.Episode.ID,
+		})
 	}
 	return nil
 }

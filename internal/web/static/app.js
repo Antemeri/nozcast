@@ -158,7 +158,7 @@
     heard.set(episode.id, played ? 0 : at);
     fetch(`/api/v1/episodes/${episode.id}/progress`, {
       method: "PUT", headers: { "Content-Type": "application/json" }, keepalive: leaving,
-      body: JSON.stringify({ position_seconds: at, duration_seconds: Number.isFinite(audio.duration) ? audio.duration : 0, played }),
+      body: JSON.stringify({ position_seconds: at, duration_seconds: Number.isFinite(audio.duration) ? audio.duration : 0, played, playback_rate: audio.playbackRate || 1 }),
     }).then((r) => {
       if (r.status === 401) location.href = "/connexion";
     }).catch(() => { savedAt = -10; }); // sent again at the next occasion

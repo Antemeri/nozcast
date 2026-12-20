@@ -17,9 +17,11 @@
   <label>{{t "settings.password.new"}}<input type="password" name="nouveau" autocomplete="new-password" minlength="10" required></label>
   <label>{{t "settings.password.confirm"}}<input type="password" name="confirmation" autocomplete="new-password" minlength="10" required></label>
   <button class="button">{{t "settings.password.change"}}</button></form></section>
+<section class="panel"><h2>{{t "stats.title"}}</h2><p>{{t "stats.settings.help"}}</p><a class="button" href="/statistiques">{{t "stats.settings.link"}}</a></section>
 {{if .Admin}}{{with .Data.Previews}}<section class="panel"><h2>{{t "settings.previews"}}</h2>
 <p>{{t "settings.previews.help" (n "settings.previews.count" .)}}</p>
 <form method="post" action="/reglages/apercus/nettoyer" hx-swap="outerHTML show:none" hx-confirm="{{t "settings.previews.confirm"}}"><button class="button">{{t "settings.previews.clean"}}</button></form>
 <p class="hint">{{t "settings.previews.note"}}</p></section>{{end}}
+<section class="panel"><h2>{{t "system.title"}}</h2><p>{{t "system.settings.help"}}</p><a class="button" href="/systeme">{{t "system.settings.link"}}</a></section>
 <section class="panel"><h2>{{t "settings.people"}}</h2><p>{{t "settings.people.help"}}</p><a class="button" href="/utilisateurs">{{t "settings.people.link"}}</a></section>{{end}}
 <p class="hint">{{t "settings.version" .Version}}</p>{{end}}

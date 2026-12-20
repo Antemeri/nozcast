@@ -49,6 +49,7 @@ func (a *api) routes() map[string]handlerFunc {
 	return map[string]handlerFunc{
 		"GET /me":                                      a.me,
 		"GET /status":                                  a.status,
+		"GET /stats":                                   a.stats,
 		"GET /directory":                               a.searchDirectory,
 		"GET /directory/image":                         a.directoryImage,
 		"GET /explore":                                 a.explore,
@@ -298,6 +299,17 @@ func (a *api) status(w http.ResponseWriter, r *http.Request) (any, error) {
 		Version: a.version, Podcasts: o.Podcasts, Paused: o.Unsubscribed, Unsubscribed: o.Unsubscribed, FeedErrors: o.FeedErrors, counts: countsOf(o.Stats),
 		FreeBytes: o.FreeBytes, DownloadsError: o.DownloadsError, AutoDelete: a.Scheduler.AutoDelete(),
 	}, err
+}
+
+func (a *api) stats(w http.ResponseWriter, r *http.Request) (any, error) {
+	period := r.URL.Query().Get("period")
+	switch period {
+	case "", "7d", "30d", "year", "all":
+	default:
+		return nil, badRequest("period must be one of: 7d, 30d, year, all")
+	}
+	s, err := a.DB.ListeningStats(r.Context(), period, time.Now())
+	return statsOf(s), err
 }
 
 func (a *api) listPodcasts(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -746,6 +758,13 @@ func (a *api) download(w http.ResponseWriter, r *http.Request) (any, error) {
 	return accepted{}, nil
 }
 
+func progressSource(r *http.Request) string {
+	if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		return "api"
+	}
+	return "web"
+}
+
 func (a *api) saveProgress(w http.ResponseWriter, r *http.Request) (any, error) {
 	id, err := pathID(r)
 	if err != nil {
@@ -756,7 +775,9 @@ func (a *api) saveProgress(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, err
 	}
 	body.EpisodeID = id
-	kept, err := a.SaveProgress(r.Context(), body.listening())
+	l := body.listening()
+	l.Source = progressSource(r)
+	kept, err := a.SaveProgress(r.Context(), l)
 	return progressOf(kept), err
 }
 
@@ -781,9 +802,12 @@ func (a *api) sendProgress(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err := readJSON(r, &body); err != nil {
 		return nil, err
 	}
+	src := progressSource(r)
 	var kept []store.Listening
 	for _, p := range body.Progress {
-		l, err := a.SaveProgress(r.Context(), p.listening())
+		in := p.listening()
+		in.Source = src
+		l, err := a.SaveProgress(r.Context(), in)
 		if errors.Is(err, store.ErrEpisodeNotFound) {
 			continue
 		}

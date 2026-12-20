@@ -10,12 +10,14 @@ import (
 
 // Listening is where the listener is in an episode.
 type Listening struct {
-	EpisodeID int64
-	Position  float64 // seconds
-	Duration  float64 // seconds, measured by the player, 0 when unknown
-	Played    bool
-	UpdatedAt time.Time // when it was listened to
-	Revision  int64     // grows with every change, see ListeningSince
+	EpisodeID    int64
+	Position     float64 // seconds
+	Duration     float64 // seconds, measured by the player, 0 when unknown
+	Played       bool
+	UpdatedAt    time.Time // when it was listened to
+	Revision     int64     // grows with every change, see ListeningSince
+	Source       string    // optional: "web" or "api", stored in listening_sessions
+	PlaybackRate float64   // optional: playback speed, stored in listening_sessions
 }
 
 const listeningColumns = "episode_id, position_seconds, duration_seconds, played, updated_at, revision"
@@ -37,13 +39,24 @@ func (s *Store) SaveListening(ctx context.Context, l Listening) (Listening, erro
 	}
 	defer tx.Rollback()
 
-	var exists bool
-	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM episodes WHERE id = ?)", l.EpisodeID).Scan(&exists); err != nil {
+	var podcastID int64
+	if err := tx.QueryRowContext(ctx, "SELECT podcast_id FROM episodes WHERE id = ?", l.EpisodeID).Scan(&podcastID); errors.Is(err, sql.ErrNoRows) {
+		return Listening{}, ErrEpisodeNotFound
+	} else if err != nil {
 		return Listening{}, err
 	}
-	if !exists {
-		return Listening{}, ErrEpisodeNotFound
+
+	var prevPos float64
+	var prevPlayed bool
+	var prevAt dbTime
+	hadPrev := true
+	if err := tx.QueryRowContext(ctx, "SELECT position_seconds, played, updated_at FROM listening WHERE user_id = ? AND episode_id = ?", user, l.EpisodeID).
+		Scan(&prevPos, &prevPlayed, &prevAt); errors.Is(err, sql.ErrNoRows) {
+		hadPrev = false
+	} else if err != nil {
+		return Listening{}, err
 	}
+
 	_, err = tx.ExecContext(ctx, `
 INSERT INTO listening (user_id, `+listeningColumns+`)
 VALUES (?6, ?1, ?2, ?3, ?4, ?5, (SELECT coalesce(max(revision), 0) + 1 FROM listening))
@@ -54,6 +67,11 @@ ON CONFLICT (user_id, episode_id) DO UPDATE SET
 WHERE excluded.updated_at >= updated_at`, l.EpisodeID, l.Position, l.Duration, l.Played, formatTime(l.UpdatedAt), user)
 	if err != nil {
 		return Listening{}, fmt.Errorf("save listening: %w", err)
+	}
+	if !hadPrev || !l.UpdatedAt.Before(time.Time(prevAt)) {
+		if err := recordListeningSession(ctx, tx, user, podcastID, l, hadPrev, prevPos, prevPlayed, time.Time(prevAt)); err != nil {
+			return Listening{}, fmt.Errorf("save listening session: %w", err)
+		}
 	}
 	err = tx.QueryRowContext(ctx, "SELECT "+listeningColumns+" FROM listening WHERE user_id = ? AND episode_id = ?", user, l.EpisodeID).Scan(l.fields()...)
 	if err != nil {

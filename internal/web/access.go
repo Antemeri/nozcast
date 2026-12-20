@@ -31,6 +31,10 @@ func (w *web) login(rw http.ResponseWriter, r *http.Request) {
 	name := r.PostFormValue("nom")
 	if err := w.auth.Login(rw, r, name, r.PostFormValue("mot_de_passe")); err != nil {
 		w.log.Warn("login refused", "client", auth.ClientIP(r), "reason", err)
+		_ = w.DB.LogActivity(r.Context(), store.Activity{
+			Category: store.ActivityAuth, Level: store.LevelWarn,
+			Event: "auth.login_failed", Summary: auth.ClientIP(r),
+		})
 		status, text := w.explain(r, err)
 		w.render(rw, r, status, page{template: "login", Title: translator(r).T("login.title"), Data: form{name, text}})
 		return

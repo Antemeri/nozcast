@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/Antemeri/nozcast/internal/downloads"
@@ -36,10 +37,13 @@ var (
 // Options holds the settings of a Library.
 type Options struct {
 	PublicURL string // address of the server for the apps
+	DataDir   string // folder holding nozcast.db and backups/, for system health
 	ThumbDir  string // where the reduced images are kept, outside the downloads folder
 	// FeedAlertAfter is how long a feed has to fail to be reported as in trouble; 3 days if zero.
 	FeedAlertAfter time.Duration
-	UserAgent      string // how the server introduces itself to the hosts of podcasts, "Nozcast" if empty
+	MinFreeBytes   int64     // configured free-space threshold, for system health
+	StartedAt      time.Time // when the server started, for uptime
+	UserAgent      string    // how the server introduces itself to the hosts of podcasts, "Nozcast" if empty
 	// Downloading tells whether an episode is being downloaded; nil when unknown.
 	Downloading func(episodeID int64) bool
 }
@@ -52,11 +56,13 @@ type Library struct {
 	Files     *downloads.Folder
 	Scheduler *scheduler.Scheduler
 
-	stream   *relay.Relay     // plays the episodes that were not downloaded
-	remote   *remoteImages    // the pictures that the downloads folder does not hold
-	extras   *remoteExtras    // the chapters and the transcripts that the feeds announce
-	resizing chan struct{}    // limits the images reduced at the same time
-	now      func() time.Time // replaced by the tests
+	stream     *relay.Relay     // plays the episodes that were not downloaded
+	remote     *remoteImages    // the pictures that the downloads folder does not hold
+	extras     *remoteExtras    // the chapters and the transcripts that the feeds announce
+	resizing   chan struct{}    // limits the images reduced at the same time
+	now        func() time.Time // replaced by the tests
+	checkMu    sync.Mutex
+	checkState CheckState
 }
 
 // New returns a Library.

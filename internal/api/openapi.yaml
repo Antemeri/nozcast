@@ -66,6 +66,23 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Status" }
         default: { $ref: "#/components/responses/Error" }
+  /stats:
+    get:
+      tags: [listening]
+      operationId: getStats
+      summary: Listening statistics of the signed-in account
+      parameters:
+        - name: period
+          in: query
+          description: Time window (`7d`, `30d`, `year`, or `all` by default)
+          schema: { type: string, enum: [7d, 30d, year, all] }
+      responses:
+        "200":
+          description: Aggregated listening statistics for the account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ListeningStats" }
+        default: { $ref: "#/components/responses/Error" }
   /directory:
     get:
       tags: [directory]
@@ -1073,6 +1090,39 @@ components:
         id: { type: integer }
         name: { type: string }
         is_admin: { type: boolean }
+    ListeningStats:
+      type: object
+      required: [period, listened_seconds, sessions, episodes_started, episodes_finished, all_time_finished, active_days, current_streak_days, longest_streak_days, avg_active_day_seconds, web_seconds, api_seconds, top_podcasts, by_hour_seconds, by_weekday_seconds]
+      properties:
+        period: { type: string, enum: [7d, 30d, year, all] }
+        listened_seconds: { type: number }
+        sessions: { type: integer }
+        episodes_started: { type: integer }
+        episodes_finished: { type: integer }
+        all_time_finished: { type: integer }
+        active_days: { type: integer }
+        current_streak_days: { type: integer }
+        longest_streak_days: { type: integer }
+        avg_active_day_seconds: { type: number }
+        web_seconds: { type: number }
+        api_seconds: { type: number }
+        top_podcasts:
+          type: array
+          items:
+            type: object
+            required: [podcast_id, title, listened_seconds, sessions, completed]
+            properties:
+              podcast_id: { type: integer, format: int64 }
+              title: { type: string }
+              listened_seconds: { type: number }
+              sessions: { type: integer }
+              completed: { type: integer }
+        by_hour_seconds:
+          type: array
+          items: { type: number }
+        by_weekday_seconds:
+          type: array
+          items: { type: number }
     Playlist:
       type: object
       required: [id, name, episode_count, created_at]

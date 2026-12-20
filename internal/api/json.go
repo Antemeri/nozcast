@@ -218,15 +218,16 @@ func episodeOf(v store.EpisodeView) episodeJSON {
 }
 
 type progressJSON struct {
-	EpisodeID int64      `json:"episode_id"`
-	Position  float64    `json:"position_seconds"`
-	Duration  float64    `json:"duration_seconds"`
-	Played    bool       `json:"played"`
-	UpdatedAt *time.Time `json:"updated_at"` // now when missing from a request
+	EpisodeID    int64      `json:"episode_id"`
+	Position     float64    `json:"position_seconds"`
+	Duration     float64    `json:"duration_seconds"`
+	Played       bool       `json:"played"`
+	PlaybackRate float64    `json:"playback_rate,omitempty"`
+	UpdatedAt    *time.Time `json:"updated_at"` // now when missing from a request
 }
 
 func (p progressJSON) listening() store.Listening {
-	l := store.Listening{EpisodeID: p.EpisodeID, Position: p.Position, Duration: p.Duration, Played: p.Played}
+	l := store.Listening{EpisodeID: p.EpisodeID, Position: p.Position, Duration: p.Duration, Played: p.Played, PlaybackRate: p.PlaybackRate}
 	if p.UpdatedAt != nil {
 		l.UpdatedAt = *p.UpdatedAt
 	}
@@ -234,7 +235,7 @@ func (p progressJSON) listening() store.Listening {
 }
 
 func progressOf(l store.Listening) progressJSON {
-	return progressJSON{l.EpisodeID, l.Position, l.Duration, l.Played, &l.UpdatedAt}
+	return progressJSON{EpisodeID: l.EpisodeID, Position: l.Position, Duration: l.Duration, Played: l.Played, UpdatedAt: &l.UpdatedAt}
 }
 
 func progressList(all []store.Listening) []progressJSON {
@@ -250,4 +251,52 @@ type meJSON struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
 	IsAdmin bool   `json:"is_admin"` // only an administrator manages the library: adding podcasts, settings, downloads
+}
+
+type statsPodcastJSON struct {
+	PodcastID       int64   `json:"podcast_id"`
+	Title           string  `json:"title"`
+	ListenedSeconds float64 `json:"listened_seconds"`
+	Sessions        int     `json:"sessions"`
+	Completed       int     `json:"completed"`
+}
+
+type statsJSON struct {
+	Period           string             `json:"period"`
+	ListenedSeconds  float64            `json:"listened_seconds"`
+	Sessions         int                `json:"sessions"`
+	EpisodesStarted  int                `json:"episodes_started"`
+	EpisodesFinished int                `json:"episodes_finished"`
+	AllTimeFinished  int                `json:"all_time_finished"`
+	ActiveDays       int                `json:"active_days"`
+	CurrentStreak    int                `json:"current_streak_days"`
+	LongestStreak    int                `json:"longest_streak_days"`
+	AvgActiveDaySec  float64            `json:"avg_active_day_seconds"`
+	WebSeconds       float64            `json:"web_seconds"`
+	APISeconds       float64            `json:"api_seconds"`
+	TopPodcasts      []statsPodcastJSON `json:"top_podcasts"`
+	ByHour           []float64          `json:"by_hour_seconds"`
+	ByWeekday        []float64          `json:"by_weekday_seconds"`
+}
+
+func statsOf(s store.UserListeningStats) statsJSON {
+	top := make([]statsPodcastJSON, len(s.TopPodcasts))
+	for i, p := range s.TopPodcasts {
+		top[i] = statsPodcastJSON{
+			PodcastID: p.PodcastID, Title: p.Title, ListenedSeconds: p.ListenedSeconds,
+			Sessions: p.Sessions, Completed: p.Completed,
+		}
+	}
+	hours := make([]float64, 24)
+	copy(hours, s.ByHour[:])
+	days := make([]float64, 7)
+	copy(days, s.ByWeekday[:])
+	return statsJSON{
+		Period: s.Period, ListenedSeconds: s.ListenedSeconds, Sessions: s.Sessions,
+		EpisodesStarted: s.EpisodesStarted, EpisodesFinished: s.EpisodesFinished,
+		AllTimeFinished: s.AllTimeFinished, ActiveDays: s.ActiveDays,
+		CurrentStreak: s.CurrentStreak, LongestStreak: s.LongestStreak,
+		AvgActiveDaySec: s.AvgActiveDaySec, WebSeconds: s.WebSeconds, APISeconds: s.APISeconds,
+		TopPodcasts: top, ByHour: hours, ByWeekday: days,
+	}
 }

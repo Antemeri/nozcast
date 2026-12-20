@@ -1,0 +1,89 @@
+{{define "content"}}{{$d := .Data}}
+<header class="top"><h1>{{t "stats.title"}}</h1><a class="button" href="/reglages">{{t "nav.settings"}}</a></header>
+
+<nav class="pills" aria-label="{{t "stats.periods"}}">{{range $d.Periods}}<a class="pill{{if .Selected}} is-on{{end}}" href="{{.URL}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+
+<section class="panel">
+  <dl class="kpi-grid">
+    <div><dt>{{t "stats.listened"}}</dt><dd>{{with duration $d.ListenedSeconds}}{{.}}{{else}}0 min{{end}}</dd></div>
+    <div><dt>{{t "stats.finished"}}</dt><dd>{{$d.EpisodesFinished}}</dd></div>
+    <div><dt>{{t "stats.sessions"}}</dt><dd>{{$d.Sessions}}</dd></div>
+    <div><dt>{{t "stats.active_days"}}</dt><dd>{{$d.ActiveDays}}</dd></div>
+    <div><dt>{{t "stats.streak"}}</dt><dd>{{n "stats.days" $d.CurrentStreak}}</dd></div>
+    <div><dt>{{t "stats.longest_streak"}}</dt><dd>{{n "stats.days" $d.LongestStreak}}</dd></div>
+    <div><dt>{{t "stats.avg_day"}}</dt><dd>{{with duration $d.AvgActiveDaySec}}{{.}}{{else}}0 min{{end}}</dd></div>
+    <div><dt>{{t "stats.all_time_finished"}}</dt><dd>{{$d.AllTimeFinished}}</dd></div>
+  </dl>
+  {{if or (gt $d.WebSeconds 0.0) (gt $d.APISeconds 0.0)}}<p class="meta">{{t "stats.sources" (or (duration $d.WebSeconds) "0 min") (or (duration $d.APISeconds) "0 min")}}</p>{{end}}
+</section>
+
+{{if $d.TopBars}}
+<section class="panel">
+  <h2>{{t "stats.top_podcasts"}}</h2>
+  <ul class="stat-bars">
+  {{range $d.TopBars}}<li>
+    <div class="stat-bar-head"><a href="{{.URL}}">{{.Label}}</a><span>{{.Detail}}</span></div>
+    <progress max="100" value="{{.Percent}}"></progress>
+  </li>{{end}}
+  </ul>
+</section>
+{{else}}
+<section class="panel"><p class="hint">{{t "stats.empty"}}</p></section>
+{{end}}
+
+{{if $d.WeekdayBars}}
+<section class="panel">
+  <h2>{{t "stats.by_weekday"}}</h2>
+  <ul class="stat-bars compact">
+  {{range $d.WeekdayBars}}<li>
+    <div class="stat-bar-head"><span>{{.Label}}</span><span>{{if .Detail}}{{.Detail}}{{else}}—{{end}}</span></div>
+    <progress max="100" value="{{.Percent}}"></progress>
+  </li>{{end}}
+  </ul>
+</section>
+{{end}}
+
+{{if $d.HourBars}}
+<section class="panel">
+  <h2>{{t "stats.by_hour"}}</h2>
+  <ul class="stat-bars compact">
+  {{range $d.HourBars}}{{if gt .Percent 0}}<li>
+    <div class="stat-bar-head"><span>{{.Label}}</span><span>{{.Detail}}</span></div>
+    <progress max="100" value="{{.Percent}}"></progress>
+  </li>{{end}}{{end}}
+  </ul>
+</section>
+{{end}}
+
+{{if $d.RecentSessions}}
+<section class="panel">
+  <h2>{{t "stats.recent"}}</h2>
+  <ul class="activity-list">
+  {{range $d.RecentSessions}}<li>
+    <div>
+      <a href="/episodes/{{.EpisodeID}}"><strong>{{.EpisodeTitle}}</strong></a>
+      <p class="meta"><a href="/podcasts/{{.PodcastID}}">{{.PodcastTitle}}</a><span>{{moment .EndedAt}}</span>{{with duration .ListenedSeconds}}<span>{{.}}</span>{{end}}{{if .Completed}}<span>{{t "row.played"}}</span>{{end}}</p>
+    </div>
+  </li>{{end}}
+  </ul>
+</section>
+{{end}}
+
+{{if $d.ShowDisk}}
+<section class="panel">
+  <h2>{{t "stats.disk.title"}}</h2>
+  {{if $d.DiskBars}}
+  <p class="hint">{{t "stats.disk.total" (size $d.TotalBytes)}}</p>
+  <ul class="stat-bars">
+  {{range $d.DiskBars}}<li>
+    <div class="stat-bar-head">
+      <a href="/podcasts/{{.ID}}">{{.Title}}</a>
+      <span>{{size .Bytes}} · {{n "count.episodes" .Downloaded}}{{if gt .KeepLast 0}} · {{t "stats.disk.keep" .KeepLast}}{{end}} · <a href="/podcasts/{{.ID}}/modifier?onglet=programmation">{{t "stats.disk.settings"}}</a></span>
+    </div>
+    <progress max="100" value="{{.Percent}}"></progress>
+  </li>{{end}}
+  </ul>
+  {{else}}<p class="hint">{{t "stats.disk.empty"}}</p>{{end}}
+</section>
+{{end}}
+{{end}}

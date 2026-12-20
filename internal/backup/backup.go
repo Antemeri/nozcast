@@ -85,6 +85,10 @@ func (b *Backuper) Once(ctx context.Context) error {
 		return errors.Join(fmt.Errorf("backup: %w", err), os.Remove(part))
 	}
 	b.log.Info("database backed up", "file", final)
+	_ = b.db.LogActivity(ctx, store.Activity{
+		At: b.now(), Category: store.ActivitySystem, Level: store.LevelInfo,
+		Event: "backup.daily", Summary: name,
+	})
 	return b.rotate()
 }
 
