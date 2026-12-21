@@ -69,12 +69,14 @@ class InboxViewModel(
         if (current.hasMore && !current.loading && current.error == null) load(first = false)
     }
 
-    /** Retrait optimiste immédiat de la liste après un triage (File ou Ignorer/Restaurer). */
+    /** Retrait optimiste immédiat de la liste/pile après un triage (Match ou Ignorer/Restaurer). */
     fun removeLocally(episodeId: Long) {
         _state.update { cur ->
             val kept = cur.episodes.filterNot { it.id == episodeId }
             cur.copy(episodes = kept, total = (cur.total - 1).coerceAtLeast(kept.size))
         }
+        val cur = _state.value
+        if (cur.episodes.size <= 5 && cur.hasMore && !cur.loading) load(first = false)
     }
 
     fun setDismissed(episode: EpisodeUi, dismissed: Boolean, onDone: (Boolean) -> Unit = {}) {
@@ -83,6 +85,17 @@ class InboxViewModel(
             val updated = loading(onError = {}) { repository.setDismissed(episode.id, dismissed) }
             if (updated == null) load(first = true)
             onDone(updated != null)
+        }
+    }
+
+    /** Ignore d'un coup tous les épisodes en attente dans la boîte de réception. */
+    fun dismissAll(onDone: (Int?) -> Unit = {}) {
+        viewModelScope.launch {
+            val count = loading(onError = {}) { repository.dismissAllInbox() }
+            if (count != null) {
+                _state.update { it.copy(episodes = emptyList(), total = 0, hasMore = false, loading = false) }
+            }
+            onDone(count)
         }
     }
 

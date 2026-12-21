@@ -12,7 +12,11 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.AppContainer
@@ -25,6 +29,8 @@ import io.github.antemeri.nozcast.data.loadingDetailed
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.QueueRepository
+import io.github.antemeri.nozcast.settings.AppSettings
+import io.github.antemeri.nozcast.settings.AppSettingsStore
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ConnectionStore
 import io.github.antemeri.nozcast.ui.model.CatalogUi
@@ -53,10 +59,14 @@ class CatalogViewModel(
     connections: ConnectionStore,
     network: NetworkMonitor,
     account: AccountRepository,
+    private val appSettingsStore: AppSettingsStore,
 ) : ViewModel() {
     /** Vrai pour un administrateur (et tant qu'on ne sait pas) : seul lui change la bibliothèque. */
     val isAdmin = account.isAdmin
     val userName = account.userName
+    val appSettings: StateFlow<AppSettings> = appSettingsStore.state
+        .map { it ?: AppSettings() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private val _state = MutableStateFlow(Loadable<CatalogUi>())
     val state = _state.asStateFlow()
@@ -138,9 +148,22 @@ class CatalogViewModel(
         }
     }
 
+    fun updateAppSettings(change: (AppSettings) -> AppSettings) {
+        viewModelScope.launch { appSettingsStore.update(change) }
+    }
+
+    /** Crée une playlist et retourne son identifiant pour l'utiliser comme cible de triage. */
+    fun createPlaylistForTriage(name: String, onCreated: (Long) -> Unit) {
+        viewModelScope.launch {
+            val created = loading(onError = {}) { repository.createPlaylist(name) } ?: return@launch
+            appSettingsStore.update { it.copy(triageTargetPlaylistId = created.id) }
+            onCreated(created.id)
+        }
+    }
+
     companion object {
         val Factory = viewModelFactory {
-            initializer { container().run { CatalogViewModel(podcasts, queue, progress, connections, network, account) } }
+            initializer { container().run { CatalogViewModel(podcasts, queue, progress, connections, network, account, appSettings) } }
         }
     }
 }

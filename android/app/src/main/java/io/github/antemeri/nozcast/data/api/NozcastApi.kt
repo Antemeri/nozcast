@@ -108,6 +108,9 @@ interface NozcastApi {
     @POST("api/v1/episodes/batch")
     suspend fun batchEpisodes(@Body body: BatchEpisodesRequest): BatchUpdatedCount
 
+    @POST("api/v1/episodes/inbox/dismiss-all")
+    suspend fun dismissAllInbox(): DismissedCount
+
     @POST("api/v1/episodes/{id}/dismiss")
     suspend fun dismissEpisode(@Path("id") id: Long): Episode
 

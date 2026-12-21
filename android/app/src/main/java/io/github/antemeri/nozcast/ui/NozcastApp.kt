@@ -58,6 +58,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.db.LocalProgress
+import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.ui.components.AddBookmarkDialog
 import io.github.antemeri.nozcast.ui.components.BottomBar
 import io.github.antemeri.nozcast.ui.components.MiniPlayer
@@ -208,6 +209,7 @@ fun NozcastApp(
     }
     val isAdmin by catalogViewModel.isAdmin.collectAsStateWithLifecycle()
     val userName by catalogViewModel.userName.collectAsStateWithLifecycle()
+    val appSettings by catalogViewModel.appSettings.collectAsStateWithLifecycle()
 
     val play: (EpisodeUi) -> Unit = {
         playerViewModel.play(it)
@@ -365,6 +367,19 @@ fun NozcastApp(
             onPlayAt = playAt,
             isAdmin = isAdmin,
             userName = userName.orEmpty(),
+            appSettings = appSettings,
+            onChooseTriageTarget = { playlistId ->
+                catalogViewModel.updateAppSettings { it.copy(triageTargetPlaylistId = playlistId) }
+            },
+            onCreateTriagePlaylist = { name ->
+                catalogViewModel.createPlaylistForTriage(name) {
+                    playlistsViewModel.load(refreshing = true)
+                    say(R.string.playlist_created)
+                }
+            },
+            onAddEpisodeToPlaylist = { playlistId, episodeId ->
+                playlistsViewModel.addEpisode(playlistId, episodeId)
+            },
             onEnqueue = enqueue,
             onToggleQueue = toggleQueue,
             onToggleDownload = toggleDownload,
@@ -447,9 +462,11 @@ fun NozcastApp(
                     chapters = chapters,
                     onOpenChapters = if (chapters.isNotEmpty()) { { chaptersOpen = true } } else null,
                     onShare = current.episode.link.takeIf(::isWebLink)?.let { { share(current.episode) } },
-                    onAddBookmark = {
-                        bookmarkingPlayer = current.episode.id to (positionMs() / 1000L).toInt().coerceAtLeast(0)
-                    },
+                    onAddBookmark = if (appSettings.showBookmarks) {
+                        {
+                            bookmarkingPlayer = current.episode.id to (positionMs() / 1000L).toInt().coerceAtLeast(0)
+                        }
+                    } else null,
                 )
             }
         }
@@ -506,12 +523,14 @@ fun NozcastApp(
                 onToggleQueue = toggleQueue,
                 onToggleDownload = toggleDownload,
                 onTogglePlayed = togglePlayed,
-                onToggleDismiss = toggleDismiss,
+                onToggleDismiss = if (appSettings.showInbox) toggleDismiss else null,
                 onMarkOlderPlayed = markOlderPlayed,
-                onAddToPlaylist = { ep ->
-                    playlistsViewModel.load(refreshing = playlistsState.playlists.isNotEmpty())
-                    playlistPickerFor = ep
-                },
+                onAddToPlaylist = if (appSettings.showPlaylists) {
+                    { ep ->
+                        playlistsViewModel.load(refreshing = playlistsState.playlists.isNotEmpty())
+                        playlistPickerFor = ep
+                    }
+                } else null,
                 onOpenEpisode = openEpisode,
                 onOpenPodcast = openPodcast,
                 onShare = if (isWebLink(it.link)) share else null,
@@ -590,6 +609,10 @@ private fun MainLayer(
     onPlayAt: (EpisodeUi, Int) -> Unit,
     isAdmin: Boolean,
     userName: String,
+    appSettings: AppSettings,
+    onChooseTriageTarget: (Long) -> Unit,
+    onCreateTriagePlaylist: (String) -> Unit,
+    onAddEpisodeToPlaylist: (Long, Long) -> Unit,
     onEnqueue: (EpisodeUi) -> Unit,
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
@@ -679,8 +702,8 @@ private fun MainLayer(
                         onOpenPodcast = onOpenPodcast,
                         onOpenEpisode = onOpenEpisode,
                         onOpenPhone = openPhone,
-                        onOpenHistory = openHistory,
-                        onOpenInbox = openInbox,
+                        onOpenHistory = if (appSettings.showHistory) openHistory else null,
+                        onOpenInbox = if (appSettings.showInbox) openInbox else null,
                         onOpenSettings = { openTab(Tab.Settings) },
                         onOpenTimer = onOpenTimer,
                         onPlay = onPlay,
@@ -728,13 +751,13 @@ private fun MainLayer(
                         copies = shelf.copies,
                         onOpenPhone = openPhone,
                         playlistCount = playlistsState.playlists.size,
-                        folders = foldersState.folders,
-                        onOpenInbox = openInbox,
-                        onOpenFolders = openFolders,
-                        onOpenFolder = openFolder,
-                        onOpenBookmarks = openBookmarks,
-                        onOpenPlaylists = openPlaylists,
-                        onOpenHistory = openHistory,
+                        folders = if (appSettings.showFolders) foldersState.folders else emptyList(),
+                        onOpenInbox = if (appSettings.showInbox) openInbox else null,
+                        onOpenFolders = if (appSettings.showFolders) openFolders else null,
+                        onOpenFolder = if (appSettings.showFolders) openFolder else null,
+                        onOpenBookmarks = if (appSettings.showBookmarks) openBookmarks else null,
+                        onOpenPlaylists = if (appSettings.showPlaylists) openPlaylists else null,
+                        onOpenHistory = if (appSettings.showHistory) openHistory else null,
                     )
                 }
                 tab(Tab.Settings.route) {
@@ -803,20 +826,29 @@ private fun MainLayer(
                     DetailPage.Inbox -> {
                         val inbox = viewModel<InboxViewModel>(factory = InboxViewModel.Factory)
                         val state by inbox.state.collectAsStateWithLifecycle()
+                        val targetPlaylist = playlistsState.playlists.firstOrNull { it.id == appSettings.triageTargetPlaylistId }
                         InboxScreen(
                             state = remember(state, localProgress) {
                                 state.copy(episodes = state.episodes.withLocal(localProgress))
                             },
+                            playlists = playlistsState.playlists,
+                            targetPlaylistId = targetPlaylist?.id ?: 0L,
                             contentPadding = padding,
                             onBack = { detailStack.pop() },
                             onChooseTab = inbox::choose,
+                            onChooseTargetPlaylist = onChooseTriageTarget,
+                            onCreateTargetPlaylist = onCreateTriagePlaylist,
                             onRefresh = inbox::refresh,
                             onLoadMore = inbox::loadMore,
                             onPlay = onPlay,
                             onOpenEpisode = onOpenEpisode,
-                            onQueue = { ep ->
+                            onKeep = { ep ->
                                 inbox.removeLocally(ep.id)
-                                onEnqueue(ep)
+                                if (targetPlaylist != null) {
+                                    onAddEpisodeToPlaylist(targetPlaylist.id, ep.id)
+                                } else {
+                                    onEnqueue(ep)
+                                }
                             },
                             onDismissEpisode = { ep ->
                                 inbox.setDismissed(ep, true) { ok ->
@@ -830,6 +862,15 @@ private fun MainLayer(
                             onRestoreEpisode = { ep ->
                                 inbox.setDismissed(ep, false) { ok ->
                                     if (ok) onSay(R.string.notice_episode_restored)
+                                }
+                            },
+                            onDismissAll = {
+                                inbox.dismissAll { count ->
+                                    when {
+                                        count == null -> Unit
+                                        count == 0 -> onSay(R.string.notice_inbox_dismissed_all_none)
+                                        else -> onNotice(R.plurals.notice_inbox_dismissed_all, count)
+                                    }
                                 }
                             },
                             onOpenSettings = { openTab(Tab.Settings) },
@@ -1012,11 +1053,15 @@ private fun MainLayer(
                             onTogglePlayed = onTogglePlayed,
                             onToggleFavorite = podcast::toggleFavorite,
                             onSaveSkip = podcast::setSkipPreferences,
-                            folders = foldersState.folders,
-                            onToggleFolder = { folderId, currentlyIn ->
-                                onToggleFolderPodcast(folderId, page.id, currentlyIn)
-                            },
-                            onCreateFolder = { name -> onCreateFolder(name, page.id) },
+                            folders = if (appSettings.showFolders) foldersState.folders else emptyList(),
+                            onToggleFolder = if (appSettings.showFolders) {
+                                { folderId, currentlyIn ->
+                                    onToggleFolderPodcast(folderId, page.id, currentlyIn)
+                                }
+                            } else null,
+                            onCreateFolder = if (appSettings.showFolders) {
+                                { name -> onCreateFolder(name, page.id) }
+                            } else null,
                         )
                     }
                     is DetailPage.Episode -> {

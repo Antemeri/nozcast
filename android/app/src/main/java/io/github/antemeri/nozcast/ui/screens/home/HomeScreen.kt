@@ -108,7 +108,7 @@ fun HomeScreen(
     onOpenPodcast: (Long) -> Unit,
     onOpenEpisode: (EpisodeUi) -> Unit,
     onOpenPhone: () -> Unit,
-    onOpenHistory: () -> Unit,
+    onOpenHistory: (() -> Unit)? = null,
     onOpenInbox: (() -> Unit)? = null,
     onOpenSettings: () -> Unit,
     onOpenTimer: () -> Unit,
@@ -183,7 +183,7 @@ fun HomeScreen(
                     FeedHeader(
                         selected = feed.filter,
                         pinned = feedPinned,
-                        showHistoryLink = data.resume.isEmpty(),
+                        showHistoryLink = data.resume.isEmpty() && onOpenHistory != null,
                         onChoose = onChooseFeedFilter,
                         onOpenHistory = onOpenHistory,
                         onOpenInbox = onOpenInbox,
@@ -243,7 +243,7 @@ private fun FeedHeader(
     pinned: Boolean,
     showHistoryLink: Boolean,
     onChoose: (FeedFilter) -> Unit,
-    onOpenHistory: () -> Unit,
+    onOpenHistory: (() -> Unit)?,
     onOpenInbox: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -280,7 +280,7 @@ private fun FeedHeader(
                         Text(stringResource(R.string.inbox_short))
                     }
                 }
-                if (showHistoryLink) {
+                if (showHistoryLink && onOpenHistory != null) {
                     TextButton(onClick = onOpenHistory) {
                         Text(stringResource(R.string.history_title))
                     }
@@ -430,7 +430,7 @@ private fun Resume(
     episodes: List<EpisodeUi>,
     onPlay: (EpisodeUi) -> Unit,
     onOpenMenu: (EpisodeUi) -> Unit,
-    onOpenHistory: () -> Unit,
+    onOpenHistory: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val corners = listOf(PinchedCorner.BottomStart, PinchedCorner.TopEnd, PinchedCorner.BottomEnd)
@@ -445,8 +445,10 @@ private fun Resume(
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            TextButton(onClick = onOpenHistory) {
-                Text(stringResource(R.string.history_title))
+            if (onOpenHistory != null) {
+                TextButton(onClick = onOpenHistory) {
+                    Text(stringResource(R.string.history_title))
+                }
             }
         }
         LazyRow(

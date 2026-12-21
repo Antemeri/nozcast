@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +35,14 @@ data class AppSettings(
     val coverTints: Boolean = true,
     /** La permission « réseau local » a déjà été demandée au premier lancement. */
     val localNetworkAsked: Boolean = false,
+    /** Sections affichées dans la Bibliothèque et l'interface (désactivables si inutiles). */
+    val showInbox: Boolean = true,
+    val showFolders: Boolean = true,
+    val showBookmarks: Boolean = true,
+    val showPlaylists: Boolean = true,
+    val showHistory: Boolean = true,
+    /** Destination d'un « match » dans la boîte de réception : 0 = file d'attente, sinon ID de playlist. */
+    val triageTargetPlaylistId: Long = 0L,
 ) {
     companion object {
         val SKIP_BACK_CHOICES = listOf(5, 10, 15, 30)
@@ -62,6 +71,12 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             it[THEME] = new.theme.name
             it[COVER_TINTS] = new.coverTints
             it[LOCAL_NETWORK_ASKED] = new.localNetworkAsked
+            it[SHOW_INBOX] = new.showInbox
+            it[SHOW_FOLDERS] = new.showFolders
+            it[SHOW_BOOKMARKS] = new.showBookmarks
+            it[SHOW_PLAYLISTS] = new.showPlaylists
+            it[SHOW_HISTORY] = new.showHistory
+            it[TRIAGE_TARGET_PLAYLIST] = new.triageTargetPlaylistId
         }
     }
 
@@ -77,6 +92,12 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             theme = AppTheme.entries.firstOrNull { it.name == saved[THEME] } ?: default.theme,
             coverTints = saved[COVER_TINTS] ?: default.coverTints,
             localNetworkAsked = saved[LOCAL_NETWORK_ASKED] ?: default.localNetworkAsked,
+            showInbox = saved[SHOW_INBOX] ?: default.showInbox,
+            showFolders = saved[SHOW_FOLDERS] ?: default.showFolders,
+            showBookmarks = saved[SHOW_BOOKMARKS] ?: default.showBookmarks,
+            showPlaylists = saved[SHOW_PLAYLISTS] ?: default.showPlaylists,
+            showHistory = saved[SHOW_HISTORY] ?: default.showHistory,
+            triageTargetPlaylistId = saved[TRIAGE_TARGET_PLAYLIST] ?: default.triageTargetPlaylistId,
         )
     }
 
@@ -90,5 +111,11 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
         val THEME = stringPreferencesKey("theme")
         val COVER_TINTS = booleanPreferencesKey("cover_tints")
         val LOCAL_NETWORK_ASKED = booleanPreferencesKey("local_network_asked")
+        val SHOW_INBOX = booleanPreferencesKey("show_inbox")
+        val SHOW_FOLDERS = booleanPreferencesKey("show_folders")
+        val SHOW_BOOKMARKS = booleanPreferencesKey("show_bookmarks")
+        val SHOW_PLAYLISTS = booleanPreferencesKey("show_playlists")
+        val SHOW_HISTORY = booleanPreferencesKey("show_history")
+        val TRIAGE_TARGET_PLAYLIST = longPreferencesKey("triage_target_playlist")
     }
 }

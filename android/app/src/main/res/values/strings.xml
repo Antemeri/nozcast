@@ -509,4 +509,35 @@
     <string name="folder_podcast_added">Podcast ajouté au dossier</string>
     <string name="folder_podcast_removed">Podcast retiré du dossier</string>
     <string name="folder_name_error">Nom de dossier invalide ou déjà utilisé</string>
+
+    <!-- Triage façon cartes, Tout ignorer et Modules activables -->
+    <string name="inbox_view_cards">Cartes</string>
+    <string name="inbox_view_list">Liste</string>
+    <string name="inbox_dismiss_all">Tout ignorer</string>
+    <string name="inbox_dismiss_all_title">Vider la boîte de réception ?</string>
+    <plurals name="inbox_dismiss_all_confirm">
+        <item quantity="one">Ignorer %1$d épisode en attente ? Aucun impact sur ton historique ni tes statistiques : tu pourras toujours le retrouver dans Ignorés.</item>
+        <item quantity="other">Ignorer les %1$d épisodes en attente ? Aucun impact sur ton historique ni tes statistiques : tu pourras toujours les retrouver dans Ignorés.</item>
+    </plurals>
+    <string name="notice_inbox_dismissed_all_none">Aucun épisode à ignorer</string>
+    <plurals name="notice_inbox_dismissed_all">
+        <item quantity="one">%1$d épisode ignoré</item>
+        <item quantity="other">%1$d épisodes ignorés</item>
+    </plurals>
+    <string name="inbox_keep_action">Garder cet épisode</string>
+    <string name="inbox_stamp_keep">GARDER</string>
+    <string name="inbox_stamp_pass">IGNORER</string>
+    <string name="inbox_swipe_hint">← Ignorer · Garder (%1$s) →</string>
+    <string name="triage_target_chip">Garder → %1$s</string>
+    <string name="triage_target_title">Où envoyer les épisodes gardés ?</string>
+    <string name="triage_target_subtitle">Choisis la file d\'attente ou une playlist « À écouter plus tard ».</string>
+    <string name="triage_target_queue">File d\'attente</string>
+    <string name="triage_target_new_playlist">Créer une playlist dédiée…</string>
+    <string name="triage_later_playlist_default">À écouter plus tard</string>
+    <string name="settings_section_modules">Modules de la bibliothèque</string>
+    <string name="settings_module_inbox_hint">Afficher la boîte de réception et le bouton Triage</string>
+    <string name="settings_module_folders_hint">Afficher les dossiers personnels et leurs filtres</string>
+    <string name="settings_module_bookmarks_hint">Afficher les signets dans la bibliothèque et le lecteur</string>
+    <string name="settings_module_playlists_hint">Afficher les playlists personnelles</string>
+    <string name="settings_module_history_hint">Afficher l\'historique des épisodes en cours et terminés</string>
 </resources>

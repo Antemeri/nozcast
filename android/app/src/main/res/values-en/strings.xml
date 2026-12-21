@@ -507,4 +507,35 @@
     <string name="folder_podcast_added">Podcast added to folder</string>
     <string name="folder_podcast_removed">Podcast removed from folder</string>
     <string name="folder_name_error">Invalid or duplicate folder name</string>
+
+    <!-- Card triage, Dismiss all & Toggleable library modules -->
+    <string name="inbox_view_cards">Cards</string>
+    <string name="inbox_view_list">List</string>
+    <string name="inbox_dismiss_all">Dismiss all</string>
+    <string name="inbox_dismiss_all_title">Clear inbox?</string>
+    <plurals name="inbox_dismiss_all_confirm">
+        <item quantity="one">Dismiss %1$d waiting episode? This does not affect your history or stats, and you can restore it anytime from Dismissed.</item>
+        <item quantity="other">Dismiss all %1$d waiting episodes? This does not affect your history or stats, and you can restore them anytime from Dismissed.</item>
+    </plurals>
+    <string name="notice_inbox_dismissed_all_none">No episodes to dismiss</string>
+    <plurals name="notice_inbox_dismissed_all">
+        <item quantity="one">%1$d episode dismissed</item>
+        <item quantity="other">%1$d episodes dismissed</item>
+    </plurals>
+    <string name="inbox_keep_action">Keep this episode</string>
+    <string name="inbox_stamp_keep">KEEP</string>
+    <string name="inbox_stamp_pass">PASS</string>
+    <string name="inbox_swipe_hint">← Pass · Keep (%1$s) →</string>
+    <string name="triage_target_chip">Keep → %1$s</string>
+    <string name="triage_target_title">Where to send kept episodes?</string>
+    <string name="triage_target_subtitle">Choose your play queue or a \"Listen later\" playlist.</string>
+    <string name="triage_target_queue">Play queue</string>
+    <string name="triage_target_new_playlist">Create a dedicated playlist…</string>
+    <string name="triage_later_playlist_default">Listen later</string>
+    <string name="settings_section_modules">Library modules</string>
+    <string name="settings_module_inbox_hint">Show the Inbox and Triage shortcut</string>
+    <string name="settings_module_folders_hint">Show personal folders and folder filters</string>
+    <string name="settings_module_bookmarks_hint">Show bookmarks in the library and player</string>
+    <string name="settings_module_playlists_hint">Show personal playlists</string>
+    <string name="settings_module_history_hint">Show in-progress and finished history</string>
 </resources>

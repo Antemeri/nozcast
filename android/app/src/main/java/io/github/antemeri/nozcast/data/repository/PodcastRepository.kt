@@ -250,6 +250,10 @@ class PodcastRepository(
             .also { _changes.tryEmit(Unit) }
     }
 
+    suspend fun dismissAllInbox(): Int = server.use { _, api ->
+        api.dismissAllInbox().dismissed.also { _changes.tryEmit(Unit) }
+    }
+
     suspend fun allBookmarks(query: String? = null): Pair<ServerConnection, List<Bookmark>> = server.use { server, api ->
         server to api.allBookmarks(query?.trim()?.takeIf { it.isNotEmpty() }).bookmarks
     }

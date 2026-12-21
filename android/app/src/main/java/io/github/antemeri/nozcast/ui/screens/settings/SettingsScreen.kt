@@ -169,6 +169,7 @@ fun SettingsScreen(
             PlaybackSection(app, autoCompletePercent, showAutoComplete = state.host != null, actions, onChoose = { choice = it })
             TimerSection(timer, actions, onChoose = { choice = it })
             DownloadsSection(app, phoneEpisodes, phoneBytes, actions)
+            ModulesSection(app, actions)
             AppearanceSection(app, actions, onChoose = { choice = it })
             AboutSection(state.update, actions.onCheckUpdate)
         }
@@ -562,6 +563,27 @@ private fun DownloadsSection(app: AppSettings, episodes: Int, bytes: Long, actio
                     Formatter.formatShortFileSize(LocalContext.current, bytes)
             },
         )
+    }
+}
+
+@Composable
+private fun ModulesSection(app: AppSettings, actions: SettingsActions) {
+    Section(R.string.settings_section_modules) {
+        OptionRow(R.string.inbox_title, R.string.settings_module_inbox_hint, app.showInbox) {
+            actions.onChangeApp { it.copy(showInbox = !it.showInbox) }
+        }
+        OptionRow(R.string.folders_title, R.string.settings_module_folders_hint, app.showFolders) {
+            actions.onChangeApp { it.copy(showFolders = !it.showFolders) }
+        }
+        OptionRow(R.string.episode_bookmarks, R.string.settings_module_bookmarks_hint, app.showBookmarks) {
+            actions.onChangeApp { it.copy(showBookmarks = !it.showBookmarks) }
+        }
+        OptionRow(R.string.playlists_title, R.string.settings_module_playlists_hint, app.showPlaylists) {
+            actions.onChangeApp { it.copy(showPlaylists = !it.showPlaylists) }
+        }
+        OptionRow(R.string.history_title, R.string.settings_module_history_hint, app.showHistory) {
+            actions.onChangeApp { it.copy(showHistory = !it.showHistory) }
+        }
     }
 }
 

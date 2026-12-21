@@ -177,6 +177,9 @@ data class BatchEpisodesRequest(
 data class BatchUpdatedCount(val updated: Int = 0)
 
 @Serializable
+data class DismissedCount(val dismissed: Int = 0)
+
+@Serializable
 data class Folder(
     val id: Long,
     val name: String,
