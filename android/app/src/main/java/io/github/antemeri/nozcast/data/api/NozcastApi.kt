@@ -101,6 +101,7 @@ interface NozcastApi {
         @Query("inbox") inbox: Boolean? = null,
         @Query("dismissed") dismissed: Boolean? = null,
         @Query("folder_id") folderId: Long? = null,
+        @Query("since_days") sinceDays: Int? = null,
         @Query("limit") limit: Int,
         @Query("offset") offset: Int = 0,
     ): EpisodeList
@@ -109,7 +110,7 @@ interface NozcastApi {
     suspend fun batchEpisodes(@Body body: BatchEpisodesRequest): BatchUpdatedCount
 
     @POST("api/v1/episodes/inbox/dismiss-all")
-    suspend fun dismissAllInbox(): DismissedCount
+    suspend fun dismissAllInbox(@Query("since_days") sinceDays: Int? = null): DismissedCount
 
     @POST("api/v1/episodes/{id}/dismiss")
     suspend fun dismissEpisode(@Path("id") id: Long): Episode

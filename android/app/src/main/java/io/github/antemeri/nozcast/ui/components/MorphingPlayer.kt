@@ -25,10 +25,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -178,6 +183,7 @@ fun rememberPlayerMorphState(initialExpanded: Boolean): PlayerMorphState =
 fun MorphingPlayerOverlay(
     morph: PlayerMorphState,
     episode: EpisodeUi,
+    playing: Boolean,
     onCollapse: () -> Unit,
     scope: CoroutineScope,
     fullContent: @Composable (hideCover: Boolean) -> Unit,
@@ -284,6 +290,8 @@ fun MorphingPlayerOverlay(
             }
 
             // 3. Pochette partagée qui vole entre le mini-lecteur et le grand lecteur.
+            // Si le lecteur est en pause, elle vise directement la taille repliée (88 %) et
+            // la désaturation légère (72 %) pour éviter tout saut à l'arrivée.
             if (isMorphing) {
                 val startCover = morph.miniCoverBounds ?: with(density) {
                     val pad = 8.dp.toPx()
@@ -291,7 +299,7 @@ fun MorphingPlayerOverlay(
                     val top = miniRect.top + (miniRect.height - sz) / 2f
                     Rect(miniRect.left + pad, top, miniRect.left + pad + sz, top + sz)
                 }
-                val endCover = morph.fullCoverBounds ?: with(density) {
+                val rawEnd = morph.fullCoverBounds ?: with(density) {
                     val maxW = 420.dp.toPx()
                     val cw = (rootW - 60.dp.toPx()).coerceAtMost(maxW).coerceAtLeast(160f)
                     val ch = cw * (310f / 330f)
@@ -299,18 +307,26 @@ fun MorphingPlayerOverlay(
                     val top = 112.dp.toPx()
                     Rect(left, top, left + cw, top + ch)
                 }
+                val endScale = if (playing) 1f else 0.88f
+                val endCover = if (endScale < 0.999f) {
+                    val hw = rawEnd.width * endScale / 2f
+                    val hh = rawEnd.height * endScale / 2f
+                    Rect(rawEnd.center.x - hw, rawEnd.center.y - hh, rawEnd.center.x + hw, rawEnd.center.y + hh)
+                } else rawEnd
                 // La pochette suit une trajectoire lissée à l'intérieur de la carte qui rétrécit.
                 val cLeft = lerp(startCover.left, endCover.left, t) - cardX
                 val cTop = lerp(startCover.top, endCover.top, t) - cardY
                 val cW = lerp(startCover.width, endCover.width, t)
                 val cH = lerp(startCover.height, endCover.height, t)
                 val coverShape = bubbleShape(
-                    radius = lerp(14.dp, 44.dp, t),
-                    pinched = lerp(5.dp, 14.dp, t),
+                    radius = lerp(14.dp, 44.dp * endScale, t),
+                    pinched = lerp(5.dp, 14.dp * endScale, t),
                 )
-                val coverTagSize = lerp(16.dp, 112.dp, t)
-                val coverStartPad = lerp(0.dp, 26.dp, t)
-                val coverBottomPad = lerp(0.dp, 20.dp, t)
+                val coverTagSize = lerp(16.dp, 112.dp * endScale, t)
+                val coverStartPad = lerp(0.dp, 26.dp * endScale, t)
+                val coverBottomPad = lerp(0.dp, 20.dp * endScale, t)
+                val flySaturation = lerp(1f, if (playing) 1f else 0.72f, t)
+                val flyDim = lerp(0f, if (playing) 0f else 0.06f, t)
                 CoverArt(
                     cover = episode.cover,
                     shape = coverShape,
@@ -318,7 +334,26 @@ fun MorphingPlayerOverlay(
                     modifier = Modifier
                         .offset { IntOffset(cLeft.roundToInt(), cTop.roundToInt()) }
                         .size(with(density) { cW.toDp() }, with(density) { cH.toDp() })
-                        .shadow((12f * midArc).dp, coverShape, clip = false),
+                        .shadow((12f * midArc).dp, coverShape, clip = false)
+                        .drawWithContent {
+                            if (flySaturation < 0.99f) {
+                                val paint = Paint().apply {
+                                    colorFilter = ColorFilter.colorMatrix(
+                                        ColorMatrix().apply { setToSaturation(flySaturation) }
+                                    )
+                                }
+                                drawIntoCanvas { canvas ->
+                                    canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
+                                    drawContent()
+                                    canvas.restore()
+                                }
+                            } else {
+                                drawContent()
+                            }
+                            if (flyDim > 0.005f) {
+                                drawRect(Color.Black.copy(alpha = flyDim))
+                            }
+                        },
                     tagAlignment = if (t < 0.35f) Alignment.Center else Alignment.BottomStart,
                     tagPadding = PaddingValues(start = coverStartPad, bottom = coverBottomPad),
                     blobs = if (t > 0.30f) CoverBlobs.Two else CoverBlobs.None,

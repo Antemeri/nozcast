@@ -43,10 +43,13 @@ data class AppSettings(
     val showHistory: Boolean = true,
     /** Destination d'un « match » dans la boîte de réception : 0 = file d'attente, sinon ID de playlist. */
     val triageTargetPlaylistId: Long = 0L,
+    /** Fenêtre récente affichée dans la boîte de réception en jours (21 = 3 semaines, 0 = tout). */
+    val inboxDays: Int = 21,
 ) {
     companion object {
         val SKIP_BACK_CHOICES = listOf(5, 10, 15, 30)
         val SKIP_FORWARD_CHOICES = listOf(10, 15, 30, 45, 60)
+        val INBOX_DAYS_CHOICES = listOf(7, 14, 21, 30, 90, 0)
     }
 }
 
@@ -77,6 +80,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             it[SHOW_PLAYLISTS] = new.showPlaylists
             it[SHOW_HISTORY] = new.showHistory
             it[TRIAGE_TARGET_PLAYLIST] = new.triageTargetPlaylistId
+            it[INBOX_DAYS] = new.inboxDays
         }
     }
 
@@ -98,6 +102,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             showPlaylists = saved[SHOW_PLAYLISTS] ?: default.showPlaylists,
             showHistory = saved[SHOW_HISTORY] ?: default.showHistory,
             triageTargetPlaylistId = saved[TRIAGE_TARGET_PLAYLIST] ?: default.triageTargetPlaylistId,
+            inboxDays = saved[INBOX_DAYS] ?: default.inboxDays,
         )
     }
 
@@ -117,5 +122,6 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
         val SHOW_PLAYLISTS = booleanPreferencesKey("show_playlists")
         val SHOW_HISTORY = booleanPreferencesKey("show_history")
         val TRIAGE_TARGET_PLAYLIST = longPreferencesKey("triage_target_playlist")
+        val INBOX_DAYS = intPreferencesKey("inbox_days")
     }
 }

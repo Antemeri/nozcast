@@ -393,6 +393,9 @@ fun NozcastApp(
             onChooseTriageTarget = { playlistId ->
                 catalogViewModel.updateAppSettings { it.copy(triageTargetPlaylistId = playlistId) }
             },
+            onChooseInboxDays = { days ->
+                catalogViewModel.updateAppSettings { it.copy(inboxDays = days) }
+            },
             onCreateTriagePlaylist = { name ->
                 catalogViewModel.createPlaylistForTriage(name) {
                     playlistsViewModel.load(refreshing = true)
@@ -463,6 +466,7 @@ fun NozcastApp(
             MorphingPlayerOverlay(
                 morph = morph,
                 episode = current.episode,
+                playing = current.playing,
                 onCollapse = { playerOpen = false },
                 scope = scope,
                 fullContent = { hideCover ->
@@ -657,6 +661,7 @@ private fun MainLayer(
     userName: String,
     appSettings: AppSettings,
     onChooseTriageTarget: (Long) -> Unit,
+    onChooseInboxDays: (Int) -> Unit,
     onCreateTriagePlaylist: (String) -> Unit,
     onAddEpisodeToPlaylist: (Long, Long) -> Unit,
     onEnqueue: (EpisodeUi) -> Unit,
@@ -894,6 +899,7 @@ private fun MainLayer(
                             onChooseTab = inbox::choose,
                             onChooseTargetPlaylist = onChooseTriageTarget,
                             onCreateTargetPlaylist = onCreateTriagePlaylist,
+                            onChooseWindowDays = onChooseInboxDays,
                             onRefresh = inbox::refresh,
                             onLoadMore = inbox::loadMore,
                             onPlay = onPlay,
@@ -912,18 +918,21 @@ private fun MainLayer(
                                         onSayUndo(R.string.notice_episode_dismissed) {
                                             inbox.setDismissed(ep, false) { inbox.refresh() }
                                         }
+                                    } else {
+                                        onSay(R.string.inbox_action_failed)
                                     }
                                 }
                             },
                             onRestoreEpisode = { ep ->
                                 inbox.setDismissed(ep, false) { ok ->
                                     if (ok) onSay(R.string.notice_episode_restored)
+                                    else onSay(R.string.inbox_action_failed)
                                 }
                             },
                             onDismissAll = {
                                 inbox.dismissAll { count ->
                                     when {
-                                        count == null -> Unit
+                                        count == null -> onSay(R.string.inbox_action_failed)
                                         count == 0 -> onSay(R.string.notice_inbox_dismissed_all_none)
                                         else -> onNotice(R.plurals.notice_inbox_dismissed_all, count)
                                     }

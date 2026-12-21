@@ -48,8 +48,9 @@ ON CONFLICT (user_id, episode_id) DO UPDATE SET dismissed_at = excluded.dismisse
 
 // DismissAllInbox marks every episode currently in the signed-in user's inbox
 // (unplayed, non-queued, non-dismissed episodes from subscribed podcasts) as dismissed.
+// When since is non-zero, only episodes published at or after since are dismissed.
 // Never touches listening history, listening_sessions, play_queue, or downloaded files.
-func (s *Store) DismissAllInbox(ctx context.Context, now time.Time) (int, error) {
+func (s *Store) DismissAllInbox(ctx context.Context, now, since time.Time) (int, error) {
 	user := UserID(ctx)
 	if user == 0 {
 		return 0, ErrNoUser
@@ -57,7 +58,7 @@ func (s *Store) DismissAllInbox(ctx context.Context, now time.Time) (int, error)
 	if now.IsZero() {
 		now = time.Now()
 	}
-	res, err := s.db.ExecContext(ctx, `
+	query := `
 INSERT OR IGNORE INTO dismissed_episodes (user_id, episode_id, dismissed_at)
 SELECT ?1, e.id, ?2
 FROM episodes e
@@ -69,7 +70,13 @@ WHERE p.subscribed = 1
   AND (l.episode_id IS NULL OR (NOT l.played AND l.position_seconds <= 0))
   AND pq.episode_id IS NULL
   AND dm.episode_id IS NULL
-  AND NOT EXISTS (SELECT 1 FROM playlist_items pi JOIN playlists pl ON pl.id = pi.playlist_id WHERE pl.user_id = ?1 AND pi.episode_id = e.id)`, user, formatTime(now))
+  AND NOT EXISTS (SELECT 1 FROM playlist_items pi JOIN playlists pl ON pl.id = pi.playlist_id WHERE pl.user_id = ?1 AND pi.episode_id = e.id)`
+	args := []any{user, formatTime(now)}
+	if !since.IsZero() {
+		query += "\n  AND e.published_at >= ?3"
+		args = append(args, formatTime(since))
+	}
+	res, err := s.db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return 0, err
 	}

@@ -113,7 +113,7 @@ class SettingsActions(
 )
 
 /** Les réglages à choix multiples : celui dont le panneau est ouvert. */
-private enum class Choice { SkipBack, SkipForward, Speed, AutoComplete, TimerDuration, Theme, Language }
+private enum class Choice { SkipBack, SkipForward, Speed, AutoComplete, TimerDuration, InboxWindow, Theme, Language }
 
 private val SPEED_CHOICES = listOf(0.8f, 1f, 1.2f, 1.5f, 1.8f, 2f, 2.5f, 3f)
 
@@ -169,7 +169,7 @@ fun SettingsScreen(
             PlaybackSection(app, autoCompletePercent, showAutoComplete = state.host != null, actions, onChoose = { choice = it })
             TimerSection(timer, actions, onChoose = { choice = it })
             DownloadsSection(app, phoneEpisodes, phoneBytes, actions)
-            ModulesSection(app, actions)
+            ModulesSection(app, actions, onChoose = { choice = it })
             AppearanceSection(app, actions, onChoose = { choice = it })
             AboutSection(state.update, actions.onCheckUpdate)
         }
@@ -567,10 +567,17 @@ private fun DownloadsSection(app: AppSettings, episodes: Int, bytes: Long, actio
 }
 
 @Composable
-private fun ModulesSection(app: AppSettings, actions: SettingsActions) {
+private fun ModulesSection(app: AppSettings, actions: SettingsActions, onChoose: (Choice) -> Unit) {
     Section(R.string.settings_section_modules) {
         OptionRow(R.string.inbox_title, R.string.settings_module_inbox_hint, app.showInbox) {
             actions.onChangeApp { it.copy(showInbox = !it.showInbox) }
+        }
+        if (app.showInbox) {
+            ChoiceRow(
+                R.string.settings_inbox_window,
+                onClick = { onChoose(Choice.InboxWindow) },
+                value = inboxWindowLabel(app.inboxDays),
+            )
         }
         OptionRow(R.string.folders_title, R.string.settings_module_folders_hint, app.showFolders) {
             actions.onChangeApp { it.copy(showFolders = !it.showFolders) }
@@ -658,6 +665,15 @@ private fun ChoicePanel(
             onSelect = actions.onTimerDuration,
             onDismiss = onDismiss,
         )
+        Choice.InboxWindow -> ChoiceSheet(
+            title = stringResource(R.string.settings_inbox_window),
+            options = AppSettings.INBOX_DAYS_CHOICES.map { days ->
+                ChoiceOption(days, inboxWindowLabel(days))
+            },
+            selected = app.inboxDays,
+            onSelect = { days -> actions.onChangeApp { it.copy(inboxDays = days) } },
+            onDismiss = onDismiss,
+        )
         Choice.Theme -> ChoiceSheet(
             title = stringResource(R.string.settings_theme),
             options = AppTheme.entries.map { ChoiceOption(it, themeLabel(it), themeHint(it)) },
@@ -685,6 +701,18 @@ private fun autoCompleteLabel(percent: Int): String = when (percent) {
     95 -> stringResource(R.string.settings_auto_complete_recommended, percent)
     else -> stringResource(R.string.settings_auto_complete_pct, percent)
 }
+
+@Composable
+private fun inboxWindowLabel(days: Int): String = stringResource(
+    when (days) {
+        7 -> R.string.inbox_window_7
+        14 -> R.string.inbox_window_14
+        21 -> R.string.inbox_window_21
+        30 -> R.string.inbox_window_30
+        90 -> R.string.inbox_window_90
+        else -> R.string.inbox_window_all
+    }
+)
 
 @Composable
 private fun durationLabel(duration: TimerDuration): String =

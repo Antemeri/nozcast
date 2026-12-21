@@ -232,12 +232,14 @@ class PodcastRepository(
 
     suspend fun inboxEpisodes(
         dismissed: Boolean,
+        sinceDays: Int,
         offset: Int,
         limit: Int,
     ): Pair<ServerConnection, EpisodeList> = server.use { server, api ->
         val page = api.episodes(
             inbox = if (dismissed) null else true,
             dismissed = if (dismissed) true else null,
+            sinceDays = if (!dismissed && sinceDays > 0) sinceDays else null,
             order = ApiValues.NEWEST,
             limit = limit,
             offset = offset,
@@ -250,8 +252,9 @@ class PodcastRepository(
             .also { _changes.tryEmit(Unit) }
     }
 
-    suspend fun dismissAllInbox(): Int = server.use { _, api ->
-        api.dismissAllInbox().dismissed.also { _changes.tryEmit(Unit) }
+    suspend fun dismissAllInbox(sinceDays: Int): Int = server.use { _, api ->
+        api.dismissAllInbox(sinceDays = sinceDays.takeIf { it > 0 }).dismissed
+            .also { _changes.tryEmit(Unit) }
     }
 
     suspend fun allBookmarks(query: String? = null): Pair<ServerConnection, List<Bookmark>> = server.use { server, api ->

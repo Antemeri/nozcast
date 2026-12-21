@@ -2,16 +2,31 @@ package web
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
+const defaultInboxDays = 21
+
 type inboxData struct {
 	Tab            string // "a-trier" or "ignores"
+	Days           int    // 0 = all, otherwise number of recent days (default 21 = 3 weeks)
 	InboxCount     int
 	DismissedCount int
 	List           episodeList
+}
+
+func parseInboxDays(raw string) int {
+	if raw == "" {
+		return defaultInboxDays
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 || n > 3650 {
+		return defaultInboxDays
+	}
+	return n
 }
 
 func (w *web) inboxPage(rw http.ResponseWriter, r *http.Request) (page, error) {
@@ -19,7 +34,12 @@ func (w *web) inboxPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	if tab != "ignores" {
 		tab = "a-trier"
 	}
-	_, inboxTotal, err := w.Episodes(r.Context(), store.EpisodeFilter{Inbox: true, Limit: 1})
+	days := parseInboxDays(r.URL.Query().Get("jours"))
+	var since time.Time
+	if days > 0 {
+		since = time.Now().UTC().AddDate(0, 0, -days)
+	}
+	_, inboxTotal, err := w.Episodes(r.Context(), store.EpisodeFilter{Inbox: true, PublishedSince: since, Limit: 1})
 	if err != nil {
 		return page{}, err
 	}
@@ -27,7 +47,7 @@ func (w *web) inboxPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	f := store.EpisodeFilter{Inbox: true}
+	f := store.EpisodeFilter{Inbox: true, PublishedSince: since}
 	triage := "inbox"
 	if tab == "ignores" {
 		f = store.EpisodeFilter{Dismissed: true}
@@ -44,6 +64,7 @@ func (w *web) inboxPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 		Section:  "home",
 		Data: inboxData{
 			Tab:            tab,
+			Days:           days,
 			InboxCount:     inboxTotal,
 			DismissedCount: dismissedTotal,
 			List:           list,
@@ -67,7 +88,13 @@ func (w *web) toggleDismiss(r *http.Request) (string, error) {
 }
 
 func (w *web) dismissAllInbox(r *http.Request) (string, error) {
-	n, err := w.DB.DismissAllInbox(r.Context(), time.Now())
+	days := parseInboxDays(r.PostFormValue("jours"))
+	now := time.Now().UTC()
+	var since time.Time
+	if days > 0 {
+		since = now.AddDate(0, 0, -days)
+	}
+	n, err := w.DB.DismissAllInbox(r.Context(), now, since)
 	if err != nil {
 		return "", err
 	}

@@ -919,10 +919,14 @@ func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) 
 	offset, err3 := queryNumber(r, "offset", 0, 0, 1<<31)
 	group, err4 := queryNumber(r, "group_id", 0, store.NoGroup, 1<<62)
 	folder, err5 := queryNumber(r, "folder_id", 0, 1, 1<<62)
-	if err := errors.Join(err1, err2, err3, err4, err5); err != nil {
+	sinceDays, err6 := queryNumber(r, "since_days", 0, 0, 3650)
+	if err := errors.Join(err1, err2, err3, err4, err5, err6); err != nil {
 		return nil, err
 	}
 	f.PodcastID, f.Limit, f.Offset, f.Group, f.Folder = podcast, int(limit), int(offset), group, folder
+	if sinceDays > 0 {
+		f.PublishedSince = time.Now().UTC().AddDate(0, 0, -int(sinceDays))
+	}
 	if f.Listening == store.Unplayed && f.PodcastID == 0 && !f.Dismissed {
 		f.ExcludeDismissed = true
 	}
@@ -998,7 +1002,16 @@ func (a *api) undismissEpisode(w http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (a *api) dismissAllInbox(w http.ResponseWriter, r *http.Request) (any, error) {
-	n, err := a.DB.DismissAllInbox(r.Context(), time.Now())
+	sinceDays, err := queryNumber(r, "since_days", 0, 0, 3650)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	var since time.Time
+	if sinceDays > 0 {
+		since = now.AddDate(0, 0, -int(sinceDays))
+	}
+	n, err := a.DB.DismissAllInbox(r.Context(), now, since)
 	if err != nil {
 		return nil, err
 	}

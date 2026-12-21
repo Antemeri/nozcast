@@ -1,0 +1,3 @@
+- Inbox triage now defaults to the last 3 weeks (21 days), configurable in Settings or from the Inbox header (7d / 14d / 3w / 30d / 90d / All)
+- Smooth paused cover morphing: no more 100% to 88% snap when opening the player while paused
+- Fixed Inbox pagination offset while swiping through cards and added error feedback

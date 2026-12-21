@@ -1,0 +1,3 @@
+- La boîte de réception propose par défaut les 3 dernières semaines (21 jours), réglable dans Réglages ou directement en haut du triage (7 j / 14 j / 3 sem. / 30 j / 90 j / Tout)
+- Morphisme de pochette fluide en pause : suppression du saut 100 % → 88 % à l'ouverture du lecteur
+- Correction de la pagination en mode cartes et retour d'erreur si le serveur n'est pas à jour

@@ -86,17 +86,18 @@ type EpisodeFilter struct {
 	PodcastID        int64
 	State            EpisodeState
 	Listening        ListeningState
-	Search           string // part of the title, without regard to case and accents
-	Season           int    // the season the feed gives, 0 for any
-	Group            int64  // the ID of a group, NoGroup for the episodes in none, 0 for any
-	Queued           bool   // only the play queue, in its order
-	Subscribed       bool   // only the podcasts that are followed
-	Favorite         bool   // only the podcasts favorited by the user
-	Inbox            bool   // unplayed, non-queued, non-dismissed episodes from subscribed podcasts
-	Dismissed        bool   // only episodes dismissed by the user (most recently dismissed first)
-	ExcludeDismissed bool   // omit episodes dismissed by the user
-	Playlist         int64  // only the episodes of this playlist of the user, in its order
-	Folder           int64  // only episodes from podcasts in this folder of the user
+	Search           string    // part of the title, without regard to case and accents
+	Season           int       // the season the feed gives, 0 for any
+	Group            int64     // the ID of a group, NoGroup for the episodes in none, 0 for any
+	Queued           bool      // only the play queue, in its order
+	Subscribed       bool      // only the podcasts that are followed
+	Favorite         bool      // only the podcasts favorited by the user
+	Inbox            bool      // unplayed, non-queued, non-dismissed episodes from subscribed podcasts
+	Dismissed        bool      // only episodes dismissed by the user (most recently dismissed first)
+	ExcludeDismissed bool      // omit episodes dismissed by the user
+	Playlist         int64     // only the episodes of this playlist of the user, in its order
+	Folder           int64     // only episodes from podcasts in this folder of the user
+	PublishedSince   time.Time // only episodes published at or after this UTC timestamp
 	OldestFirst      bool
 	ByListening      bool // last listened to first
 	Limit            int  // 0 for no limit
@@ -223,6 +224,9 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 	}
 	if f.Subscribed || f.Inbox {
 		conds = append(conds, "p.subscribed = 1")
+	}
+	if !f.PublishedSince.IsZero() {
+		conds = append(conds, "e.published_at >= "+addArg(formatTime(f.PublishedSince)))
 	}
 	if f.Inbox {
 		conds = append(conds, "(l.episode_id IS NULL OR (NOT l.played AND l.position_seconds <= 0))")

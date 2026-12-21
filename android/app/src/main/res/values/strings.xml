@@ -547,4 +547,14 @@
     <string name="speed_decrease">Ralentir de 0,1×</string>
     <string name="speed_increase">Accélérer de 0,1×</string>
     <string name="speed_reset">Rétablir à 1×</string>
+
+    <!-- Fenêtre récente de la boîte de réception -->
+    <string name="settings_inbox_window">Période de la boîte de réception</string>
+    <string name="inbox_window_7">7 jours</string>
+    <string name="inbox_window_14">14 jours</string>
+    <string name="inbox_window_21">3 semaines</string>
+    <string name="inbox_window_30">30 jours</string>
+    <string name="inbox_window_90">90 jours</string>
+    <string name="inbox_window_all">Tous les épisodes</string>
+    <string name="inbox_action_failed">Action impossible : vérifie que le serveur est à jour.</string>
 </resources>

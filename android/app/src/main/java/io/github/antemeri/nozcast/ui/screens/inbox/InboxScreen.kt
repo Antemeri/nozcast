@@ -65,7 +65,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.Playlist
+import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.ui.components.ActionIcon
+import io.github.antemeri.nozcast.ui.components.ChoiceOption
+import io.github.antemeri.nozcast.ui.components.ChoiceSheet
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
 import io.github.antemeri.nozcast.ui.components.ErrorBanner
@@ -95,6 +98,7 @@ fun InboxScreen(
     onChooseTab: (InboxTab) -> Unit,
     onChooseTargetPlaylist: (Long) -> Unit,
     onCreateTargetPlaylist: (String) -> Unit,
+    onChooseWindowDays: (Int) -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onPlay: (EpisodeUi) -> Unit,
@@ -107,21 +111,25 @@ fun InboxScreen(
 ) {
     var cardMode by rememberSaveable { mutableStateOf(true) }
     var pickingTarget by rememberSaveable { mutableStateOf(false) }
+    var pickingWindow by rememberSaveable { mutableStateOf(false) }
     var confirmingDismissAll by rememberSaveable { mutableStateOf(false) }
     val activePlaylist = remember(playlists, targetPlaylistId) {
         playlists.firstOrNull { it.id == targetPlaylistId }
     }
     val targetLabel = activePlaylist?.name ?: stringResource(R.string.triage_target_queue)
+    val windowLabel = inboxDaysLabel(state.sinceDays)
 
     if (state.tab == InboxTab.ToTriage && cardMode) {
         TinderInboxLayout(
             state = state,
             targetLabel = targetLabel,
+            windowLabel = windowLabel,
             contentPadding = contentPadding,
             onBack = onBack,
             onChooseTab = onChooseTab,
             onToggleMode = { cardMode = false },
             onPickTarget = { pickingTarget = true },
+            onPickWindow = { pickingWindow = true },
             onAskDismissAll = { confirmingDismissAll = true },
             onRefresh = onRefresh,
             onPlay = onPlay,
@@ -134,11 +142,13 @@ fun InboxScreen(
         ListInboxLayout(
             state = state,
             targetLabel = targetLabel,
+            windowLabel = windowLabel,
             contentPadding = contentPadding,
             onBack = onBack,
             onChooseTab = onChooseTab,
             onToggleMode = if (state.tab == InboxTab.ToTriage) { { cardMode = true } } else null,
             onPickTarget = if (state.tab == InboxTab.ToTriage) { { pickingTarget = true } } else null,
+            onPickWindow = if (state.tab == InboxTab.ToTriage) { { pickingWindow = true } } else null,
             onAskDismissAll = if (state.tab == InboxTab.ToTriage && state.episodes.isNotEmpty()) {
                 { confirmingDismissAll = true }
             } else null,
@@ -160,6 +170,18 @@ fun InboxScreen(
             onSelect = { id -> onChooseTargetPlaylist(id); pickingTarget = false },
             onCreateAndSelect = { name -> onCreateTargetPlaylist(name); pickingTarget = false },
             onDismiss = { pickingTarget = false },
+        )
+    }
+
+    if (pickingWindow) {
+        ChoiceSheet(
+            title = stringResource(R.string.settings_inbox_window),
+            options = AppSettings.INBOX_DAYS_CHOICES.map { days ->
+                ChoiceOption(days, inboxDaysLabel(days))
+            },
+            selected = state.sinceDays,
+            onSelect = { days -> onChooseWindowDays(days); pickingWindow = false },
+            onDismiss = { pickingWindow = false },
         )
     }
 
@@ -192,14 +214,28 @@ fun InboxScreen(
 }
 
 @Composable
+private fun inboxDaysLabel(days: Int): String = stringResource(
+    when (days) {
+        7 -> R.string.inbox_window_7
+        14 -> R.string.inbox_window_14
+        21 -> R.string.inbox_window_21
+        30 -> R.string.inbox_window_30
+        90 -> R.string.inbox_window_90
+        else -> R.string.inbox_window_all
+    }
+)
+
+@Composable
 private fun InboxHeader(
     state: InboxUiState,
     targetLabel: String,
+    windowLabel: String,
     cardMode: Boolean,
     onBack: () -> Unit,
     onChooseTab: (InboxTab) -> Unit,
     onToggleMode: (() -> Unit)?,
     onPickTarget: (() -> Unit)?,
+    onPickWindow: (() -> Unit)?,
     onAskDismissAll: (() -> Unit)?,
 ) {
     Column(
@@ -252,23 +288,42 @@ private fun InboxHeader(
                 )
             }
         }
-        if (onPickTarget != null) {
+        if (onPickTarget != null || onPickWindow != null) {
             Row(
                 Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Surface(
-                    onClick = onPickTarget,
-                    shape = bubbleShape(14.dp, 5.dp),
-                    color = NozcastColors.SageContainer.copy(alpha = 0.7f),
-                ) {
-                    Text(
-                        stringResource(R.string.triage_target_chip, targetLabel),
-                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NozcastColors.OnSageContainer,
-                    )
+                if (onPickTarget != null) {
+                    Surface(
+                        onClick = onPickTarget,
+                        shape = bubbleShape(14.dp, 5.dp),
+                        color = NozcastColors.SageContainer.copy(alpha = 0.7f),
+                    ) {
+                        Text(
+                            stringResource(R.string.triage_target_chip, targetLabel),
+                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NozcastColors.OnSageContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (onPickWindow != null) {
+                    Surface(
+                        onClick = onPickWindow,
+                        shape = bubbleShape(14.dp, 5.dp),
+                        color = NozcastColors.SurfaceHigh,
+                    ) {
+                        Text(
+                            windowLabel,
+                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NozcastColors.TextSecondary,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -279,11 +334,13 @@ private fun InboxHeader(
 private fun TinderInboxLayout(
     state: InboxUiState,
     targetLabel: String,
+    windowLabel: String,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onChooseTab: (InboxTab) -> Unit,
     onToggleMode: () -> Unit,
     onPickTarget: () -> Unit,
+    onPickWindow: () -> Unit,
     onAskDismissAll: () -> Unit,
     onRefresh: () -> Unit,
     onPlay: (EpisodeUi) -> Unit,
@@ -306,11 +363,13 @@ private fun TinderInboxLayout(
         InboxHeader(
             state = state,
             targetLabel = targetLabel,
+            windowLabel = windowLabel,
             cardMode = true,
             onBack = onBack,
             onChooseTab = onChooseTab,
             onToggleMode = onToggleMode,
             onPickTarget = onPickTarget,
+            onPickWindow = onPickWindow,
             onAskDismissAll = if (state.episodes.isNotEmpty()) onAskDismissAll else null,
         )
 
@@ -617,11 +676,13 @@ private fun TriageRoundButton(
 private fun ListInboxLayout(
     state: InboxUiState,
     targetLabel: String,
+    windowLabel: String,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onChooseTab: (InboxTab) -> Unit,
     onToggleMode: (() -> Unit)?,
     onPickTarget: (() -> Unit)?,
+    onPickWindow: (() -> Unit)?,
     onAskDismissAll: (() -> Unit)?,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
@@ -650,11 +711,13 @@ private fun ListInboxLayout(
                 InboxHeader(
                     state = state,
                     targetLabel = targetLabel,
+                    windowLabel = windowLabel,
                     cardMode = false,
                     onBack = onBack,
                     onChooseTab = onChooseTab,
                     onToggleMode = onToggleMode,
                     onPickTarget = onPickTarget,
+                    onPickWindow = onPickWindow,
                     onAskDismissAll = onAskDismissAll,
                 )
             }

@@ -9,6 +9,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.R
@@ -16,6 +19,8 @@ import io.github.antemeri.nozcast.data.LoadError
 import io.github.antemeri.nozcast.data.NetworkMonitor
 import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
+import io.github.antemeri.nozcast.settings.AppSettings
+import io.github.antemeri.nozcast.settings.AppSettingsStore
 import io.github.antemeri.nozcast.ui.container
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
 import io.github.antemeri.nozcast.ui.model.toUi
@@ -28,6 +33,7 @@ enum class InboxTab(@StringRes val label: Int, val dismissed: Boolean) {
 @Immutable
 data class InboxUiState(
     val tab: InboxTab = InboxTab.ToTriage,
+    val sinceDays: Int = AppSettings().inboxDays,
     val episodes: List<EpisodeUi> = emptyList(),
     val total: Int = 0,
     val hasMore: Boolean = false,
@@ -38,16 +44,28 @@ data class InboxUiState(
 
 class InboxViewModel(
     private val repository: PodcastRepository,
+    private val settings: AppSettingsStore,
     network: NetworkMonitor,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(InboxUiState())
+    private val _state = MutableStateFlow(
+        InboxUiState(sinceDays = settings.state.value?.inboxDays ?: AppSettings().inboxDays)
+    )
     val state = _state.asStateFlow()
 
     private var job: Job? = null
     private var offset = 0
 
     init {
-        load(first = true)
+        viewModelScope.launch {
+            settings.state
+                .filterNotNull()
+                .map { it.inboxDays }
+                .distinctUntilChanged()
+                .collect { days ->
+                    _state.update { it.copy(sinceDays = days) }
+                    load(first = true)
+                }
+        }
         viewModelScope.launch {
             network.available.collect { if (_state.value.error != null) load(first = _state.value.episodes.isEmpty()) }
         }
@@ -83,15 +101,15 @@ class InboxViewModel(
         removeLocally(episode.id)
         viewModelScope.launch {
             val updated = loading(onError = {}) { repository.setDismissed(episode.id, dismissed) }
-            if (updated == null) load(first = true)
             onDone(updated != null)
         }
     }
 
-    /** Ignore d'un coup tous les épisodes en attente dans la boîte de réception. */
+    /** Ignore d'un coup tous les épisodes en attente dans la fenêtre courante de la boîte de réception. */
     fun dismissAll(onDone: (Int?) -> Unit = {}) {
+        val days = _state.value.sinceDays
         viewModelScope.launch {
-            val count = loading(onError = {}) { repository.dismissAllInbox() }
+            val count = loading(onError = {}) { repository.dismissAllInbox(sinceDays = days) }
             if (count != null) {
                 _state.update { it.copy(episodes = emptyList(), total = 0, hasMore = false, loading = false) }
             }
@@ -102,21 +120,34 @@ class InboxViewModel(
     private fun load(first: Boolean) {
         job?.cancel()
         val tab = _state.value.tab
+        val days = _state.value.sinceDays
         _state.update { it.copy(loading = true, error = null) }
         job = viewModelScope.launch {
-            val start = if (first) 0 else offset
+            // Dans « À trier », les épisodes triés sortent aussi de la boîte côté serveur :
+            // l'offset suivant correspond au nombre d'épisodes encore en mémoire.
+            val start = when {
+                first -> 0
+                tab == InboxTab.ToTriage -> _state.value.episodes.size
+                else -> offset
+            }
             val (server, page) = loading(onError = { err ->
                 _state.update { it.copy(loading = false, refreshing = false, error = err) }
             }) {
-                repository.inboxEpisodes(dismissed = tab.dismissed, offset = start, limit = PAGE_SIZE)
+                repository.inboxEpisodes(
+                    dismissed = tab.dismissed,
+                    sinceDays = days,
+                    offset = start,
+                    limit = PAGE_SIZE,
+                )
             } ?: return@launch
             offset = start + page.episodes.size
             _state.update { cur ->
                 val base = if (first) emptyList() else cur.episodes
+                val merged = (base + page.episodes.map { it.toUi(server) }).distinctBy { it.id }
                 cur.copy(
-                    episodes = (base + page.episodes.map { it.toUi(server) }).distinctBy { it.id },
+                    episodes = merged,
                     total = page.total,
-                    hasMore = page.episodes.isNotEmpty() && offset < page.total,
+                    hasMore = page.episodes.isNotEmpty() && merged.size < page.total,
                     loading = false,
                     refreshing = false,
                 )
@@ -128,7 +159,7 @@ class InboxViewModel(
         private const val PAGE_SIZE = 40
 
         val Factory = viewModelFactory {
-            initializer { container().run { InboxViewModel(podcasts, network) } }
+            initializer { container().run { InboxViewModel(podcasts, appSettings, network) } }
         }
     }
 }

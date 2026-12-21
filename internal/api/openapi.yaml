@@ -619,6 +619,10 @@ paths:
           in: query
           description: Only episodes from podcasts in this personal folder of the signed-in account
           schema: { type: integer, format: int64, minimum: 1 }
+        - name: since_days
+          in: query
+          description: When > 0, only episodes published within the last N days (0 means all time)
+          schema: { type: integer, minimum: 0, maximum: 3650 }
         - name: order
           in: query
           description: From newest to oldest, the reverse, or the last listened first
@@ -668,7 +672,13 @@ paths:
       summary: Dismiss all episodes currently waiting in the signed-in account's inbox
       description: |
         Marks every unplayed, non-queued, non-dismissed episode from subscribed podcasts as dismissed.
+        When `since_days` is > 0, only episodes published within the last N days are dismissed.
         Never affects listening history, listening statistics, or downloaded audio files.
+      parameters:
+        - name: since_days
+          in: query
+          description: When > 0, limit dismissal to episodes published within the last N days (0 means all)
+          schema: { type: integer, minimum: 0, maximum: 3650 }
       responses:
         "200":
           description: Number of episodes dismissed

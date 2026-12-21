@@ -106,4 +106,8 @@ func TestInboxTriageAndDismissedState(t *testing.T) {
 	if inbox["total"].(float64) != 0 {
 		t.Fatalf("inbox after dismiss-all = %v, want 0", inbox["total"])
 	}
+
+	// since_days validation rejects out-of-range values.
+	f.call("GET", "/episodes?inbox=true&since_days=-1", "", 400)
+	f.call("POST", "/episodes/inbox/dismiss-all?since_days=9999", "", 400)
 }

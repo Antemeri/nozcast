@@ -8,6 +8,13 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [server-v0.12.1] — 2026-12-21
+
+#### Added
+- **Configurable Inbox time window (`since_days`):** optional `since_days` query parameter on `GET /api/v1/episodes` and `POST /api/v1/episodes/inbox/dismiss-all` to focus inbox triage on recent episodes instead of full back-catalog archives. The web `/boite` page defaults to the last **3 weeks (21 days)** with quick period chips (`7d`, `14d`, `3w`, `30d`, `All`).
+
+---
+
 ### [server-v0.12.0] — 2026-12-21
 
 #### Added
@@ -75,6 +82,17 @@ The server and the Android app are versioned independently in this repository (`
 ---
 
 ## Android App
+
+### [android-v0.4.1] — 2026-12-21
+
+#### Added
+- **Configurable Inbox time window (default 3 weeks):** Inbox triage now focuses on the last **3 weeks (21 days)** by default instead of showing thousands of archived episodes. Configurable in *Settings → Library modules → Inbox time window* (`7 days`, `14 days`, `3 weeks`, `30 days`, `90 days`, `All episodes`) and directly from a chip in the Inbox header.
+
+#### Fixed
+- **Seamless paused cover art morphing:** expanding or collapsing the full-screen player while paused now flies the shared cover art directly to/from its `88%` settled size and `72%` desaturation — eliminating the `100% → 88%` shrink snap on open.
+- **Inbox pagination & error feedback:** fixed pagination offset when swiping through large decks so cards never skip or silently loop when an action fails.
+
+---
 
 ### [android-v0.4.0] — 2026-12-21
 

@@ -545,4 +545,14 @@
     <string name="speed_decrease">Decrease by 0.1×</string>
     <string name="speed_increase">Increase by 0.1×</string>
     <string name="speed_reset">Reset to 1×</string>
+
+    <!-- Inbox time window -->
+    <string name="settings_inbox_window">Inbox time window</string>
+    <string name="inbox_window_7">7 days</string>
+    <string name="inbox_window_14">14 days</string>
+    <string name="inbox_window_21">3 weeks</string>
+    <string name="inbox_window_30">30 days</string>
+    <string name="inbox_window_90">90 days</string>
+    <string name="inbox_window_all">All episodes</string>
+    <string name="inbox_action_failed">Action failed: make sure the server is up to date.</string>
 </resources>
