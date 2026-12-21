@@ -25,11 +25,11 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 
 ## Features
 
-- **Subscribe and download.** Add a podcast by its RSS address or import an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
+- **Subscribe and download.** Add a podcast by its RSS address or import/export an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
 - **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted unless you turn on a per-podcast "keep the N most recent" rule, which is off by default and asks for confirmation.
-- **Web player.** Stream or play your downloads, with resume, queue, sleep timer, speed per podcast, clickable description timestamps, chapters (Podcasting 2.0 and embedded MP3/MP4) and transcripts.
-- **Android app.** Synced listening position, queue, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, home screen widget, Android Auto and QR code login.
-- **Multi-account.** Each person has their own progress, queue, playlists and listening statistics, with admin and member roles.
+- **Web player.** Stream or play your downloads, with resume, queue, sleep timer, speed per podcast, configurable auto-completion, listening history, timestamped bookmarks, clickable description timestamps, chapters (Podcasting 2.0 and embedded MP3/MP4) and transcripts.
+- **Android app.** Chronological episode feed, favourite podcasts, listening history, timestamped bookmarks, synced progress & queue, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, home screen widget, Android Auto and QR code login.
+- **Multi-account.** Each person has their own progress, favorites, bookmarks, queue, playlists and listening statistics, with admin and member roles.
 - **Discover & full-text search.** SQLite FTS5 search across titles, descriptions and transcripts; search Apple Podcasts, fyyd and optionally Podcast Index; browse charts and preview a podcast before subscribing.
 - **Feed alerts & system health.** A warning, optional notification when a feed stops answering, and an admin system health / activity view.
 - **Audiobookshelf import.** Copy an existing podcast library instead of starting over.
@@ -74,7 +74,7 @@ docker compose up -d --build
 
 In the `.env` file (`deploy/.env` if you build), `NOZCAST_DATA` is a folder on a **local disk** (it holds the SQLite database, never put it on a network share) and `NOZCAST_DOWNLOADS` is where the episodes go. Both must exist, and be writable by `NOZCAST_USER`. The first time, create the admin account with `docker compose exec nozcast /nozcast password alice` (or open the server directly from your local network without a reverse proxy).
 
-Health check: `/healthz`. Backups, restore and updates are covered in the [operations guide](docs/operations.md).
+Health check: `/healthz`. Backups, restore and updates are covered in the [operations guide](docs/operations.md). Release history is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ### Settings
 

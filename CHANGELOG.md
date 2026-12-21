@@ -1,0 +1,100 @@
+# Changelog
+
+All notable changes to Nozcast are documented in this file.
+
+The server and the Android app are versioned independently in this repository (`server-v*` and `android-v*` tags).
+
+---
+
+## Server
+
+### [server-v0.11.0] — 2026-12-21
+
+#### Added
+- **Favorite podcasts (per account):** mark podcasts as favorites (`user_favorites`), view them at the top of the library, and filter the Home screen with the new **Favorites** tab (`/?liste=favoris`, `POST/DELETE /api/v1/podcasts/{id}/favorite`, `GET /api/v1/episodes?favorite=true`, `is_favorite` on `Podcast`).
+- **Timestamped bookmarks:** save timestamped notes (up to 280 characters, strictly per account) from the episode page or directly from the full-screen web player, with full REST API CRUD (`GET /api/v1/bookmarks`, `GET/POST /api/v1/episodes/{id}/bookmarks`, `DELETE /api/v1/bookmarks/{id}`).
+- **Listening history (`/historique`):** dedicated page with **In progress** and **Finished** tabs.
+- **Auto-completion threshold (per account):** episodes automatically mark as played at **95%** by default, capped to the last 2 minutes so long episodes are never cut short (`0 / 90 / 95 / 98%`, configurable in Settings and via `PATCH /api/v1/me/settings`, exposed on `GET /api/v1/me`).
+- **OPML 2.0 export:** export your library (original feeds or local Nozcast feeds) from Settings (`/reglages/opml`) or CLI (`nozcast export [--local] [file.opml]`).
+- **`subscribed=true` filter** on `GET /api/v1/episodes`.
+
+#### Performance
+- **SQLite optimization for 12,000+ episode libraries:** added 8 targeted indexes (`0021_performance_indexes.sql`), WAL/cache PRAGMA tuning (`synchronous=NORMAL`, 16 MiB page cache, in-memory temp store), dynamic SQL predicate building in `ListEpisodeViews`, and a 15,000-episode regression test (`internal/store/perf_test.go`). On 15,000 episodes: FTS5 search dropped from ~145 ms to ~3 ms, `keep_last` pruning from ~170 ms to ~6 ms, and listening history queries from ~31 ms to ~9 ms.
+
+---
+
+### [server-v0.10.0] — 2026-12-21
+
+#### Added
+- **Full-text search (SQLite FTS5):** search across episode titles, descriptions, and transcripts (`0017_fts_search.sql`) with matched excerpts and direct jump to transcript timecodes.
+- **Embedded audio chapters:** pure-Go extraction of ID3v2 (`CHAP`/`CTOC`) chapters from MP3 files and Nero/QuickTime (`chpl`/`tref`) chapters from MP4/M4A files, in addition to Podcasting 2.0 `<podcast:chapters>`.
+- **Clickable timestamps** in episode descriptions on the web interface (`04:12`, `1:12:30`, etc.).
+- **Additional podcast directories:** **fyyd** (enabled out of the box, no API key) and optional **Podcast Index** (`NOZCAST_PODCASTINDEX_KEY` / `NOZCAST_PODCASTINDEX_SECRET`) alongside Apple Podcasts.
+- **Listening statistics & disk usage (`/statistiques` & `GET /api/v1/stats`):** listening sessions (`0018_stats_activity.sql`), period filters (`7d`, `30d`, `year`, `all`), streaks, top podcasts, hourly/weekday distribution, and server storage overview for admins.
+- **System health & activity log (`/systeme`):** admin view for database integrity checks, on-demand backups, and filterable activity history.
+- **QR code login:** pure-Go SVG QR code shown when creating an API token in Settings for one-scan pairing with the Android app.
+
+#### Security & Reliability
+- Generalized SSRF protection (`feeds.PublicTransport` blocking private, loopback, link-local, CGNAT/Tailscale, and NAT64 ranges, plus redirect scheme validation) across the streaming relay, audio/cover downloader, remote image cache, and feed scheduler.
+- Strict separation between web session cookies (`AuthenticateSession`) and API Bearer tokens (`/api/v1/*`).
+- Revoking all API tokens on password reset, explicit `NOZCAST_TRUSTED_PROXIES` handling for `X-Forwarded-For`, PBKDF2 concurrency limiting, and stricter proxy header checks on initial setup (`/bienvenue`).
+- Hardened automatic deletion (`keep_last`) with transactional re-validation before file removal, safer `fetchPart` resume timer handling, `nozcast rebuild` respecting previously pruned episodes, bounded SQLite pool, and fixed WebVTT/SRT cue parser crash on malformed lines.
+- Pinned all GitHub Actions workflows by commit SHA and enabled `go test -race` in CI.
+
+---
+
+### [server-v0.9.0] — 2026-12-19
+
+#### Added
+- **Per-account playlists** (`0015_playlists.sql`, web UI and `/api/v1/playlists`).
+- **Feed preview before subscribing** when adding a podcast by RSS URL.
+- **Two home lists** (*Downloaded* and *All subscriptions*).
+- **Optional `keep_last` retention rule** per podcast (`0016_keep_last.sql`, disabled by default behind `NOZCAST_AUTO_DELETE=true`, with confirmation prompt and safeguards for queued, in-progress, playlist, and recent episodes).
+- Automated multi-arch Docker image publishing (`amd64` / `arm64`) to `ghcr.io/antemeri/nozcast`.
+
+---
+
+### [0.8.0] — 2026-12-18 (Initial public release)
+
+#### Added
+- Core self-hosted Go podcast server with pure-Go SQLite (WAL), embedded `html/template` + htmx bilingual UI (French / English), and minimal `scratch` Docker image.
+- Background feed checker (`ETag` / `Last-Modified`), resilient audio downloader (`.part` resume, SHA-256 verification, disk space guard, `.nozcast-downloads` mount marker), plain-folder storage, and `nozcast rebuild` recovery.
+- Multi-account authentication (admin & member roles, PBKDF2-SHA256, 30-day sessions, API tokens), web player with queue and sleep timer, streaming relay, local RSS feeds per podcast, Podcasting 2.0 chapters & transcripts, episode groups & seasons, Explore charts with preview, dead-feed alerts (`NOZCAST_NOTIFY_URL`), daily `VACUUM INTO` backups, Audiobookshelf read-only importer, and documented OpenAPI v1 contract.
+
+---
+
+## Android App
+
+### [android-v0.3.0] — 2026-12-21
+
+#### Added
+- **Chronological Home episode feed:** replaced the home new-episode pebbles with a clean vertical paginated feed with **Favourites**, **Downloaded**, and **Subscribed** filter chips, swipe actions, and direct playback.
+- **Favourite podcasts:** star toggle on podcast pages (for all accounts), dedicated *Favourites* section in Library, and priority placement on Home tiles.
+- **Timestamped bookmarks:** quick bookmark button with note dialog in the full-screen player, plus a Bookmarks section on episode pages (add, jump to timestamp, delete).
+- **Listening History screen:** **In progress** and **Finished** tabs accessible from Home and Library.
+- **Auto-complete threshold:** synced per-account setting in *Settings → Playback* (`Disabled / 90% / 95% / 98%`) and applied live in `ProgressRecorder`.
+
+---
+
+### [android-v0.2.0] — 2026-12-21
+
+#### Added
+- **Playlists** management (create, rename, delete, reorder, play all, add from episode menu).
+- **Explore charts** with country/category filters and episode/podcast preview before subscribing, plus **directory source picker** (Apple Podcasts, fyyd, Podcast Index).
+- **Listening statistics** screen in Settings (`7d`, `30d`, `year`, `all`).
+- **Clickable timestamps** in episode descriptions, **chapters** in the full-screen player (with thumbnails and links), **season filter**, in-podcast search, and episode **Share** button.
+- **Swipe gestures** on episode rows (queue / mark played) with smooth rubber-band damping and single haptic tick.
+- **Android Auto** (`MediaLibraryService`), **home screen player widget**, **QR code login** (`zxing-android-embedded`, no Google Play Services), per-podcast `keep_last` settings with HTTP 409 confirmation, bilingual FR/EN parity test, Fastlane metadata, and signed GitHub Releases compatible with **Obtainium**.
+
+#### Fixed
+- Reloaded account role and username when changing the API token on the same server.
+- Excluded Room database from Android Auto Backup to prevent ghost downloads on device restore.
+- Cleaned up `PlayerViewModel` and `PlaybackService` listener/coroutine lifecycles and hardened Keystore error handling in `TokenCipher`.
+
+---
+
+### [android-v0.1.0] — 2026-12-19
+
+#### Added
+- Initial public Android release (Kotlin & Jetpack Compose, `io.github.antemeri.nozcast`, French & English).
+- Encrypted API token storage (Android Keystore AES-GCM), offline downloads via WorkManager, Media3 background playback service, synced progress & queue, sleep timer (shake to extend, fade-out, auto-schedule), predictive back navigation, cover color tinting, and episode chapters & transcripts.
