@@ -23,6 +23,7 @@ import (
 	"github.com/Antemeri/nozcast/internal/directory"
 	"github.com/Antemeri/nozcast/internal/downloader"
 	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/library"
 	"github.com/Antemeri/nozcast/internal/localrss"
 	"github.com/Antemeri/nozcast/internal/notify"
@@ -152,6 +153,10 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 	downloads := downloader.New(db, files, logger, downloader.Options{
 		UserAgent: userAgent(), MinFreeBytes: cfg.MinFreeBytes,
 	})
+	if testLocalHTTP {
+		sched.WithClient(feeds.NewClient(userAgent()))
+		downloads.WithLocalClients()
+	}
 	sched.WithAutoDelete(cfg.AutoDelete)
 	if cfg.NotifyURL != "" {
 		sched.WithAlerts(time.Duration(cfg.FeedAlertDays)*24*time.Hour, notify.New(cfg.NotifyURL, userAgent()))
@@ -165,11 +170,15 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 	defer background.Wait()
 	defer stop() // runs before Wait: deferred calls go from last to first
 
-	accounts := auth.New(db)
+	accounts := auth.New(db).WithTrustedProxies(cfg.TrustedProxies)
 	lib := library.New(db, files, sched, library.Options{
 		PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, FeedAlertAfter: time.Duration(cfg.FeedAlertDays) * 24 * time.Hour,
 		MinFreeBytes: cfg.MinFreeBytes, StartedAt: time.Now(), ThumbDir: filepath.Join(cfg.DataDir, "thumbs"), UserAgent: userAgent(), Downloading: downloads.Active,
 	})
+	if testLocalHTTP {
+		lib.WithLocalClients()
+	}
+	defer lib.Close()
 	find := directory.New(userAgent()).WithCountries(strings.Split(cfg.ExploreCountries, ",")...).WithPodcastIndex(cfg.PodcastIndexKey, cfg.PodcastIndexSecret) // one for the web page and the API: they remember the same searches
 	handler, err := server.NewHandler(version, cfg.PublicURL, server.Routes{
 		LocalRSS: localrss.NewHandler(db, files, logger, cfg.PublicURL),

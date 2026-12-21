@@ -41,8 +41,12 @@ ON CONFLICT (episode_id) DO UPDATE SET url = excluded.url, type = excluded.type,
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, ErrEpisodeNotFound)
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrEpisodeNotFound
 	}
 	var title, desc string
 	if err := tx.QueryRowContext(ctx, "SELECT title, description FROM episodes WHERE id = ?", episodeID).Scan(&title, &desc); err != nil {
@@ -59,8 +63,12 @@ func (s *Store) saveFetched(ctx context.Context, episodeID int64, f Fetched, que
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, ErrEpisodeNotFound)
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrEpisodeNotFound
 	}
 	return nil
 }

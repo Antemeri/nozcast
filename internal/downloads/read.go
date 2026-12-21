@@ -23,12 +23,13 @@ type StoredPodcast struct {
 
 // StoredEpisode is an episode with its files.
 type StoredEpisode struct {
-	Episode      store.Episode
-	BasePath     string
-	AudioPath    string // empty without audio
-	Size         int64
-	SHA256       string
-	DownloadedAt time.Time
+	Episode        store.Episode
+	BasePath       string
+	AudioPath      string // empty without audio
+	Size           int64
+	SHA256         string
+	DownloadedAt   time.Time
+	AudioRemovedAt *time.Time // non-nil when the audio was intentionally purged by keep_last
 }
 
 // Read returns what the downloads folder holds, without the help of a database. What
@@ -97,19 +98,28 @@ func (a *Folder) readEpisodes(dir string) (episodes []StoredEpisode, problems []
 			problems = append(problems, fmt.Errorf("%s: not the metadata of an episode", file))
 			continue
 		}
-		e := StoredEpisode{BasePath: filepath.Join(dir, base), Episode: store.Episode{
+		e := StoredEpisode{BasePath: filepath.Join(dir, base), AudioRemovedAt: meta.AudioRemovedAt, Episode: store.Episode{
 			Identity: meta.Identity, GUID: meta.GUID, Title: meta.Title, PublishedAt: meta.PublishedAt, Description: meta.Description,
 			Link: meta.Link, DurationSeconds: meta.DurationSeconds, Type: meta.Type, Season: meta.Season, Number: meta.Number,
 			EnclosureURL: meta.AudioURL, ImageURL: meta.ImageURL,
 		}}
 		if meta.Audio != nil {
-			path := filepath.Join(dir, filepath.Base(meta.Audio.File))
-			if exists, err := a.exists(path); err != nil {
-				return nil, nil, err
-			} else if exists {
-				e.AudioPath, e.Size, e.SHA256, e.DownloadedAt = path, meta.Audio.Size, meta.Audio.SHA256, meta.Audio.DownloadedAt
+			name := filepath.Base(meta.Audio.File)
+			if name == "" || name == "." || name == ".." {
+				problems = append(problems, fmt.Errorf("%s: invalid audio file name", file))
 			} else {
-				problems = append(problems, fmt.Errorf("%s: audio file missing", path))
+				path := filepath.Join(dir, name)
+				info, err := os.Stat(a.Path(path))
+				switch {
+				case err == nil && info.Mode().IsRegular():
+					e.AudioPath, e.Size, e.SHA256, e.DownloadedAt = path, meta.Audio.Size, meta.Audio.SHA256, meta.Audio.DownloadedAt
+				case errors.Is(err, fs.ErrNotExist):
+					problems = append(problems, fmt.Errorf("%s: audio file missing", path))
+				case err == nil:
+					problems = append(problems, fmt.Errorf("%s: not a regular audio file", path))
+				default:
+					return nil, nil, err
+				}
 			}
 		}
 		episodes = append(episodes, e)

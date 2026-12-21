@@ -78,6 +78,26 @@ func TestRebuildFromTheDownloadsFolder(t *testing.T) {
 	}
 }
 
+func TestRebuildDoesNotRequeuePurgedEpisodes(t *testing.T) {
+	files := downloaded(t).Files
+	// Purge episode 1 via RemoveAudio so its metadata records AudioRemovedAt.
+	if err := files.RemoveAudio("pod-2/2026/2026-12-16 - Épisode 1", "pod-2/2026/2026-12-16 - Épisode 1.mp3", day); err != nil {
+		t.Fatal(err)
+	}
+	db := emptyStore(t)
+	res, err := Rebuild(t.Context(), db, files, day)
+	if err != nil || res.Downloaded != 1 || len(res.Problems) != 0 {
+		t.Fatalf("Rebuild() = %+v, %v", res, err)
+	}
+	episodes, _, err := db.ListEpisodeViews(t.Context(), store.EpisodeFilter{})
+	check(t, err)
+	for _, e := range episodes {
+		if e.Episode.Identity == "1" && e.State != store.StateMissing {
+			t.Errorf("purged episode 1 state = %s, want missing (not pending)", e.State)
+		}
+	}
+}
+
 func TestRebuildReportsWhatItCannotRead(t *testing.T) {
 	l := downloaded(t)
 	write(t, l, "pod-2/2026/casse.json", []byte("{"))

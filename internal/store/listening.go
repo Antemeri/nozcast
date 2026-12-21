@@ -119,8 +119,12 @@ ON CONFLICT (user_id, episode_id) DO UPDATE SET place = excluded.place`, episode
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, ErrEpisodeNotFound)
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrEpisodeNotFound
 	}
 	return nil
 }

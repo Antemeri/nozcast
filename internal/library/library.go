@@ -78,6 +78,21 @@ func New(db *store.Store, files *downloads.Folder, sched *scheduler.Scheduler, o
 	}
 }
 
+// Close stops background remote image fetches started by this Library.
+func (l *Library) Close() {
+	if l.remote != nil {
+		l.remote.Close()
+	}
+}
+
+// WithLocalClients relaxes SSRF filtering on outbound HTTP clients (for tests using httptest.NewServer).
+func (l *Library) WithLocalClients() *Library {
+	l.stream = l.stream.WithTransport(http.DefaultTransport)
+	l.remote.client = feeds.NewClient(l.UserAgent).WithLimit(maxRemoteImage)
+	l.extras.client = feeds.NewClient(l.UserAgent).WithLimit(maxExtraBytes)
+	return l
+}
+
 // Podcast is a podcast with its counts.
 type Podcast struct {
 	store.Podcast

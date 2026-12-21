@@ -40,12 +40,18 @@ func NewClient(userAgent string) *Client {
 // files whose address comes from a feed, which the person who added it did not
 // choose. It does not use a proxy.
 func (c *Client) PublicOnly() *Client {
+	strict := *c
+	strict.http = &http.Client{Timeout: fetchTimeout, Transport: PublicTransport()}
+	return &strict
+}
+
+// PublicTransport returns an HTTP transport that never uses a proxy and refuses
+// to connect to this machine or any private, link-local, CGNAT or reserved network.
+func PublicTransport() *http.Transport {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
-	transport.DialContext = (&net.Dialer{Timeout: 30 * time.Second, Control: refuseLocal}).DialContext
-	strict := *c
-	strict.http = &http.Client{Timeout: fetchTimeout, Transport: transport}
-	return &strict
+	transport.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Control: RefuseLocal}).DialContext
+	return transport
 }
 
 var nonPublicPrefixes = []netip.Prefix{
@@ -62,8 +68,8 @@ var nonPublicPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("2001:db8::/32"),   // documentation
 }
 
-// refuseLocal is the Control of a dialer, called with the address about to be connected to.
-func refuseLocal(_, address string, _ syscall.RawConn) error {
+// RefuseLocal is the Control of a dialer, called with the address about to be connected to.
+func RefuseLocal(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
 		return err
@@ -137,6 +143,9 @@ func (c *Client) FetchIfChanged(ctx context.Context, feedURL string, known Valid
 	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
 		if len(via) >= maxRedirects {
 			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		}
+		if next.URL.Scheme != "http" && next.URL.Scheme != "https" {
+			return errors.New("redirect to non-http(s) URL")
 		}
 		code := next.Response.StatusCode // the response that caused this redirect
 		permanent = permanent && (code == http.StatusMovedPermanently || code == http.StatusPermanentRedirect)

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
@@ -67,7 +68,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := files.Mark(); err != nil {
 		t.Fatal(err)
 	}
-	f.Scheduler = New(db, files, slog.New(slog.NewTextHandler(&f.log, nil)), "test", time.Hour)
+	f.Scheduler = New(db, files, slog.New(slog.NewTextHandler(&f.log, nil)), "test", time.Hour).WithClient(feeds.NewClient("test"))
 	f.now = func() time.Time { return f.clock }
 	return f
 }

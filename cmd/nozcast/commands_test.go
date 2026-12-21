@@ -17,6 +17,12 @@ import (
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
+// TestMain allows httptest.NewServer on loopback for CLI and server integration tests.
+func TestMain(m *testing.M) {
+	testLocalHTTP = true
+	os.Exit(m.Run())
+}
+
 // nozcast runs a command and returns what it wrote.
 func nozcast(t *testing.T, env func(string) string, args ...string) (stdout, stderr string, err error) {
 	t.Helper()

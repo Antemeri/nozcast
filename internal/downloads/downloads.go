@@ -264,6 +264,9 @@ func (a *Folder) WriteEpisode(base string, e store.Episode, audio *AudioFile, im
 	})
 }
 
+// ErrMetadata indicates that the audio file was deleted, but its JSON metadata file could not be updated.
+var ErrMetadata = errors.New("episode metadata not updated")
+
 // RemoveAudio deletes the audio file of an episode, the one rule of a podcast that keeps only its most recent
 // copies decided on, and nothing else: the metadata, the cover and the snapshots of the feed stay. The metadata
 // says that the audio is gone and when. It refuses any path that is not base plus an audio extension, so that
@@ -283,14 +286,17 @@ func (a *Folder) RemoveAudio(base, audio string, now time.Time) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil // nothing was written about it
 	} else if err != nil {
-		return err
+		return fmt.Errorf("%w: %v", ErrMetadata, err)
 	}
 	if err := json.Unmarshal(raw, &meta); err != nil {
-		return fmt.Errorf("metadata of %s: %w", base, err)
+		return fmt.Errorf("%w: metadata of %s: %v", ErrMetadata, base, err)
 	}
 	removed := now.UTC().Truncate(time.Second)
 	meta.Audio, meta.AudioRemovedAt = nil, &removed
-	return a.writeJSON(base+".json", meta)
+	if err := a.writeJSON(base+".json", meta); err != nil {
+		return fmt.Errorf("%w: %v", ErrMetadata, err)
+	}
+	return nil
 }
 
 // FindAudio returns the audio file downloaded under base, or "".

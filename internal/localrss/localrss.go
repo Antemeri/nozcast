@@ -70,6 +70,8 @@ func (h *handler) feed(w http.ResponseWriter, r *http.Request, p store.Podcast) 
 	}
 	h.log.Debug("local feed requested", "podcast", p.Slug, "client", r.RemoteAddr)
 	w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(body)))
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body)) // answers 304 when the ETag matches
 	return nil

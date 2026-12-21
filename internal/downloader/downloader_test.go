@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
@@ -159,6 +160,9 @@ func newUnqueuedFixture(t *testing.T, n int) *fixture {
 		t.Fatal(err)
 	}
 	f.d = New(f.db, f.files, slog.New(slog.DiscardHandler), Options{UserAgent: "Nozcast/test", MinFreeBytes: 1000})
+	// Local test server runs on 127.0.0.1, which the production client refuses.
+	f.d.audio = &http.Client{CheckRedirect: checkAudioRedirect}
+	f.d.images = feeds.NewClient("Nozcast/test")
 	f.d.now = func() time.Time { return f.now }
 	f.d.freeBytes = func() (int64, error) { return 1 << 40, nil }
 	return f

@@ -73,8 +73,12 @@ func (s *Store) CreatePlaylist(ctx context.Context, name string) (Playlist, erro
 		return Playlist{}, err
 	}
 	defer tx.Rollback()
-	if used, err := nameInUse(ctx, tx, user, name, 0); err != nil || used {
-		return Playlist{}, errors.Join(err, ErrPlaylistName)
+	used, err := nameInUse(ctx, tx, user, name, 0)
+	if err != nil {
+		return Playlist{}, err
+	}
+	if used {
+		return Playlist{}, ErrPlaylistName
 	}
 	now := time.Now()
 	res, err := tx.ExecContext(ctx, "INSERT INTO playlists (user_id, name, created_at) VALUES (?, ?, ?)", user, name, formatTime(now))
@@ -164,8 +168,12 @@ func (s *Store) RenamePlaylist(ctx context.Context, id int64, name string) error
 	if err != nil {
 		return err
 	}
-	if used, err := nameInUse(ctx, tx, user, name, id); err != nil || used {
-		return errors.Join(err, ErrPlaylistName)
+	used, err := nameInUse(ctx, tx, user, name, id)
+	if err != nil {
+		return err
+	}
+	if used {
+		return ErrPlaylistName
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE playlists SET name = ? WHERE id = ?", name, id); err != nil {
 		return err
@@ -183,8 +191,12 @@ func (s *Store) DeletePlaylist(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, ErrPlaylistNotFound)
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrPlaylistNotFound
 	}
 	return nil
 }

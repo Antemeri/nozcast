@@ -19,6 +19,11 @@ import (
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
+const (
+	maxAudioBytes   int64 = 4 << 30  // 4 GiB hard cap against unbounded chunked responses
+	checkSpaceEvery int64 = 16 << 20 // re-check free disk space every 16 MiB written
+)
+
 var errStalled = errors.New("no data received for too long")
 
 // fetchAudio downloads the audio file of an episode and returns its path in the downloads
@@ -49,14 +54,20 @@ func (d *Downloader) fetchAudio(ctx context.Context, e store.Episode, base strin
 // the host proves that the file has not changed. Feeds often announce a wrong
 // length, so only the one given by the host counts.
 func (d *Downloader) fetchPart(ctx context.Context, audioURL, base string) (contentType string, err error) {
+	u, err := url.Parse(audioURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", errors.New("not a valid audio URL")
+	}
 	part, validatorFile := d.files.Path(base+downloads.PartSuffix), d.files.Path(base+downloads.ValidatorSuffix)
 	offset, validator, err := resumePoint(part, validatorFile)
 	if err != nil {
 		return "", err
 	}
 
+	// Keep the parent context so a recursive restart creates a fresh idle timer instead of nesting under an old one.
+	parentCtx := ctx
 	// The timer cancels the request when no data comes in; each read restarts it.
-	ctx, cancel := context.WithCancelCause(ctx)
+	ctx, cancel := context.WithCancelCause(parentCtx)
 	defer cancel(nil)
 	idle := time.AfterFunc(d.idleTimeout, func() { cancel(errStalled) })
 	defer idle.Stop()
@@ -67,7 +78,7 @@ func (d *Downloader) fetchPart(ctx context.Context, audioURL, base string) (cont
 		return feeds.HideURL(err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, audioURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return "", errors.New("not a valid audio URL")
 	}
@@ -96,12 +107,17 @@ func (d *Downloader) fetchPart(ctx context.Context, audioURL, base string) (cont
 	case offset > 0 && (resp.StatusCode == http.StatusPartialContent || resp.StatusCode == http.StatusRequestedRangeNotSatisfiable):
 		// The host resumes something else: start over, without a part file this time.
 		resp.Body.Close()
+		idle.Stop()
+		cancel(nil)
 		if err := d.discardPart(base); err != nil {
 			return "", err
 		}
-		return d.fetchPart(ctx, audioURL, base)
+		return d.fetchPart(parentCtx, audioURL, base)
 	default:
 		return "", fmt.Errorf("unexpected HTTP status %s", resp.Status)
+	}
+	if offset+max(resp.ContentLength, 0) > maxAudioBytes {
+		return "", fmt.Errorf("audio file larger than %d bytes", maxAudioBytes)
 	}
 	if err := d.checkSpace(max(resp.ContentLength, 0)); err != nil {
 		return "", err
@@ -116,9 +132,24 @@ func (d *Downloader) fetchPart(ctx context.Context, audioURL, base string) (cont
 	if err := os.WriteFile(validatorFile, []byte(validatorOf(resp.Header)), 0o644); err != nil {
 		return "", err
 	}
+	remaining := maxAudioBytes - offset
+	var totalRead, nextSpaceCheck int64
+	nextSpaceCheck = checkSpaceEvery
 	written, err := io.Copy(f, readerFunc(func(p []byte) (int, error) {
 		n, err := resp.Body.Read(p)
-		idle.Reset(d.idleTimeout)
+		if n > 0 {
+			idle.Reset(d.idleTimeout)
+			totalRead += int64(n)
+			if totalRead > remaining {
+				return n, fmt.Errorf("audio file larger than %d bytes", maxAudioBytes)
+			}
+			if totalRead >= nextSpaceCheck {
+				nextSpaceCheck = totalRead + checkSpaceEvery
+				if spaceErr := d.checkSpace(0); spaceErr != nil {
+					return n, spaceErr
+				}
+			}
+		}
 		return n, err
 	}))
 	if err != nil {

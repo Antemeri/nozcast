@@ -244,7 +244,7 @@ func (w *web) explain(r *http.Request, err error) (status int, text string) {
 		return http.StatusForbidden, tr.T("err.disabled")
 	case errors.Is(err, auth.ErrTooManyAttempts):
 		return http.StatusForbidden, tr.T("err.too_many_attempts")
-	case errors.Is(err, auth.ErrWeakPassword):
+	case errors.Is(err, auth.ErrWeakPassword), errors.Is(err, auth.ErrPasswordTooLong):
 		return http.StatusForbidden, tr.T("err.weak_password", auth.MinPasswordLength)
 	case errors.Is(err, auth.ErrNoName):
 		return http.StatusForbidden, tr.T("err.no_name")
@@ -260,10 +260,10 @@ func (w *web) explain(r *http.Request, err error) (status int, text string) {
 	return http.StatusInternalServerError, tr.T("err.server")
 }
 
-// private lets only a logged-in user through, and makes the request act for them.
+// private lets only a logged-in web session through, and makes the request act for them.
 func (w *web) private(next http.HandlerFunc) http.HandlerFunc {
 	return func(rw http.ResponseWriter, r *http.Request) {
-		user, allowed, err := w.auth.Authenticate(rw, r)
+		user, allowed, err := w.auth.AuthenticateSession(rw, r)
 		if err != nil {
 			w.showError(rw, r, err)
 			return
@@ -348,7 +348,7 @@ func (w *web) answer(rw http.ResponseWriter, r *http.Request, to, message string
 		f.Error = true
 	}
 	if f.Text != "" {
-		setFlash(rw, f)
+		setFlash(rw, r, f)
 	}
 	http.Redirect(rw, r, to, http.StatusSeeOther)
 }
@@ -370,14 +370,17 @@ type flash struct {
 
 const flashCookie = "nozcast_message"
 
-func setFlash(rw http.ResponseWriter, f flash) {
+func setFlash(rw http.ResponseWriter, r *http.Request, f flash) {
 	kind := "i"
 	if f.Error {
 		kind = "e"
 	}
 	text := []rune(f.Text)
 	value := base64.RawURLEncoding.EncodeToString([]byte(kind + string(text[:min(len(text), 500)])))
-	http.SetCookie(rw, &http.Cookie{Name: flashCookie, Value: value, Path: "/", MaxAge: 60, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(rw, &http.Cookie{
+		Name: flashCookie, Value: value, Path: "/", MaxAge: 60,
+		HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func takeFlash(rw http.ResponseWriter, r *http.Request) flash {
@@ -396,8 +399,16 @@ func takeFlash(rw http.ResponseWriter, r *http.Request) flash {
 func (w *web) render(rw http.ResponseWriter, r *http.Request, status int, p page) {
 	p.Assets, p.Version, p.Flash = w.assets, w.version, takeFlash(rw, r)
 	if p.template != "login" && p.template != "setup" {
-		// An error page must be shown even when this fails.
-		if user, allowed, err := w.auth.Authenticate(rw, r); err == nil && allowed {
+		// Reuse the authenticated user from context when available; fall back to cookie-only auth on error pages.
+		user, allowed := auth.UserFrom(r.Context())
+		if !allowed {
+			var err error
+			user, allowed, err = w.auth.AuthenticateSession(rw, r)
+			if err != nil {
+				allowed = false
+			}
+		}
+		if allowed {
 			p.User, p.Admin = user.Name, user.Admin
 			if user.Language != "" {
 				r = r.WithContext(withLanguage(r.Context(), user.Language))

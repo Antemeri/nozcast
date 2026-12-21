@@ -31,8 +31,10 @@ const (
 	MinPasswordLength = 10
 	maxPasswordLength = 1000
 
-	maxFailures   = 8 // failed logins of a client within failureWindow
-	failureWindow = 15 * time.Minute
+	maxFailures        = 8  // failed logins of a client IP within failureWindow
+	maxAccountFailures = 20 // failed logins of an account across all IPs within failureWindow
+	failureWindow      = 15 * time.Minute
+	maxConcurrentKDF   = 4 // concurrent PBKDF2 checks allowed at once
 )
 
 // The errors of this package are shown to the user by the web interface, which
@@ -41,6 +43,7 @@ var (
 	ErrBadCredentials  = errors.New("wrong name or password")
 	ErrTooManyAttempts = errors.New("too many attempts, try again in a few minutes")
 	ErrWeakPassword    = fmt.Errorf("the password must have at least %d characters", MinPasswordLength)
+	ErrPasswordTooLong = errors.New("the password is too long")
 	ErrNoName          = errors.New("a name is needed")
 	ErrNameTaken       = errors.New("this name is already taken")
 	ErrDisabled        = errors.New("this account is disabled")
@@ -49,11 +52,14 @@ var (
 
 // Service checks who makes a request.
 type Service struct {
-	db  *store.Store
-	now func() time.Time // replaced by the tests
+	db             *store.Store
+	now            func() time.Time // replaced by the tests
+	trustedProxies []netip.Prefix   // reverse proxies trusted to provide X-Forwarded-For
 
-	mu       sync.Mutex // protects failures, and keeps one login check at a time
-	failures map[string][]time.Time
+	mu              sync.Mutex // protects failures and accountFailures only (never held during PBKDF2)
+	failures        map[string][]time.Time
+	accountFailures map[string][]time.Time
+	kdfSlots        chan struct{} // bounds concurrent PBKDF2 work
 
 	dummyOnce sync.Once
 	dummy     string // a hash to check when the name is unknown, so that the time taken is the same
@@ -61,7 +67,24 @@ type Service struct {
 
 // New returns a Service.
 func New(db *store.Store) *Service {
-	return &Service{db: db, now: time.Now, failures: map[string][]time.Time{}}
+	return &Service{
+		db: db, now: time.Now,
+		failures:        map[string][]time.Time{},
+		accountFailures: map[string][]time.Time{},
+		kdfSlots:        make(chan struct{}, maxConcurrentKDF),
+	}
+}
+
+// WithTrustedProxies configures the reverse-proxy IP ranges whose X-Forwarded-For
+// headers are trusted when determining the client IP.
+func (s *Service) WithTrustedProxies(prefixes []netip.Prefix) *Service {
+	s.trustedProxies = prefixes
+	return s
+}
+
+// ClientIP returns the address of the client according to the trusted proxies configured on s.
+func (s *Service) ClientIP(r *http.Request) string {
+	return ClientIPFrom(r, s.trustedProxies)
 }
 
 // HasAccount tells whether there is an account: before the first one, the
@@ -118,24 +141,47 @@ func (s *Service) SetDisabled(ctx context.Context, id int64, disabled bool) erro
 
 // Login opens a session through w when the name and the password are right.
 func (s *Service) Login(w http.ResponseWriter, r *http.Request, name, password string) error {
-	ctx, client := r.Context(), ClientIP(r)
-	// One at a time: checking a password is expensive on purpose.
+	ctx, client := r.Context(), s.ClientIP(r)
+	accountKey := strings.ToLower(strings.TrimSpace(name))
+
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.mayTry(client) {
+	allowed := s.mayTryLocked(s.failures, client, maxFailures) &&
+		(accountKey == "" || s.mayTryLocked(s.accountFailures, accountKey, maxAccountFailures))
+	s.mu.Unlock()
+	if !allowed {
 		return ErrTooManyAttempts
 	}
+
 	user, hash, err := s.db.UserByName(ctx, name)
 	if errors.Is(err, store.ErrUserNotFound) {
 		hash = s.dummyHash() // checked all the same: the time taken does not tell whether the name exists
 	} else if err != nil {
 		return err
 	}
+
+	select {
+	case s.kdfSlots <- struct{}{}:
+		defer func() { <-s.kdfSlots }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+
 	if !checkPassword(hash, password) || user.ID == 0 {
-		s.failures[client] = append(s.failures[client], s.now())
+		s.mu.Lock()
+		now := s.now()
+		s.failures[client] = append(s.failures[client], now)
+		if accountKey != "" {
+			s.accountFailures[accountKey] = append(s.accountFailures[accountKey], now)
+		}
+		s.mu.Unlock()
 		return ErrBadCredentials
 	}
+	s.mu.Lock()
 	delete(s.failures, client)
+	if accountKey != "" {
+		delete(s.accountFailures, accountKey)
+	}
+	s.mu.Unlock()
 	if user.Disabled {
 		return ErrDisabled // only said to someone who knows the password
 	}
@@ -153,17 +199,19 @@ func (s *Service) dummyHash() string {
 	return s.dummy
 }
 
-// mayTry forgets the old failures and tells whether client has not failed too often.
-func (s *Service) mayTry(client string) bool {
-	for c, times := range s.failures {
-		for len(times) > 0 && s.now().Sub(times[0]) >= failureWindow {
+// mayTryLocked forgets old failures and tells whether key has not failed too often.
+// Caller must hold s.mu.
+func (s *Service) mayTryLocked(table map[string][]time.Time, key string, limit int) bool {
+	now := s.now()
+	for k, times := range table {
+		for len(times) > 0 && now.Sub(times[0]) >= failureWindow {
 			times = times[1:]
 		}
-		if s.failures[c] = times; len(times) == 0 {
-			delete(s.failures, c)
+		if table[k] = times; len(times) == 0 {
+			delete(table, k)
 		}
 	}
-	return len(s.failures[client]) < maxFailures
+	return len(table[key]) < limit
 }
 
 // newCookie returns a cookie kept to HTTPS if r came that way: the server is
@@ -175,12 +223,18 @@ func newCookie(r *http.Request, token string, maxAge int) *http.Cookie {
 	}
 }
 
-// Authenticate tells who makes a request: the user of its API token or of its
-// session, and false when there is none. It prolongs the session through w.
+// Authenticate tells who makes an API request: the user of its API token or of
+// its session, and false when there is none. It prolongs a session through w.
 func (s *Service) Authenticate(w http.ResponseWriter, r *http.Request) (store.User, bool, error) {
 	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 		return s.db.UseAPIToken(r.Context(), hashToken(token), s.now())
 	}
+	return s.AuthenticateSession(w, r)
+}
+
+// AuthenticateSession tells who makes a web request using only the session cookie
+// (never an API Bearer token). It prolongs the session through w.
+func (s *Service) AuthenticateSession(w http.ResponseWriter, r *http.Request) (store.User, bool, error) {
 	cookie, err := r.Cookie(cookieName)
 	if err != nil {
 		return store.User{}, false, nil // no cookie
@@ -219,18 +273,27 @@ func (s *Service) ChangePassword(r *http.Request, current, next string) error {
 	if id == 0 {
 		return store.ErrNoUser
 	}
+	client := s.ClientIP(r)
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	client := ClientIP(r)
-	if !s.mayTry(client) {
+	allowed := s.mayTryLocked(s.failures, client, maxFailures)
+	s.mu.Unlock()
+	if !allowed {
 		return ErrTooManyAttempts
 	}
 	hash, err := s.db.PasswordHash(r.Context(), id)
 	if err != nil {
 		return err
 	}
+	select {
+	case s.kdfSlots <- struct{}{}:
+		defer func() { <-s.kdfSlots }()
+	case <-r.Context().Done():
+		return r.Context().Err()
+	}
 	if !checkPassword(hash, current) {
+		s.mu.Lock()
 		s.failures[client] = append(s.failures[client], s.now())
+		s.mu.Unlock()
 		return ErrBadCredentials
 	}
 	if err := checkStrength(next); err != nil {
@@ -259,29 +322,68 @@ func (s *Service) CreateAPIToken(ctx context.Context, userID int64, name string)
 	return token, err
 }
 
-// ClientIP returns the address of the client. Behind a reverse proxy on a
-// private address, it is the last one of X-Forwarded-For: the proxy wrote it,
-// whereas the client may have invented the others.
+// ClientIP returns the peer address of r without trusting X-Forwarded-For.
+// Use Service.ClientIP or ClientIPFrom when reverse proxies are explicitly trusted.
 func ClientIP(r *http.Request) string {
+	return ClientIPFrom(r, nil)
+}
+
+// ClientIPFrom returns the client IP of r. X-Forwarded-For is only consulted when
+// r.RemoteAddr belongs to trusted; hops are walked right-to-left skipping trusted
+// proxies so multi-proxy chains cannot be spoofed by clients.
+func ClientIPFrom(r *http.Request, trusted []netip.Prefix) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
 	}
-	forwarded := r.Header.Values("X-Forwarded-For")
-	if len(forwarded) == 0 || !IsPrivate(host) {
+	if len(trusted) == 0 || !matchesAny(host, trusted) {
 		return host
 	}
-	parts := strings.Split(forwarded[len(forwarded)-1], ",")
-	if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
-		return last
+	forwarded := r.Header.Values("X-Forwarded-For")
+	if len(forwarded) == 0 {
+		return host
+	}
+	var hops []string
+	for _, h := range forwarded {
+		for _, part := range strings.Split(h, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				hops = append(hops, p)
+			}
+		}
+	}
+	for i := len(hops) - 1; i >= 0; i-- {
+		if !matchesAny(hops[i], trusted) {
+			return hops[i]
+		}
+	}
+	if len(hops) > 0 {
+		return hops[0]
 	}
 	return host
+}
+
+func matchesAny(ip string, prefixes []netip.Prefix) bool {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	for _, p := range prefixes {
+		if p.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 // IsPrivate tells whether an IP address belongs to this machine or to a local network.
 func IsPrivate(ip string) bool {
 	addr, err := netip.ParseAddr(ip)
-	return err == nil && (addr.Unmap().IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast())
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	return addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast()
 }
 
 // hashToken hides a random token. A plain hash is enough: there is nothing to guess.
@@ -295,7 +397,7 @@ func checkStrength(password string) error {
 		return ErrWeakPassword
 	}
 	if len(password) > maxPasswordLength {
-		return errors.New("le mot de passe est trop long")
+		return ErrPasswordTooLong
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ func newService(t *testing.T) (*Service, *time.Time) {
 	t.Cleanup(func() { db.Close() })
 	iterations = 10 // the real number would make the tests slow
 	t.Cleanup(func() { iterations = defaultIterations })
-	s := New(db)
+	s := New(db).WithTrustedProxies([]netip.Prefix{netip.MustParsePrefix("172.18.0.0/16")})
 	clock := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return clock }
 	return s, &clock
@@ -225,20 +226,44 @@ func TestAPITokens(t *testing.T) {
 }
 
 func TestClientIP(t *testing.T) {
-	for _, tt := range []struct{ remote, forwarded, want string }{
-		{"203.0.113.9:1", "", "203.0.113.9"},
-		{"172.18.0.2:1", "6.6.6.6, 203.0.113.9", "203.0.113.9"}, // only what the proxy added is sure
-		{"203.0.113.9:1", "6.6.6.6", "203.0.113.9"},             // not from a proxy of ours
-		{"192.168.1.20:1", "", "192.168.1.20"},
+	trusted := []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16"), netip.MustParsePrefix("10.0.0.0/8")}
+	for _, tt := range []struct {
+		remote, forwarded string
+		trusted           []netip.Prefix
+		want              string
+	}{
+		{"203.0.113.9:1", "", nil, "203.0.113.9"},
+		{"192.168.1.20:1", "6.6.6.6", nil, "192.168.1.20"}, // LAN client cannot spoof XFF without trusted proxies
+		{"172.18.0.2:1", "6.6.6.6, 203.0.113.9", trusted, "203.0.113.9"},
+		{"172.18.0.2:1", "6.6.6.6, 203.0.113.9, 10.0.0.5", trusted, "203.0.113.9"}, // multi-proxy skips trusted hops
+		{"203.0.113.9:1", "6.6.6.6", trusted, "203.0.113.9"},                       // not from a trusted proxy
+		{"192.168.1.20:1", "", trusted, "192.168.1.20"},
 	} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.RemoteAddr = tt.remote
 		if tt.forwarded != "" {
 			r.Header.Set("X-Forwarded-For", tt.forwarded)
 		}
-		if got := ClientIP(r); got != tt.want {
-			t.Errorf("ClientIP(%s, %q) = %q, want %q", tt.remote, tt.forwarded, got, tt.want)
+		if got := ClientIPFrom(r, tt.trusted); got != tt.want {
+			t.Errorf("ClientIPFrom(%s, %q) = %q, want %q", tt.remote, tt.forwarded, got, tt.want)
 		}
+	}
+	if !IsPrivate("::ffff:127.0.0.1") || !IsPrivate("::ffff:192.168.1.1") {
+		t.Error("IPv4-mapped IPv6 loopback/private must be detected as private")
+	}
+}
+
+func TestAuthenticateSessionRejectsBearerToken(t *testing.T) {
+	s, _ := setUp(t)
+	alice, _ := s.who(t, withCookie(s.mustLogin(t)))
+	token, err := s.CreateAPIToken(t.Context(), alice.ID, "Phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	if _, ok, err := s.AuthenticateSession(httptest.NewRecorder(), r); err != nil || ok {
+		t.Errorf("AuthenticateSession(Bearer) = %v, %v, want false", ok, err)
 	}
 }
 
@@ -327,12 +352,24 @@ func TestResettingAPasswordOnlyEndsThatUsersSessions(t *testing.T) {
 	s, _ := setUp(t)
 	bob := s.addMember(t, "bob")
 	alice, bobs := s.mustLogin(t), s.mustLoginAs(t, "bob")
+	aliceUser, _ := s.who(t, withCookie(alice))
+	aliceTok, err := s.CreateAPIToken(t.Context(), aliceUser.ID, "Alice phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bobTok, err := s.CreateAPIToken(t.Context(), bob.ID, "Bob phone")
+	if err != nil {
+		t.Fatal(err)
+	}
 	fresh, err := s.ResetPassword(t.Context(), bob.ID)
 	if err != nil || len(fresh) < 16 {
 		t.Fatalf("ResetPassword() = %q, %v", fresh, err)
 	}
-	if s.allows(t, withCookie(bobs)) || !s.allows(t, withCookie(alice)) {
-		t.Error("want bob's sessions ended and alice's kept")
+	if s.allows(t, withCookie(bobs)) || s.allows(t, withBearer(bobTok)) {
+		t.Error("want bob's sessions and API tokens ended")
+	}
+	if !s.allows(t, withCookie(alice)) || !s.allows(t, withBearer(aliceTok)) {
+		t.Error("want alice's sessions and API tokens kept")
 	}
 	if _, err := s.login("bob", fresh, "1.2.3.4"); err != nil {
 		t.Errorf("login with the new password: %v", err)

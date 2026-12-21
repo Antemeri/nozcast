@@ -38,7 +38,13 @@ type remoteImages struct {
 	limit  int64            // bytes the kept pictures may take
 	slots  chan struct{}    // limits the pictures asked for at the same time
 
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+	trimMu sync.Mutex
+
 	mu     sync.Mutex
+	closed bool
 	asking map[string]*asking   // by address, so that a picture is asked for once
 	failed map[string]time.Time // by address: when the host failed
 }
@@ -51,10 +57,21 @@ type asking struct {
 }
 
 func newRemoteImages(dir, userAgent string) *remoteImages {
+	ctx, cancel := context.WithCancel(context.Background())
 	return &remoteImages{
-		files: downloads.New(dir), client: feeds.NewClient(userAgent).WithLimit(maxRemoteImage), now: time.Now, limit: keptLimit,
-		slots: make(chan struct{}, remoteAtOnce), asking: map[string]*asking{}, failed: map[string]time.Time{},
+		files: downloads.New(dir), client: feeds.NewClient(userAgent).PublicOnly().WithLimit(maxRemoteImage),
+		now: time.Now, limit: keptLimit, slots: make(chan struct{}, remoteAtOnce),
+		ctx: ctx, cancel: cancel, asking: map[string]*asking{}, failed: map[string]time.Time{},
 	}
+}
+
+// Close stops background picture fetches and waits for in-flight ones to finish.
+func (r *remoteImages) Close() {
+	r.mu.Lock()
+	r.closed = true
+	r.mu.Unlock()
+	r.cancel()
+	r.wg.Wait()
 }
 
 // File returns the file, in the folder of the kept pictures, of the picture at address.
@@ -73,6 +90,10 @@ func (r *remoteImages) File(ctx context.Context, address string) (string, error)
 	}
 
 	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return keep(file)
+	}
 	if at, ok := r.failed[address]; ok && r.now().Sub(at) < retryAfter {
 		r.mu.Unlock()
 		return keep(file) // an old picture is better than none
@@ -87,7 +108,8 @@ func (r *remoteImages) File(ctx context.Context, address string) (string, error)
 		call = &asking{done: make(chan struct{})}
 		r.asking[address] = call
 		// Whoever asked first may leave before the answer comes, and the others wait for it.
-		go r.ask(context.WithoutCancel(ctx), address, base, call)
+		r.wg.Add(1)
+		go r.ask(r.ctx, address, base, call)
 	}
 	r.mu.Unlock()
 
@@ -116,18 +138,25 @@ func (r *remoteImages) stale(file string) bool {
 }
 
 func (r *remoteImages) ask(ctx context.Context, address, base string, call *asking) {
-	ctx, cancel := context.WithTimeout(ctx, remoteTimeout)
-	defer cancel()
-	r.slots <- struct{}{}
-	call.file, call.err = r.fetch(ctx, address, base)
-	<-r.slots
+	defer r.wg.Done()
+	select {
+	case r.slots <- struct{}{}:
+		fetchCtx, cancel := context.WithTimeout(ctx, remoteTimeout)
+		call.file, call.err = r.fetch(fetchCtx, address, base)
+		cancel()
+		<-r.slots
+	case <-ctx.Done():
+		call.err = ctx.Err()
+	}
 
 	if call.err == nil {
 		r.trim()
 	}
 	r.mu.Lock()
 	if call.err != nil {
-		r.failed[address] = r.now()
+		if ctx.Err() == nil { // server shutdown is not a host failure
+			r.failed[address] = r.now()
+		}
 	} else {
 		delete(r.failed, address)
 	}
@@ -150,6 +179,8 @@ var keptName = regexp.MustCompile(`^[0-9a-f]{32}\.(jpg|png|webp|gif)$`)
 // trim removes the oldest kept pictures when they take more than the limit, down to three quarters of it.
 // It removes nothing else, and these files are not the downloads: a picture removed is asked for again when shown.
 func (r *remoteImages) trim() {
+	r.trimMu.Lock()
+	defer r.trimMu.Unlock()
 	entries, err := os.ReadDir(r.files.Path(""))
 	if err != nil {
 		return

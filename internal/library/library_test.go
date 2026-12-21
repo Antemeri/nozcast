@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/scheduler"
 	"github.com/Antemeri/nozcast/internal/store"
 )
@@ -36,9 +37,10 @@ func newLibrary(t *testing.T) (l *Library, downloaded, pending int64) {
 	t.Cleanup(func() { db.Close() })
 	files := downloads.New(t.TempDir())
 	check(t, files.Mark())
-	l = New(db, files, scheduler.New(db, files, slog.New(slog.DiscardHandler), "test", time.Hour), Options{
+	l = New(db, files, scheduler.New(db, files, slog.New(slog.DiscardHandler), "test", time.Hour).WithClient(feeds.NewClient("test")), Options{
 		PublicURL: "https://noz.example", ThumbDir: filepath.Join(t.TempDir(), "thumbs"),
-	})
+	}).WithLocalClients()
+	t.Cleanup(l.Close)
 	l.now = func() time.Time { return day.AddDate(0, 0, 2) }
 	res, err := db.SavePodcast(t.Context(), store.Podcast{FeedURL: "u", Title: "Pod"}, []store.Episode{
 		{Identity: "1", Title: "Un", PublishedAt: day, EnclosureURL: "1"}, {Identity: "2", Title: "Deux", PublishedAt: day.AddDate(0, 0, 1), EnclosureURL: "2"},

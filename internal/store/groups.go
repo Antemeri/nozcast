@@ -206,25 +206,46 @@ func namesAndRules(ctx context.Context, q querier, podcastID int64) (map[string]
 
 // RenameGroup changes the name of a group.
 func (s *Store) RenameGroup(ctx context.Context, id int64, name string) error {
-	g, err := s.GetGroup(ctx, id)
-	if err != nil {
-		return err
-	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return fmt.Errorf("%w: a group needs a name", ErrInvalidGroup)
 	}
-	others, err := s.ListGroups(ctx, g.PodcastID)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	for _, o := range others {
-		if o.ID != id && normalize(o.Name) == normalize(name) {
+	defer tx.Rollback()
+	var podcastID int64
+	if err := tx.QueryRowContext(ctx, "SELECT podcast_id FROM podcast_groups WHERE id = ?", id).Scan(&podcastID); errors.Is(err, sql.ErrNoRows) {
+		return ErrGroupNotFound
+	} else if err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT id, name FROM podcast_groups WHERE podcast_id = ?", podcastID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var otherID int64
+		var otherName string
+		if err := rows.Scan(&otherID, &otherName); err != nil {
+			rows.Close()
+			return err
+		}
+		if otherID != id && normalize(otherName) == normalize(name) {
+			rows.Close()
 			return fmt.Errorf("%w: the name %q is already taken", ErrInvalidGroup, name)
 		}
 	}
-	_, err = s.db.ExecContext(ctx, "UPDATE podcast_groups SET name = ? WHERE id = ?", name, id)
-	return err
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if _, err := tx.ExecContext(ctx, "UPDATE podcast_groups SET name = ? WHERE id = ?", name, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // SetGroupMode chooses what happens to the episodes of a group: nil makes it follow its podcast.
@@ -236,7 +257,11 @@ func (s *Store) SetGroupMode(ctx context.Context, id int64, mode *DownloadMode) 
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err == nil && n == 0 {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
 		return ErrGroupNotFound
 	}
 	return nil

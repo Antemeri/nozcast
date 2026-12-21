@@ -152,8 +152,15 @@ func (a app) scheduler(ctx context.Context) (*scheduler.Scheduler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return scheduler.New(a.db, files, a.log, userAgent(), a.cfg.RefreshInterval), nil
+	sched := scheduler.New(a.db, files, a.log, userAgent(), a.cfg.RefreshInterval)
+	if testLocalHTTP {
+		sched.WithClient(feeds.NewClient(userAgent()))
+	}
+	return sched, nil
 }
+
+// Enabled only by commands_test.go so CLI/server tests can reach httptest.NewServer on 127.0.0.1.
+var testLocalHTTP bool
 
 func addPodcast(ctx context.Context, a app, feedURL string) error {
 	sched, err := a.scheduler(ctx)

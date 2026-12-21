@@ -16,6 +16,7 @@ import (
 
 	"github.com/Antemeri/nozcast/internal/directory"
 	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/library"
 	"github.com/Antemeri/nozcast/internal/scheduler"
 	"github.com/Antemeri/nozcast/internal/store"
@@ -64,7 +65,8 @@ func newFixture(t *testing.T) *fixture {
 	files := downloads.New(root)
 	check(files.Mark())
 	log := slog.New(slog.DiscardHandler)
-	f.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()})
+	f.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
+	t.Cleanup(f.lib.Close)
 	f.dir = newFakeDirectory(t)
 	f.h = NewHandler(f.lib, f, directory.NewAt("test", f.dir.srv.URL), log, "1.2.3")
 	f.feeds = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

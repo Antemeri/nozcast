@@ -24,6 +24,7 @@ import (
 	"github.com/Antemeri/nozcast/internal/auth"
 	"github.com/Antemeri/nozcast/internal/directory"
 	"github.com/Antemeri/nozcast/internal/downloads"
+	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/library"
 	"github.com/Antemeri/nozcast/internal/scheduler"
 	"github.com/Antemeri/nozcast/internal/store"
@@ -56,7 +57,8 @@ func newVisitor(t *testing.T) *visitor {
 	files := downloads.New(root)
 	v.check(files.Mark())
 	log := slog.New(slog.NewTextHandler(t.Output(), nil))
-	v.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()})
+	v.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
+	t.Cleanup(v.lib.Close)
 	v.dir = newFakeDirectory(t)
 	v.people = auth.New(db)
 	v.h = NewHandler(v.lib, v.people, directory.NewAt("test", v.dir.srv.URL), log, "1.2.3")
@@ -1262,4 +1264,32 @@ func TestMembersSeeChaptersToo(t *testing.T) {
 	v.addMember("bob")
 	v.logInAs("bob")
 	has(t, v.get(fmt.Sprint("/episodes/", id, "?chapitres=1"), 200), "Le phare de nuit")
+}
+
+func TestWebRefusesAPIBearerToken(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	admin, err := v.people.UserByName(t.Context(), "alice")
+	v.check(err)
+	token, err := v.people.CreateAPIToken(t.Context(), admin.ID, "Phone")
+	v.check(err)
+
+	r := httptest.NewRequest("GET", "/utilisateurs", nil)
+	r.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	v.h.ServeHTTP(w, r)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/connexion" {
+		t.Errorf("GET /utilisateurs with Bearer token = %d %q, want 303 /connexion", w.Code, w.Header().Get("Location"))
+	}
+}
+
+func TestMaySetupRefusesProxyHeaders(t *testing.T) {
+	for _, header := range []string{"X-Forwarded-For", "Forwarded", "X-Real-IP", "CF-Connecting-IP", "True-Client-IP", "X-Forwarded-Host", "X-Forwarded-Proto"} {
+		r := httptest.NewRequest("GET", "/bienvenue", nil)
+		r.RemoteAddr = "192.168.1.20:5000"
+		r.Header.Set(header, "1.2.3.4")
+		if maySetup(r) {
+			t.Errorf("maySetup allowed request with %s header", header)
+		}
+	}
 }

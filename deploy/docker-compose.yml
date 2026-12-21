@@ -24,6 +24,8 @@ services:
       NOZCAST_AUTO_DELETE: ${NOZCAST_AUTO_DELETE:-false}
       NOZCAST_PODCASTINDEX_KEY: ${NOZCAST_PODCASTINDEX_KEY:-}
       NOZCAST_PODCASTINDEX_SECRET: ${NOZCAST_PODCASTINDEX_SECRET:-}
+      NOZCAST_TRUSTED_PROXIES: ${NOZCAST_TRUSTED_PROXIES:-}
+      NOZCAST_LOG_FORMAT: ${NOZCAST_LOG_FORMAT:-json}
       NOZCAST_LOG_LEVEL: ${NOZCAST_LOG_LEVEL:-info}
     volumes:
       # create_host_path: false: if a folder is missing, Docker refuses to start

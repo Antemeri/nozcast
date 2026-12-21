@@ -229,7 +229,8 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, library.ErrUnavailable): // the cause may say too much about the host: only the fixed text goes out
 		known = httpError{http.StatusBadGateway, library.ErrUnavailable.Error()}
 	case errors.Is(err, relay.ErrUnavailable): // the host of a podcast, not this server, is at fault
-		known = httpError{http.StatusBadGateway, err.Error()}
+		a.log.Warn("relay unavailable", "path", r.URL.Path, "error", err)
+		known = httpError{http.StatusBadGateway, relay.ErrUnavailable.Error()}
 	case errors.As(err, &feed):
 		known = httpError{http.StatusUnprocessableEntity, err.Error()}
 	case r.Context().Err() != nil:
@@ -243,6 +244,7 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v) // an error means that the client is gone

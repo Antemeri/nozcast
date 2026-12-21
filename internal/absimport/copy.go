@@ -92,7 +92,7 @@ func Copy(ctx context.Context, db *store.Store, files *downloads.Folder, p Podca
 		d := downloads[e.ID]
 		d.Episode = e
 		switch {
-		case d.Status == store.DownloadDone:
+		case d.Status == store.DownloadDone && d.AudioPath != "":
 			res.Known++
 		default:
 			free, err := files.FreeBytes()
@@ -143,7 +143,7 @@ func copyEpisode(ctx context.Context, db *store.Store, files *downloads.Folder, 
 }
 
 // copyAudio gives the copy its final name once it is proven equal to the source.
-func copyAudio(files *downloads.Folder, source, base, final string) error {
+func copyAudio(files *downloads.Folder, source, base, final string) (retErr error) {
 	in, err := os.Open(source) // read only
 	if err != nil {
 		return err
@@ -159,6 +159,11 @@ func copyAudio(files *downloads.Folder, source, base, final string) error {
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if retErr != nil {
+			_ = os.Remove(files.Path(part))
+		}
+	}()
 	h := sha256.New()
 	_, err = io.Copy(io.MultiWriter(out, h), in)
 	if err := errors.Join(err, out.Sync(), out.Close()); err != nil {

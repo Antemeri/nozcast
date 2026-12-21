@@ -54,17 +54,35 @@ type Downloader struct {
 	idleTimeout time.Duration
 }
 
-// New returns a Downloader.
+// New returns a Downloader. Outbound requests refuse private and local networks.
 func New(db *store.Store, files *downloads.Folder, log *slog.Logger, opts Options) *Downloader {
 	return &Downloader{
 		db: db, files: files, log: log, opts: opts,
-		audio:       &http.Client{}, // no global timeout: long files are fine as long as data comes in
-		images:      feeds.NewClient(opts.UserAgent),
+		// No global timeout: long files are fine as long as data comes in.
+		audio:       &http.Client{Transport: feeds.PublicTransport(), CheckRedirect: checkAudioRedirect},
+		images:      feeds.NewClient(opts.UserAgent).PublicOnly().WithLimit(8 << 20),
 		active:      map[int64]bool{},
 		now:         time.Now,
 		freeBytes:   files.FreeBytes,
 		idleTimeout: time.Minute,
 	}
+}
+
+// WithLocalClients relaxes SSRF filtering on outbound HTTP clients (for tests using httptest.NewServer).
+func (d *Downloader) WithLocalClients() *Downloader {
+	d.audio = &http.Client{CheckRedirect: checkAudioRedirect}
+	d.images = feeds.NewClient(d.opts.UserAgent).WithLimit(8 << 20)
+	return d
+}
+
+func checkAudioRedirect(next *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if next.URL.Scheme != "http" && next.URL.Scheme != "https" {
+		return errors.New("redirect to non-http(s) URL")
+	}
+	return nil
 }
 
 // Active tells whether an episode is being downloaded right now.
@@ -208,6 +226,9 @@ func (d *Downloader) handle(ctx context.Context, dl store.Download, p podcast) e
 		dl.LastError = err.Error()
 		if dl.Attempts > len(retryDelays) {
 			dl.Status, dl.NextAttemptAt = store.DownloadFailed, time.Time{}
+			if dl.BasePath != "" {
+				_ = d.discardPart(dl.BasePath)
+			}
 			log.Error("download given up", "attempts", dl.Attempts, "error", err)
 		} else {
 			dl.NextAttemptAt = d.now().Add(retryDelays[dl.Attempts-1])

@@ -2,8 +2,10 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/Antemeri/nozcast/internal/downloads"
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
@@ -54,15 +56,29 @@ func (s *Scheduler) Prune(ctx context.Context) (int, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		if err := s.files.RemoveAudio(r.BasePath, r.AudioPath, now); err != nil {
+		// Re-check all guards right before deleting: slow disk I/O may overlap with user actions.
+		ok, err := s.db.StillRemovable(ctx, r.EpisodeID, r.AudioPath, now, keepMinAge)
+		if err != nil {
+			return removed, err
+		}
+		if !ok {
+			continue
+		}
+		err = s.files.RemoveAudio(r.BasePath, r.AudioPath, now)
+		if err != nil && !errors.Is(err, downloads.ErrMetadata) {
 			s.log.Error("audio not removed", "podcast_id", r.PodcastID, "episode_id", r.EpisodeID, "error", err)
 			continue
 		}
-		if _, err := s.db.AudioRemoved(ctx, r.EpisodeID, r.AudioPath); err != nil {
+		if errors.Is(err, downloads.ErrMetadata) {
+			// The audio file itself is already gone; log the metadata warning and still update the database.
+			s.log.Warn("audio removed but metadata not updated", "podcast_id", r.PodcastID, "episode_id", r.EpisodeID, "error", err)
+		}
+		// Detach from ctx cancellation so a shutdown right after os.Remove never leaves a phantom copy in SQLite.
+		if _, err := s.db.AudioRemoved(context.WithoutCancel(ctx), r.EpisodeID, r.AudioPath); err != nil {
 			return removed, err
 		}
 		removed++
-		_ = s.db.LogActivity(ctx, store.Activity{
+		_ = s.db.LogActivity(context.WithoutCancel(ctx), store.Activity{
 			At: now, Category: store.ActivitySystem, Level: store.LevelInfo,
 			Event: "prune.removed", Summary: r.Title, PodcastID: r.PodcastID, EpisodeID: r.EpisodeID,
 		})

@@ -99,6 +99,11 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Enable WAL once on open rather than via DSN _pragma on every pooled connection.
+	if _, err := db.ExecContext(ctx, "PRAGMA journal_mode = WAL"); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("open database %s: %w", path, err)
+	}
 	if err := migrate(ctx, db, migrationFiles); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("open database %s: %w", path, err)
@@ -110,13 +115,18 @@ func Open(ctx context.Context, path string) (*Store, error) {
 func openDB(path string) (*sql.DB, error) {
 	options := url.Values{
 		"_pragma": {
-			"busy_timeout(5000)", // wait for another writer instead of failing at once
-			"journal_mode(WAL)",  // readers do not block the writer
-			"foreign_keys(1)",    // off by default in SQLite
+			"busy_timeout(15000)", // wait for another writer instead of failing at once
+			"foreign_keys(1)",     // off by default in SQLite
 		},
 		"_txlock": {"immediate"}, // take the write lock when the transaction starts
 	}
-	return sql.Open("sqlite", "file:"+(&url.URL{Path: path}).EscapedPath()+"?"+options.Encode())
+	db, err := sql.Open("sqlite", "file:"+(&url.URL{Path: path}).EscapedPath()+"?"+options.Encode())
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(4)
+	db.SetMaxIdleConns(4)
+	return db, nil
 }
 
 // Close closes the database.

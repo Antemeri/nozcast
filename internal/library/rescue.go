@@ -82,6 +82,10 @@ func Rebuild(ctx context.Context, db *store.Store, files *downloads.Folder, now 
 			ids[e.Identity] = e.ID
 		}
 		for _, e := range p.Episodes {
+			if e.AudioPath == "" && e.AudioRemovedAt != nil {
+				// Intentionally removed by keep_last: keep the episode in the database without re-downloading it.
+				continue
+			}
 			d := store.Download{Episode: store.Episode{ID: ids[e.Episode.Identity]}, Status: store.DownloadPending, BasePath: e.BasePath}
 			if d.Episode.ID == 0 {
 				res.Problems = append(res.Problems, fmt.Errorf("%s: episode not found in the database", e.BasePath))

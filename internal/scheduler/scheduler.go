@@ -63,10 +63,17 @@ type FeedError struct{ error }
 func (e FeedError) Unwrap() error { return e.error }
 
 // New returns a Scheduler that checks each feed every interval.
+// Outbound feed requests refuse loopback and private networks by default.
 func New(db *store.Store, files *downloads.Folder, log *slog.Logger, userAgent string, interval time.Duration) *Scheduler {
 	return &Scheduler{
-		db: db, files: files, log: log, client: feeds.NewClient(userAgent), interval: interval, now: time.Now,
+		db: db, files: files, log: log, client: feeds.NewClient(userAgent).PublicOnly(), interval: interval, now: time.Now,
 	}
+}
+
+// WithClient replaces the feed HTTP client (for tests using httptest.NewServer).
+func (s *Scheduler) WithClient(c *feeds.Client) *Scheduler {
+	s.client = c
+	return s
 }
 
 // Add subscribes to the feed at feedURL, or checks it when it is already known
@@ -161,6 +168,11 @@ func (s *Scheduler) Refresh(ctx context.Context, p store.Podcast) (Result, error
 		return res, nil
 	case ctx.Err() != nil:
 		return Result{}, ctx.Err() // the server is stopping: not a failure either
+	}
+	var feedErr FeedError
+	if !errors.As(err, &feedErr) {
+		// Local database or disk failure: do not blame the feed or trigger missing-feed alerts.
+		return Result{}, err
 	}
 	next := s.now().Add(s.retryDelay(p))
 	log.Warn("feed check failed", "failures", p.FetchFailures+1, "next_check", next, "error", err)
@@ -303,6 +315,10 @@ func (s *Scheduler) save(ctx context.Context, feedURL string, resp feeds.Respons
 
 // Run checks the feeds when they are due, until ctx is cancelled.
 func (s *Scheduler) Run(ctx context.Context) {
+	// Wait one prune interval after startup so feeds are checked (and failing feeds detected) first.
+	if s.nextPrune.IsZero() {
+		s.nextPrune = s.now().Add(pruneEvery)
+	}
 	lastError := ""
 	for ctx.Err() == nil {
 		_, err := s.RunOnce(ctx)

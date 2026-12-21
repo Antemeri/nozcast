@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"slices"
@@ -38,6 +39,8 @@ type Config struct {
 	PodcastIndexSecret string // matching secret; never logged or shown in errors
 
 	AutoDelete bool // the rules that limit the copies of a podcast may delete audio files; off by default
+
+	TrustedProxies []netip.Prefix // reverse proxies allowed to supply X-Forwarded-For; empty trusts none
 }
 
 // Load builds a Config from getenv, usually os.Getenv.
@@ -105,6 +108,9 @@ func Load(getenv func(string) string) (Config, error) {
 
 	cfg.AutoDelete, err = parseSwitch(get("NOZCAST_AUTO_DELETE", "false"))
 	check("NOZCAST_AUTO_DELETE", err)
+
+	cfg.TrustedProxies, err = parsePrefixes(get("NOZCAST_TRUSTED_PROXIES", ""))
+	check("NOZCAST_TRUSTED_PROXIES", err)
 
 	if err := errors.Join(errs...); err != nil {
 		return Config{}, err
@@ -191,4 +197,33 @@ func parseCountries(text string) (string, error) {
 		}
 	}
 	return strings.Join(codes, ","), nil
+}
+
+// parsePrefixes reads comma-separated IP addresses or CIDR ranges (e.g. "127.0.0.1,172.16.0.0/12").
+func parsePrefixes(text string) ([]netip.Prefix, error) {
+	if strings.TrimSpace(text) == "" {
+		return nil, nil
+	}
+	var out []netip.Prefix
+	for _, part := range strings.Split(text, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if strings.Contains(part, "/") {
+			p, err := netip.ParsePrefix(part)
+			if err != nil {
+				return nil, fmt.Errorf("%q is not a valid IP or CIDR range", part)
+			}
+			out = append(out, p.Masked())
+		} else {
+			addr, err := netip.ParseAddr(part)
+			if err != nil {
+				return nil, fmt.Errorf("%q is not a valid IP or CIDR range", part)
+			}
+			addr = addr.Unmap()
+			out = append(out, netip.PrefixFrom(addr, addr.BitLen()))
+		}
+	}
+	return out, nil
 }

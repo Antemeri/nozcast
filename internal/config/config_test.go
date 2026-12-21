@@ -2,8 +2,10 @@ package config
 
 import (
 	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -66,8 +68,25 @@ func TestLoadReadsEveryVariable(t *testing.T) {
 
 		AutoDelete: true,
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Load() = %+v, want %+v", got, want)
+	}
+}
+
+func TestTrustedProxies(t *testing.T) {
+	env := validEnv(t)
+	env["NOZCAST_TRUSTED_PROXIES"] = "127.0.0.1, 172.16.0.0/12"
+	got, err := load(env)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	want := []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("172.16.0.0/12")}
+	if !reflect.DeepEqual(got.TrustedProxies, want) {
+		t.Errorf("TrustedProxies = %v, want %v", got.TrustedProxies, want)
+	}
+	env["NOZCAST_TRUSTED_PROXIES"] = "not-an-ip"
+	if _, err := load(env); err == nil {
+		t.Error("invalid NOZCAST_TRUSTED_PROXIES: want error")
 	}
 }
 

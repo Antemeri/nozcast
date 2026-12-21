@@ -18,6 +18,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/Antemeri/nozcast/internal/feeds"
 )
 
 // ErrUnavailable means the host did not give the audio.
@@ -30,9 +32,10 @@ type Relay struct {
 }
 
 // New returns a Relay that introduces itself to the hosts as userAgent.
+// It refuses connections to loopback, private, link-local and reserved networks.
 func New(userAgent string) *Relay {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.DialContext = (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	transport := feeds.PublicTransport()
+	transport.DialContext = (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second, Control: feeds.RefuseLocal}).DialContext
 	transport.ResponseHeaderTimeout = 20 * time.Second
 	transport.DisableCompression = true // a range must be of the audio itself
 	return &Relay{
@@ -42,9 +45,19 @@ func New(userAgent string) *Relay {
 	}
 }
 
-func limitRedirects(_ *http.Request, via []*http.Request) error {
+// WithTransport returns a copy of re using rt as its HTTP transport (for tests).
+func (re *Relay) WithTransport(rt http.RoundTripper) *Relay {
+	cp := *re
+	cp.client = &http.Client{Transport: rt, CheckRedirect: limitRedirects}
+	return &cp
+}
+
+func limitRedirects(next *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return errors.New("too many redirects")
+	}
+	if next.URL.Scheme != "http" && next.URL.Scheme != "https" {
+		return errors.New("redirect to non-http(s) URL")
 	}
 	return nil
 }

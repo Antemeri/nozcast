@@ -13,6 +13,7 @@ import (
 
 const (
 	readHeaderTimeout = 10 * time.Second
+	readTimeout       = 60 * time.Second
 	idleTimeout       = 2 * time.Minute
 	// shutdownTimeout stays below the 10 s Docker waits before killing a container.
 	shutdownTimeout = 8 * time.Second
@@ -65,6 +66,7 @@ func Serve(ctx context.Context, ln net.Listener, h http.Handler) error {
 	srv := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
 		IdleTimeout:       idleTimeout,
 		// No WriteTimeout: it would cut the streaming of long episodes.
 	}

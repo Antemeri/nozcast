@@ -92,7 +92,9 @@ ORDER BY p.title, p.id`)
 		}
 		// Audiobookshelf writes the paths of its container: only the end means something here.
 		if inside, ok := strings.CutPrefix(cover, folder+"/"); ok {
-			p.Cover, _ = s.file(folder, inside)
+			if f, size := s.file(folder, inside); size > 0 {
+				p.Cover = f
+			}
 		}
 		podcasts, ids, folders = append(podcasts, p), append(ids, id), append(folders, folder)
 	}
@@ -161,13 +163,14 @@ ORDER BY publishedAt, "index", title`, id)
 // file returns the path on this machine of a file in the folder of a podcast,
 // and its size, 0 when it cannot be copied.
 func (s *Source) file(folder, name string) (path string, size int64) {
-	if !filepath.IsLocal(name) {
+	dir := filepath.Base(folder)
+	if dir == "" || dir == "." || dir == ".." || !filepath.IsLocal(name) {
 		return "", 0
 	}
-	path = filepath.Join(s.library, filepath.Base(folder), name)
+	path = filepath.Join(s.library, dir, name)
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
-		return path, 0
+		return "", 0
 	}
 	return path, info.Size()
 }

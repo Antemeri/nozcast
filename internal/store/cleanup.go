@@ -40,7 +40,7 @@ func (s *Store) DeletePreview(ctx context.Context, id int64, before time.Time) (
 	}
 	if rows.Next() {
 		err = rows.Scan(p.fields()...)
-	} else {
+	} else if err = rows.Err(); err == nil {
 		err = ErrNotAbandoned
 	}
 	rows.Close()

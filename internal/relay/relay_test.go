@@ -52,7 +52,16 @@ func get(t *testing.T, source string, header map[string]string) (*httptest.Respo
 		req.Header.Set(k, v)
 	}
 	w := httptest.NewRecorder()
-	return w, New("Nozcast/test").Serve(w, req, source)
+	return w, New("Nozcast/test").WithTransport(http.DefaultTransport).Serve(w, req, source)
+}
+
+func TestRelayRefusesLocalNetworksByDefault(t *testing.T) {
+	srv, _ := host(t)
+	req := httptest.NewRequest("GET", "/api/v1/episodes/1/audio", nil)
+	w := httptest.NewRecorder()
+	if err := New("Nozcast/test").Serve(w, req, srv.URL+"/ep.mp3"); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("default Relay.Serve(loopback) = %v, want ErrUnavailable", err)
+	}
 }
 
 func TestServeSendsTheWholeEpisode(t *testing.T) {
@@ -165,7 +174,9 @@ func TestServeStopsWhenTheListenerLeaves(t *testing.T) {
 	req := httptest.NewRequest("GET", "/", nil).WithContext(ctx)
 	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
 	done := make(chan error, 1)
-	go func() { done <- New("t").Serve(httptest.NewRecorder(), req, srv.URL) }()
+	go func() {
+		done <- New("t").WithTransport(http.DefaultTransport).Serve(httptest.NewRecorder(), req, srv.URL)
+	}()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):

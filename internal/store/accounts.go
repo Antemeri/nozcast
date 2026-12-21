@@ -165,8 +165,9 @@ func (s *Store) PasswordHash(ctx context.Context, id int64) (hash string, err er
 	return hash, err
 }
 
-// SetUserPassword changes a password and ends the other sessions of that user,
-// all of them when keepSession is empty.
+// SetUserPassword changes a password and ends the other sessions of that user.
+// When keepSession is empty (an administrator or CLI reset), all API tokens of
+// that user are also revoked so every device is signed out.
 func (s *Store) SetUserPassword(ctx context.Context, id int64, passwordHash, keepSession string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -177,11 +178,20 @@ func (s *Store) SetUserPassword(ctx context.Context, id int64, passwordHash, kee
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, ErrUserNotFound)
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrUserNotFound
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", id, keepSession); err != nil {
 		return err
+	}
+	if keepSession == "" {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM api_tokens WHERE user_id = ?", id); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -199,8 +209,12 @@ func (s *Store) SetUserLanguage(ctx context.Context, id int64, language string) 
 	if err != nil {
 		return err
 	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return errors.Join(err, ErrUserNotFound)
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrUserNotFound
 	}
 	return nil
 }
@@ -301,8 +315,8 @@ WHERE t.token_hash = ? AND NOT u.disabled`, tokenHash).Scan(append([]any{&tokenI
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, false, nil
 	}
-	if err == nil && now.Sub(lastUsed) >= time.Hour { // not a write per request
-		_, err = s.db.ExecContext(ctx, "UPDATE api_tokens SET last_used_at = ? WHERE id = ?", formatTime(now), tokenID)
+	if err == nil && now.Sub(lastUsed) >= time.Hour { // not a write per request; best effort so a busy DB never rejects a valid token
+		_, _ = s.db.ExecContext(ctx, "UPDATE api_tokens SET last_used_at = ? WHERE id = ?", formatTime(now), tokenID)
 	}
 	return u, err == nil, err
 }

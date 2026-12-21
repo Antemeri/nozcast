@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"html/template"
+	"net"
 	"net/http"
 	"strings"
 
@@ -32,10 +33,11 @@ func (w *web) loginPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 func (w *web) login(rw http.ResponseWriter, r *http.Request) {
 	name := r.PostFormValue("nom")
 	if err := w.auth.Login(rw, r, name, r.PostFormValue("mot_de_passe")); err != nil {
-		w.log.Warn("login refused", "client", auth.ClientIP(r), "reason", err)
+		client := w.auth.ClientIP(r)
+		w.log.Warn("login refused", "client", client, "reason", err)
 		_ = w.DB.LogActivity(r.Context(), store.Activity{
 			Category: store.ActivityAuth, Level: store.LevelWarn,
-			Event: "auth.login_failed", Summary: auth.ClientIP(r),
+			Event: "auth.login_failed", Summary: client,
 		})
 		status, text := w.explain(r, err)
 		w.render(rw, r, status, page{template: "login", Title: translator(r).T("login.title"), Data: form{name, text}})
@@ -44,10 +46,24 @@ func (w *web) login(rw http.ResponseWriter, r *http.Request) {
 	http.Redirect(rw, r, "/", http.StatusSeeOther)
 }
 
-// maySetup tells whether a request comes from the local network and not through
-// a reverse proxy: the first visitor creates the account, it must not be a stranger.
+var proxyHeaders = []string{
+	"X-Forwarded-For", "Forwarded", "X-Real-IP",
+	"CF-Connecting-IP", "True-Client-IP", "X-Forwarded-Host", "X-Forwarded-Proto",
+}
+
+// maySetup tells whether a request comes directly from the local network and not
+// through any reverse proxy: the first visitor creates the account, it must not be a stranger.
 func maySetup(r *http.Request) bool {
-	return r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("Forwarded") == "" && auth.IsPrivate(auth.ClientIP(r))
+	for _, h := range proxyHeaders {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	return auth.IsPrivate(host)
 }
 
 func (w *web) setupPage(rw http.ResponseWriter, r *http.Request) (page, error) {
@@ -87,7 +103,7 @@ func (w *web) setup(rw http.ResponseWriter, r *http.Request) {
 		w.render(rw, r, status, page{template: "setup", Title: translator(r).T("setup.title"), Data: setupForm{form{name, text}, maySetup(r)}})
 		return
 	}
-	w.log.Info("account created", "client", auth.ClientIP(r))
+	w.log.Info("account created", "client", w.auth.ClientIP(r))
 	w.login(rw, r)
 }
 
