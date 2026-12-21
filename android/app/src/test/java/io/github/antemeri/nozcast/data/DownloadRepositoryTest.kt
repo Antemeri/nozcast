@@ -89,7 +89,7 @@ class DownloadRepositoryTest {
         val file = files.find(web.url("/api/v1/episodes/7/audio").toString())
         assertArrayEquals(audio, file?.readBytes())
         assertNull(files.find(web.url("/api/v1/episodes/8/audio").toString()))
-        assertNull(files.find("https://ailleurs.fr/api/v1/episodes/7/audio"))
+        assertNull(files.find("https://other.example.com/api/v1/episodes/7/audio"))
     }
 
     @Test

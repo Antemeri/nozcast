@@ -40,8 +40,8 @@ class FollowTest {
     @Test
     fun `s'abonne a un nouveau podcast sans le reactiver`() = runBlocking {
         answer(201, podcast(subscribed = true))
-        assertEquals(9L, repository.follow("https://exemple.fr/flux?a=1&b=2").id)
-        assertEquals("""{"feed_url":"https://exemple.fr/flux?a=1&b=2"}""", server.takeRequest().body?.utf8())
+        assertEquals(9L, repository.follow("https://example.com/flux?a=1&b=2").id)
+        assertEquals("""{"feed_url":"https://example.com/flux?a=1&b=2"}""", server.takeRequest().body?.utf8())
         assertEquals(1, server.requestCount)
     }
 
@@ -49,7 +49,7 @@ class FollowTest {
     fun `abonne un podcast connu mais sans abonnement`() = runBlocking {
         answer(200, podcast(subscribed = false))
         answer(200, podcast(subscribed = true))
-        assertEquals(true, repository.follow("https://exemple.fr/flux").isSubscribed)
+        assertEquals(true, repository.follow("https://example.com/flux").isSubscribed)
         server.takeRequest()
         assertEquals("/api/v1/podcasts/9/subscribe", server.takeRequest().url.encodedPath)
     }
@@ -85,7 +85,7 @@ class FollowTest {
     fun `un compte membre qui touche a la bibliotheque est refuse`() = runBlocking {
         answer(403, """{"error":"admin only"}""")
         var error: LoadError? = null
-        loading(onError = { error = it }) { repository.follow("https://exemple.fr/flux") }
+        loading(onError = { error = it }) { repository.follow("https://example.com/flux") }
         assertEquals(LoadError.Forbidden, error)
     }
 
@@ -105,7 +105,7 @@ class FollowTest {
     fun `explique un flux illisible`() = runBlocking {
         answer(422, """{"error":"unreadable feed"}""")
         var error: LoadError? = null
-        loading(onError = { error = it }) { repository.follow("https://exemple.fr/flux") }
+        loading(onError = { error = it }) { repository.follow("https://example.com/flux") }
         assertEquals(LoadError.BadFeed, error)
     }
 }

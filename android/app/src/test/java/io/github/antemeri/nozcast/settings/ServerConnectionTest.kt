@@ -23,7 +23,7 @@ class ServerConnectionTest {
     @Test
     fun `respecte le protocole tape`() {
         assertEquals("https://10.0.0.5", parsed("https://10.0.0.5"))
-        assertEquals("http://exemple.fr", parsed("http://exemple.fr"))
+        assertEquals("http://example.com", parsed("http://example.com"))
     }
 
     @Test

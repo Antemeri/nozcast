@@ -511,11 +511,12 @@ private fun MainLayer(
 ) {
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    // Les pages d'un podcast, d'un épisode et des téléchargements font partie de la bibliothèque.
-    val selected = if (detailStack.isNotEmpty) {
-        Tab.Library
-    } else {
-        Tab.entries.firstOrNull { it.route == route } ?: Tab.Home
+    // Chaque page de détail garde en surbrillance l'onglet dont elle dépend.
+    val selected = when (detailStack.current) {
+        null -> Tab.entries.firstOrNull { it.route == route } ?: Tab.Home
+        DetailPage.Stats -> Tab.Settings
+        DetailPage.Explore -> Tab.Search
+        else -> Tab.Library
     }
     val openPhone = { detailStack.open(DetailPage.Phone) }
     val openExplore = { detailStack.open(DetailPage.Explore) }
@@ -590,7 +591,6 @@ private fun MainLayer(
                         catalog, padding, onRefresh, { openTab(Tab.Settings) }, onOpenPodcast, shelf.copies, openPhone,
                         playlistCount = playlistsState.playlists.size,
                         onOpenPlaylists = openPlaylists,
-                        onOpenStats = openStats,
                     )
                 }
                 tab(Tab.Settings.route) {

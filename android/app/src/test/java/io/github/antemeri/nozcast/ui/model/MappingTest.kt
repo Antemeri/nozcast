@@ -98,8 +98,8 @@ class MappingTest {
     fun `tire deux lettres du titre`() {
         assertEquals("Lh", coverTag("L'Heure du Phare"))
         assertEquals("2h", coverTag("2 heures au large"))
-        assertEquals("Tr", coverTag("Transfert"))
-        assertEquals("Àb", coverTag("À bientôt de te revoir"))
+        assertEquals("Tr", coverTag("Traversée"))
+        assertEquals("Àb", coverTag("À bord du phare"))
         assertEquals("?", coverTag("…"))
     }
 }

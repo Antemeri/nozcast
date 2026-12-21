@@ -377,7 +377,7 @@ private fun EpisodePreview() {
                 EpisodePageState(
                     episode = SampleData.player.episode.copy(listening = Listening.InProgress),
                     description = "<p>Une sortie longue, <b>trois erreurs</b> et un ravitaillement.</p>" +
-                        "<p>Notes : <a href=\"https://exemple.fr\">exemple.fr</a></p>",
+                        "<p>Notes : <a href=\"https://example.com\">example.com</a></p>",
                     loading = false,
                     chapters = listOf(
                         Chapter(0.0, "Introduction"), Chapter(312.0, "Le ravitaillement"), Chapter(1804.0, "Trois erreurs"),

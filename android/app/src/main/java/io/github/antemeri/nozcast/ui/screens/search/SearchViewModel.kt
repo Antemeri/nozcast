@@ -65,7 +65,7 @@ data class SearchUiState(
 
 private val FeedAddress = Regex("^https?://[^\\s/?#]+\\S*$", RegexOption.IGNORE_CASE)
 
-/** « https://exemple.org/feed.xml » est une adresse de flux ; « le monde » n'en est pas une. */
+/** « https://example.org/feed.xml » est une adresse de flux ; « le monde » n'en est pas une. */
 fun String.asFeedAddress(): String? = trim().takeIf { FeedAddress.matches(it) }
 
 private const val MIN_QUERY = 2

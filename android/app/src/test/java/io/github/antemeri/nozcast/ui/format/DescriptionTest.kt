@@ -12,15 +12,15 @@ class DescriptionTest {
 
     @Test
     fun `les couleurs et les images de l'auteur sont retirees`() = assertEquals(
-        "<p><a href=\"https://a.fr\">a</a></p>",
-        cleanDescription("<p style=\"color:#000\"><img src='x.png'><a href=\"https://a.fr\" style='x'>a</a></p>"),
+        "<p><a href=\"https://example.com\">a</a></p>",
+        cleanDescription("<p style=\"color:#000\"><img src='x.png'><a href=\"https://example.com\" style='x'>a</a></p>"),
     )
 
     @Test
     fun `seules les pages web s'ouvrent`() {
-        assertTrue(isWebLink("https://a.fr"))
+        assertTrue(isWebLink("https://example.com"))
         assertFalse(isWebLink("javascript:alert(1)"))
-        assertFalse(isWebLink("intent://a.fr"))
+        assertFalse(isWebLink("intent://example.com"))
         assertFalse(isWebLink("file:///data"))
     }
 

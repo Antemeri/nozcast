@@ -62,7 +62,6 @@ fun LibraryScreen(
     onOpenPhone: () -> Unit,
     playlistCount: Int = 0,
     onOpenPlaylists: (() -> Unit)? = null,
-    onOpenStats: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     RefreshBox(catalog.loading && catalog.data != null, onRefresh) {
@@ -115,17 +114,6 @@ fun LibraryScreen(
                     )
                 }
             }
-            if (onOpenStats != null) {
-                item {
-                    LibraryRow(
-                        title = stringResource(R.string.stats_title),
-                        facts = stringResource(R.string.stats_subtitle),
-                        cover = StatsCover,
-                        corner = PinchedCorner.TopEnd,
-                        onClick = onOpenStats,
-                    )
-                }
-            }
             if (data == null && catalog.loading) item { LoadingPanel() }
             itemsIndexed(data?.podcasts.orEmpty(), key = { _, podcast -> podcast.id }) { index, podcast ->
                 PodcastRow(podcast, index, onClick = { onOpenPodcast(podcast.id) })
@@ -173,7 +161,6 @@ private fun LibraryRow(title: String, facts: String, cover: CoverStyle, corner: 
 }
 
 private val PlaylistsCover = CoverStyle("Pl", Color(0xFF4A5530), Color(0xFFD7E2A8))
-private val StatsCover = CoverStyle("St", Color(0xFF2F4148), Color(0xFFAFCFD8))
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
