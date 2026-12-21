@@ -56,11 +56,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -175,16 +182,32 @@ fun PlayerScreen(
                         .background(NozcastColors.Text.copy(alpha = 0.22f)),
                 )
                 TopBar(timerSeconds, timerAuto, onCollapse, onOpenTimer, onOpenMenu)
-                // Pochette vivante façon Apple Music : respire entre lecture (100 % + ombre) et pause (88 %).
+                // Pochette vivante façon Apple Music : en lecture 100 % nette & lumineuse avec relief ;
+                // en pause, repliée à 88 %, légèrement désaturée et adoucie d'un léger flou.
                 val coverScale by animateFloatAsState(
                     targetValue = if (state.playing) 1f else 0.88f,
-                    animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
                     label = "livingCoverScale",
                 )
                 val coverElevation by animateDpAsState(
-                    targetValue = if (state.playing) 22.dp else 4.dp,
+                    targetValue = if (state.playing) 24.dp else 4.dp,
                     animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
                     label = "livingCoverElevation",
+                )
+                val coverSaturation by animateFloatAsState(
+                    targetValue = if (state.playing) 1f else 0.42f,
+                    animationSpec = tween(durationMillis = 320),
+                    label = "livingCoverSaturation",
+                )
+                val coverBlur by animateDpAsState(
+                    targetValue = if (state.playing) 0.dp else 1.8.dp,
+                    animationSpec = tween(durationMillis = 320),
+                    label = "livingCoverBlur",
+                )
+                val coverDimAlpha by animateFloatAsState(
+                    targetValue = if (state.playing) 0f else 0.14f,
+                    animationSpec = tween(durationMillis = 320),
+                    label = "livingCoverDim",
                 )
                 Box(
                     Modifier
@@ -203,8 +226,7 @@ fun PlayerScreen(
                             }
                         },
                 ) {
-                    CoverArt(
-                        episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
+                    Box(
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -216,13 +238,46 @@ fun PlayerScreen(
                                 elevation = if (hideCover) 0.dp else coverElevation,
                                 shape = MaterialTheme.shapes.extraLarge,
                                 clip = false,
-                            ),
-                        tagAlignment = Alignment.BottomStart,
-                        tagPadding = PaddingValues(start = 26.dp, bottom = 20.dp),
-                        blobs = CoverBlobs.Two,
-                        title = episode.podcastTitle,
-                        large = true,
-                    )
+                                ambientColor = tint,
+                                spotColor = tint,
+                            )
+                            .clip(MaterialTheme.shapes.extraLarge),
+                    ) {
+                        CoverArt(
+                            episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
+                            Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (coverBlur > 0.1.dp) {
+                                        Modifier.blur(coverBlur, BlurredEdgeTreatment.Rectangle)
+                                    } else Modifier
+                                )
+                                .drawWithContent {
+                                    if (coverSaturation < 0.99f) {
+                                        val paint = Paint().apply {
+                                            colorFilter = ColorFilter.colorMatrix(
+                                                ColorMatrix().apply { setToSaturation(coverSaturation) }
+                                            )
+                                        }
+                                        drawIntoCanvas { canvas ->
+                                            canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
+                                            drawContent()
+                                            canvas.restore()
+                                        }
+                                    } else {
+                                        drawContent()
+                                    }
+                                    if (coverDimAlpha > 0.005f) {
+                                        drawRect(Color.Black.copy(alpha = coverDimAlpha))
+                                    }
+                                },
+                            tagAlignment = Alignment.BottomStart,
+                            tagPadding = PaddingValues(start = 26.dp, bottom = 20.dp),
+                            blobs = CoverBlobs.Two,
+                            title = episode.podcastTitle,
+                            large = true,
+                        )
+                    }
                 }
                 EpisodeTitle(episode, onOpenEpisode, Modifier.padding(top = 22.dp))
                 if (chapters.isNotEmpty() && onOpenChapters != null) {

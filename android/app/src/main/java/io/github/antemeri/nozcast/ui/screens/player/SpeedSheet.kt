@@ -1,6 +1,7 @@
 package io.github.antemeri.nozcast.ui.screens.player
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -72,8 +75,17 @@ fun SpeedSheet(
                 .padding(start = 22.dp, top = 16.dp, end = 22.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val isDefault = abs(liveSpeed - 1.0f) <= 0.01f
+            val resetAlpha by animateFloatAsState(
+                targetValue = if (isDefault) 0f else 1f,
+                animationSpec = tween(160),
+                label = "speedResetAlpha",
+            )
+            // Hauteur fixe pour que la feuille ne saute jamais quand « Rétablir à 1× » apparaît/disparaît.
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -91,20 +103,20 @@ fun SpeedSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (abs(liveSpeed - 1.0f) > 0.01f) {
-                    TextButton(
-                        onClick = {
-                            liveSpeed = 1.0f
-                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            onSelectSpeed(1.0f)
-                        },
-                    ) {
-                        Text(
-                            stringResource(R.string.speed_reset),
-                            color = NozcastColors.TerracottaLight,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
+                TextButton(
+                    onClick = {
+                        liveSpeed = 1.0f
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        onSelectSpeed(1.0f)
+                    },
+                    enabled = !isDefault,
+                    modifier = Modifier.graphicsLayer { alpha = resetAlpha },
+                ) {
+                    Text(
+                        stringResource(R.string.speed_reset),
+                        color = NozcastColors.TerracottaLight,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
 
