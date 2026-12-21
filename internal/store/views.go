@@ -123,7 +123,7 @@ WHERE (?1 = 0 OR id = ?1) AND (?2 = 0 OR podcast_id = ?2) AND (?3 = '' OR state 
   AND (?5 = '' OR instr(fold(title), fold(?5)) > 0 OR (?14 <> '' AND id IN (SELECT rowid FROM episodes_fts WHERE episodes_fts MATCH ?14)))
   AND (NOT ?6 OR qid IS NOT NULL) AND (?9 = 0 OR season = ?9)
   AND (?10 = 0 OR (?10 = -1 AND group_id IS NULL) OR group_id = ?10) AND (NOT ?12 OR psubscribed) AND (?13 = 0 OR iid IS NOT NULL)
-  AND (NOT pdiscovery OR ?1 <> 0 OR ?2 <> 0 OR coalesce(heard, 0) > 0 OR qid IS NOT NULL)`
+  AND (NOT pdiscovery OR ?1 <> 0 OR ?2 <> 0 OR coalesce(heard, 0) > 0 OR coalesce(played, 0) OR qid IS NOT NULL)`
 
 // ListEpisodeViews returns the episodes chosen by a filter, and how many there
 // are without its Limit and Offset.

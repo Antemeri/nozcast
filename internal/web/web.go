@@ -103,6 +103,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"GET /file":             w.queuePage,
 		"GET /playlists":        w.playlistsPage,
 		"GET /playlists/{id}":   w.playlistPage,
+		"GET /historique":       w.historyPage,
 		"GET /statistiques":     w.statsPage,
 		"GET /reglages":         w.settingsPage,
 		"POST /reglages/jetons": w.createToken,
@@ -119,6 +120,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"POST /episodes/{id}/playlist":        w.addToPlaylist,
 		"POST /reglages/mot-de-passe":         w.changePassword,
 		"POST /reglages/langue":               w.setLanguage,
+		"POST /reglages/lecture":              w.setPlayback,
 		"POST /reglages/jetons/{id}/revoquer": w.revokeToken,
 	} {
 		mux.HandleFunc(route, w.private(w.action(h)))
@@ -171,6 +173,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	mux.HandleFunc("POST /explorer/apercu", w.administrator(w.openPreview))
 	mux.HandleFunc("POST /podcasts/{id}/groupes", w.administrator(w.createGroups))
 	mux.HandleFunc("GET /annuaire/image", w.administrator(w.directoryImage))
+	mux.HandleFunc("GET /reglages/opml", w.administrator(w.exportOPML))
 	mux.HandleFunc("GET /reglages/jetons", func(rw http.ResponseWriter, r *http.Request) { http.Redirect(rw, r, "/reglages", http.StatusSeeOther) })
 
 	return negotiate(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {

@@ -638,5 +638,21 @@
   "users.reset_confirm": "Give %s a new password? Their devices will be signed out.",
   "users.reset_label": "New password for %s",
   "users.title": "Users",
-  "users.you": "(you)"
+  "users.you": "(you)",
+  "history.title": "History",
+  "history.tabs": "History views",
+  "history.in_progress": "In progress",
+  "history.played": "Finished",
+  "history.empty.in_progress": "No episodes in progress.",
+  "history.empty.played": "No finished episodes yet.",
+  "settings.playback": "Playback",
+  "settings.playback.auto_complete": "Automatically mark finished at",
+  "settings.playback.auto_complete.help": "An episode is marked finished once it reaches this threshold with less than 2 minutes left. This setting is shared with the Android app.",
+  "settings.playback.auto_complete.off": "Off (exact end)",
+  "settings.playback.auto_complete.pct": "%s%% (max 2 min left)",
+  "msg.playback_saved": "Playback setting saved.",
+  "settings.opml": "OPML export",
+  "settings.opml.help": "Download your podcast list as OPML 2.0: using either the original feeds or your local Nozcast feeds.",
+  "settings.opml.original": "Original feeds (.opml)",
+  "settings.opml.local": "Local Nozcast feeds (.opml)"
 }

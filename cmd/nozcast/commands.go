@@ -83,6 +83,19 @@ func parseCommand(args []string) (command, error) {
 			return nil, fmt.Errorf("usage: nozcast import [--unsubscribed] <file.opml>")
 		}
 		return func(ctx context.Context, a app) error { return importOPML(ctx, a, params[0], unsubscribed) }, nil
+	case "export":
+		local := len(params) > 0 && params[0] == "--local"
+		if local {
+			params = params[1:]
+		}
+		if len(params) > 1 {
+			return nil, fmt.Errorf("usage: nozcast export [--local] [file.opml]")
+		}
+		target := ""
+		if len(params) == 1 {
+			target = params[0]
+		}
+		return func(ctx context.Context, a app) error { return exportOPML(ctx, a, local, target) }, nil
 	case "subscribe":
 		if len(params) != 1 {
 			return nil, fmt.Errorf("usage: nozcast subscribe <id>")
@@ -205,6 +218,21 @@ func printResult(a app, res scheduler.Result) error {
 
 func notSubscribedError(p store.Podcast) error {
 	return fmt.Errorf("%s is not subscribed, to subscribe: nozcast subscribe %d", p.Title, p.ID)
+}
+
+// exportOPML writes the library podcasts as OPML 2.0 to file, or stdout when file is empty.
+func exportOPML(ctx context.Context, a app, local bool, file string) error {
+	lib := library.New(a.db, nil, nil, library.Options{PublicURL: a.cfg.PublicURL})
+	defer lib.Close()
+	data, err := lib.ExportOPML(ctx, local)
+	if err != nil {
+		return err
+	}
+	if file == "" {
+		_, err = a.out.Write(data)
+		return err
+	}
+	return os.WriteFile(file, data, 0o600)
 }
 
 // importOPML adds the podcasts of an OPML file and subscribes to them, or leaves them

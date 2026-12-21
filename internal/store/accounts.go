@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,14 +28,30 @@ var (
 	ErrNoUser = errors.New("no user in the request")
 )
 
+// AutoCompleteChoices are the allowed per-account auto-completion percentages (0 disables it).
+var AutoCompleteChoices = []int{0, 90, 95, 98}
+
+// AutoCompleteMaxRemainingSeconds caps auto-completion to the last 2 minutes of an episode,
+// so a 2-hour podcast at 95% is not marked played with 6 minutes left.
+const AutoCompleteMaxRemainingSeconds = 120.0
+
+// ShouldAutoComplete tells whether position/duration meets the user's auto-completion rule.
+func ShouldAutoComplete(position, duration float64, percent int) bool {
+	if percent <= 0 || duration <= 0 || position <= 0 {
+		return false
+	}
+	return position/duration >= float64(percent)/100.0 && (duration-position) <= AutoCompleteMaxRemainingSeconds
+}
+
 // User is an account. The library is shared; what each user listens to is their own.
 type User struct {
-	ID        int64
-	Name      string
-	Admin     bool   // manages the library and the accounts
-	Disabled  bool   // cannot log in, keeps all their data
-	Language  string // language of the web interface ("fr", "en"), empty to follow the browser
-	CreatedAt time.Time
+	ID                  int64
+	Name                string
+	Admin               bool   // manages the library and the accounts
+	Disabled            bool   // cannot log in, keeps all their data
+	Language            string // language of the web interface ("fr", "en"), empty to follow the browser
+	AutoCompletePercent int    // 0 = off, else 90/95/98 (capped to last 2 minutes)
+	CreatedAt           time.Time
 }
 
 type userKey struct{}
@@ -51,10 +68,10 @@ func UserID(ctx context.Context) int64 {
 	return id
 }
 
-const userColumns = "id, name, is_admin, disabled, language, created_at"
+const userColumns = "id, name, is_admin, disabled, language, auto_complete_percent, created_at"
 
 func (u *User) fields() []any {
-	return []any{&u.ID, &u.Name, &u.Admin, &u.Disabled, &u.Language, (*dbTime)(&u.CreatedAt)}
+	return []any{&u.ID, &u.Name, &u.Admin, &u.Disabled, &u.Language, &u.AutoCompletePercent, (*dbTime)(&u.CreatedAt)}
 }
 
 // CountUsers returns the number of accounts, disabled ones included.
@@ -96,7 +113,7 @@ func (s *Store) createUser(ctx context.Context, name, passwordHash string, admin
 			return User{}, ErrUserExists
 		}
 	}
-	u := User{Name: name, Admin: admin, CreatedAt: now}
+	u := User{Name: name, Admin: admin, AutoCompletePercent: 95, CreatedAt: now}
 	err = tx.QueryRowContext(ctx, "INSERT INTO users (name, password_hash, is_admin, created_at) VALUES (?, ?, ?, ?) RETURNING id",
 		name, passwordHash, admin, formatTime(now)).Scan(&u.ID)
 	if err != nil {
@@ -219,6 +236,38 @@ func (s *Store) SetUserLanguage(ctx context.Context, id int64, language string) 
 	return nil
 }
 
+// SetUserAutoComplete saves the auto-completion percentage of an account (0, 90, 95 or 98).
+func (s *Store) SetUserAutoComplete(ctx context.Context, id int64, percent int) error {
+	if !slices.Contains(AutoCompleteChoices, percent) {
+		return ErrInvalidSettings
+	}
+	res, err := s.db.ExecContext(ctx, "UPDATE users SET auto_complete_percent = ? WHERE id = ?", percent, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+// UserAutoComplete returns the auto-completion percentage of an account (0 when unknown).
+func (s *Store) UserAutoComplete(ctx context.Context, id int64) (int, error) {
+	if id == 0 {
+		return 0, nil
+	}
+	var pct int
+	err := s.db.QueryRowContext(ctx, "SELECT auto_complete_percent FROM users WHERE id = ?", id).Scan(&pct)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return pct, err
+}
+
 // SetUserDisabled stops or restores the access of an account. Nothing it owns
 // is deleted: positions, queue and tokens are back when it is enabled again.
 // The last administrator that can log in cannot be disabled.
@@ -272,7 +321,7 @@ func (s *Store) SessionUser(ctx context.Context, tokenHash string) (User, time.T
 	var u User
 	var expires time.Time
 	err := s.db.QueryRowContext(ctx, `
-SELECT u.id, u.name, u.is_admin, u.disabled, u.language, u.created_at, s.expires_at
+SELECT u.id, u.name, u.is_admin, u.disabled, u.language, u.auto_complete_percent, u.created_at, s.expires_at
 FROM sessions AS s JOIN users AS u ON u.id = s.user_id
 WHERE s.token_hash = ? AND NOT u.disabled`, tokenHash).Scan(append(u.fields(), (*dbTime)(&expires))...)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -309,7 +358,7 @@ func (s *Store) UseAPIToken(ctx context.Context, tokenHash string, now time.Time
 	var tokenID int64
 	var lastUsed time.Time
 	err := s.db.QueryRowContext(ctx, `
-SELECT t.id, t.last_used_at, u.id, u.name, u.is_admin, u.disabled, u.language, u.created_at
+SELECT t.id, t.last_used_at, u.id, u.name, u.is_admin, u.disabled, u.language, u.auto_complete_percent, u.created_at
 FROM api_tokens AS t JOIN users AS u ON u.id = t.user_id
 WHERE t.token_hash = ? AND NOT u.disabled`, tokenHash).Scan(append([]any{&tokenID, (*dbTime)(&lastUsed)}, u.fields()...)...)
 	if errors.Is(err, sql.ErrNoRows) {

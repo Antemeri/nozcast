@@ -7,7 +7,7 @@
   <li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span class="shelf-title">{{.Title}}</span></a></li>{{end}}
   <li><a href="/file"><span class="cover tint-file" aria-hidden="true"><span class="initials">{{icon "queue"}}</span></span><span class="shelf-title">{{t "nav.queue"}}<small>{{n "count.episodes" $.Data.Queued}}</small></span></a></li>
 </ul>{{end}}
-{{with .Data.Resume}}<section><h2>{{t "resume"}}</h2><ul class="cards">{{range .}}
+{{with .Data.Resume}}<section><header class="top"><h2>{{t "resume"}}</h2><a class="button small" href="/historique">{{t "history.title"}}</a></header><ul class="cards">{{range .}}
   <li><button type="button" class="card" {{player .}}><span class="hidden">{{t "resume"}}</span>
     <span class="card-art">{{template "episode-cover" .}}<progress max="100" value="{{percent .Position .Length}}" aria-hidden="true"></progress></span>
     <span class="card-title">{{.Episode.Title}}</span><span class="meta">{{t "row.left" (remaining .)}}</span></button></li>{{end}}

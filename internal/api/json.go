@@ -248,9 +248,10 @@ func progressList(all []store.Listening) []progressJSON {
 
 // meJSON is the account that makes the request.
 type meJSON struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	IsAdmin bool   `json:"is_admin"` // only an administrator manages the library: adding podcasts, settings, downloads
+	ID                  int64  `json:"id"`
+	Name                string `json:"name"`
+	IsAdmin             bool   `json:"is_admin"` // only an administrator manages the library: adding podcasts, settings, downloads
+	AutoCompletePercent int    `json:"auto_complete_percent"`
 }
 
 type statsPodcastJSON struct {

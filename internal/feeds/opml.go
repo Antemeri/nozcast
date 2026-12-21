@@ -1,16 +1,19 @@
 package feeds
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Subscription is a podcast listed in an OPML file.
 type Subscription struct {
 	Title       string
 	FeedURL     string
+	Link        string
 	Description string
 }
 
@@ -59,4 +62,62 @@ func ParseOPML(data []byte) ([]Subscription, error) {
 		return nil, errors.New("no podcast in this OPML file")
 	}
 	return subs, nil
+}
+
+// WriteOPML serializes subscriptions as a valid OPML 2.0 XML document.
+func WriteOPML(title string, subs []Subscription, created time.Time) ([]byte, error) {
+	type outOutline struct {
+		Type        string `xml:"type,attr"`
+		Text        string `xml:"text,attr"`
+		Title       string `xml:"title,attr"`
+		XMLURL      string `xml:"xmlUrl,attr"`
+		HTMLURL     string `xml:"htmlUrl,attr,omitempty"`
+		Description string `xml:"description,attr,omitempty"`
+	}
+	type outHead struct {
+		Title       string `xml:"title"`
+		DateCreated string `xml:"dateCreated,omitempty"`
+	}
+	type outBody struct {
+		Outlines []outOutline `xml:"outline"`
+	}
+	type outDoc struct {
+		XMLName xml.Name `xml:"opml"`
+		Version string   `xml:"version,attr"`
+		Head    outHead  `xml:"head"`
+		Body    outBody  `xml:"body"`
+	}
+
+	outlines := make([]outOutline, 0, len(subs))
+	for _, s := range subs {
+		if strings.TrimSpace(s.FeedURL) == "" {
+			continue
+		}
+		name := firstNonEmpty(s.Title, s.FeedURL)
+		outlines = append(outlines, outOutline{
+			Type:        "rss",
+			Text:        name,
+			Title:       name,
+			XMLURL:      s.FeedURL,
+			HTMLURL:     s.Link,
+			Description: strings.TrimSpace(s.Description),
+		})
+	}
+	doc := outDoc{
+		Version: "2.0",
+		Head:    outHead{Title: firstNonEmpty(title, "Nozcast")},
+		Body:    outBody{Outlines: outlines},
+	}
+	if !created.IsZero() {
+		doc.Head.DateCreated = created.UTC().Format(time.RFC1123Z)
+	}
+	var buf bytes.Buffer
+	buf.WriteString(xml.Header)
+	enc := xml.NewEncoder(&buf)
+	enc.Indent("", "  ")
+	if err := enc.Encode(doc); err != nil {
+		return nil, err
+	}
+	buf.WriteByte('\n')
+	return buf.Bytes(), nil
 }

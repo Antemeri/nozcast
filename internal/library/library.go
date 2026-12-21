@@ -160,6 +160,11 @@ func (l *Library) SaveProgress(ctx context.Context, p store.Listening) (store.Li
 	if now := l.now(); p.UpdatedAt.IsZero() || p.UpdatedAt.After(now) {
 		p.UpdatedAt = now
 	}
+	if !p.Played && p.Position > 0 && p.Duration > 0 {
+		if pct, err := l.DB.UserAutoComplete(ctx, store.UserID(ctx)); err == nil && store.ShouldAutoComplete(p.Position, p.Duration, pct) {
+			p.Played = true
+		}
+	}
 	kept, err := l.DB.SaveListening(ctx, p)
 	if err == nil && kept.Played {
 		err = l.DB.Dequeue(ctx, p.EpisodeID)
@@ -186,6 +191,40 @@ func (l *Library) ImportUnsubscribed(ctx context.Context, opml []byte) (added, k
 		}
 	}
 	return added, known, nil
+}
+
+// ExportOPML writes the library podcasts as an OPML 2.0 file. When local is true,
+// each podcast points to its local Nozcast RSS feed instead of its original feed URL.
+func (l *Library) ExportOPML(ctx context.Context, local bool) ([]byte, error) {
+	podcasts, err := l.DB.ListLibraryPodcasts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	subs := make([]feeds.Subscription, 0, len(podcasts))
+	for _, p := range podcasts {
+		feedURL := p.FeedURL
+		if local {
+			token, err := l.DB.FeedToken(ctx, p.ID, false)
+			if err != nil {
+				return nil, err
+			}
+			feedURL = l.PublicURL + localrss.FeedPath(token)
+		}
+		if feedURL == "" {
+			continue
+		}
+		subs = append(subs, feeds.Subscription{
+			Title:       p.Title,
+			FeedURL:     feedURL,
+			Link:        p.Link,
+			Description: p.Description,
+		})
+	}
+	title := "Nozcast"
+	if local {
+		title = "Nozcast (local feeds)"
+	}
+	return feeds.WriteOPML(title, subs, l.now())
 }
 
 // RequestDownload asks for the download of an episode, or for another try when it failed.

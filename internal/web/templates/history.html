@@ -1,0 +1,5 @@
+{{define "content"}}<header class="top"><h1>{{t "history.title"}}</h1><a class="button" href="/statistiques">{{t "stats.title"}}</a></header>
+<nav class="chips" aria-label="{{t "history.tabs"}}"><a href="/historique?onglet=en-cours"{{if eq .Data.Tab "en-cours"}} aria-current="true"{{end}}>{{t "history.in_progress"}} ({{.Data.InProgressCount}})</a><a href="/historique?onglet=termines"{{if eq .Data.Tab "termines"}} aria-current="true"{{end}}>{{t "history.played"}} ({{.Data.PlayedCount}})</a></nav>
+{{if .Data.List.Episodes}}{{template "episodes" .Data.List}}
+{{else if eq .Data.Tab "termines"}}<section class="empty"><p>{{t "history.empty.played"}}</p></section>
+{{else}}<section class="empty"><p>{{t "history.empty.in_progress"}}</p></section>{{end}}{{end}}

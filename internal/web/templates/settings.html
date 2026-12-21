@@ -3,6 +3,15 @@
 <form method="post" action="/reglages/langue" hx-boost="false"><p class="hint">{{t "settings.language.help"}}</p>
   <label>{{t "settings.language"}}<select name="langue"><option value=""{{if eq .Data.Language ""}} selected{{end}}>{{t "settings.language.auto"}}</option><option value="fr"{{if eq .Data.Language "fr"}} selected{{end}}>Français</option><option value="en"{{if eq .Data.Language "en"}} selected{{end}}>English</option></select></label>
   <button class="button">{{t "settings.language.save"}}</button></form></section>
+<section class="panel"><h2>{{t "settings.playback"}}</h2>
+<form method="post" action="/reglages/lecture" hx-swap="outerHTML show:none"><p class="hint">{{t "settings.playback.auto_complete.help"}}</p>
+  <label>{{t "settings.playback.auto_complete"}}<select name="fin_auto">
+    <option value="0"{{if eq .Data.AutoComplete 0}} selected{{end}}>{{t "settings.playback.auto_complete.off"}}</option>
+    <option value="90"{{if eq .Data.AutoComplete 90}} selected{{end}}>{{t "settings.playback.auto_complete.pct" 90}}</option>
+    <option value="95"{{if eq .Data.AutoComplete 95}} selected{{end}}>{{t "settings.playback.auto_complete.pct" 95}}</option>
+    <option value="98"{{if eq .Data.AutoComplete 98}} selected{{end}}>{{t "settings.playback.auto_complete.pct" 98}}</option>
+  </select></label>
+  <button class="button">{{t "settings.language.save"}}</button></form></section>
 <section class="panel"><h2>{{t "settings.tokens"}}</h2>
 <p>{{t "settings.tokens.help"}}</p>
 {{with .Data.NewToken}}<div class="fresh-token" role="status"><p>{{h "settings.tokens.new" $.Data.NewName}}</p>
@@ -23,6 +32,7 @@
 <p>{{t "settings.previews.help" (n "settings.previews.count" .)}}</p>
 <form method="post" action="/reglages/apercus/nettoyer" hx-swap="outerHTML show:none" hx-confirm="{{t "settings.previews.confirm"}}"><button class="button">{{t "settings.previews.clean"}}</button></form>
 <p class="hint">{{t "settings.previews.note"}}</p></section>{{end}}
+<section class="panel"><h2>{{t "settings.opml"}}</h2><p>{{t "settings.opml.help"}}</p><p class="actions"><a class="button" href="/reglages/opml" hx-boost="false">{{t "settings.opml.original"}}</a><a class="button" href="/reglages/opml?type=local" hx-boost="false">{{t "settings.opml.local"}}</a></p></section>
 <section class="panel"><h2>{{t "system.title"}}</h2><p>{{t "system.settings.help"}}</p><a class="button" href="/systeme">{{t "system.settings.link"}}</a></section>
 <section class="panel"><h2>{{t "settings.people"}}</h2><p>{{t "settings.people.help"}}</p><a class="button" href="/utilisateurs">{{t "settings.people.link"}}</a></section>{{end}}
 <p class="hint">{{t "settings.version" .Version}}</p>{{end}}

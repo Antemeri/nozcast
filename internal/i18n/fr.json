@@ -638,5 +638,21 @@
   "users.reset_confirm": "Donner un nouveau mot de passe à %s ? Ses appareils seront déconnectés.",
   "users.reset_label": "Nouveau mot de passe pour %s",
   "users.title": "Utilisateurs",
-  "users.you": "(toi)"
+  "users.you": "(toi)",
+  "history.title": "Historique",
+  "history.tabs": "Vues de l'historique",
+  "history.in_progress": "En cours",
+  "history.played": "Terminés",
+  "history.empty.in_progress": "Aucun épisode en cours d'écoute.",
+  "history.empty.played": "Aucun épisode terminé pour le moment.",
+  "settings.playback": "Lecture",
+  "settings.playback.auto_complete": "Marquer automatiquement terminé à",
+  "settings.playback.auto_complete.help": "Un épisode est marqué terminé dès qu'il atteint ce seuil et qu'il reste moins de 2 minutes. Ce réglage est partagé avec l'application Android.",
+  "settings.playback.auto_complete.off": "Désactivé (fin exacte)",
+  "settings.playback.auto_complete.pct": "%s %% (max 2 min restantes)",
+  "msg.playback_saved": "Réglage de lecture enregistré.",
+  "settings.opml": "Export OPML",
+  "settings.opml.help": "Télécharge la liste de tes podcasts au format OPML 2.0 : avec leurs flux d'origine, ou avec tes flux locaux Nozcast.",
+  "settings.opml.original": "Flux d'origine (.opml)",
+  "settings.opml.local": "Flux locaux Nozcast (.opml)"
 }

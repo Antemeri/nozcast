@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/Antemeri/nozcast/internal/auth"
@@ -128,13 +129,14 @@ func (w *web) changePassword(r *http.Request) (string, error) {
 }
 
 type settings struct {
-	Language string // the language this person chose, empty to follow their browser
-	Tokens   []store.APIToken
-	NewToken string // shown once
-	NewName  string
-	NewQR    template.HTML // inline SVG QR code shown once alongside NewToken
-	Overview any
-	Previews int // previews that nobody went on with, for the administrator
+	Language     string // the language this person chose, empty to follow their browser
+	AutoComplete int    // 0 = off, else 90/95/98 (capped to last 2 minutes)
+	Tokens       []store.APIToken
+	NewToken     string // shown once
+	NewName      string
+	NewQR        template.HTML // inline SVG QR code shown once alongside NewToken
+	Overview     any
+	Previews     int // previews that nobody went on with, for the administrator
 }
 
 func (w *web) settingsPage(rw http.ResponseWriter, r *http.Request) (page, error) {
@@ -145,6 +147,7 @@ func (w *web) settings(r *http.Request, data settings) (p page, err error) {
 	data.Tokens, err = w.DB.ListAPITokens(r.Context(), store.UserID(r.Context()))
 	user, _ := auth.UserFrom(r.Context())
 	data.Language = user.Language
+	data.AutoComplete = user.AutoCompletePercent
 	if err == nil && user.Admin {
 		data.Previews, err = w.AbandonedPreviews(r.Context())
 	}
@@ -206,4 +209,35 @@ func (w *web) setLanguage(r *http.Request) (string, error) {
 		language = i18n.Negotiate(r.Header.Get("Accept-Language"))
 	}
 	return i18n.New(language).T("msg.language_saved"), nil
+}
+
+// setPlayback saves the user's auto-completion threshold.
+func (w *web) setPlayback(r *http.Request) (string, error) {
+	pct, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue("fin_auto")))
+	if err != nil {
+		return "", store.ErrInvalidSettings
+	}
+	if err := w.DB.SetUserAutoComplete(r.Context(), store.UserID(r.Context()), pct); err != nil {
+		return "", err
+	}
+	return translator(r).T("msg.playback_saved"), nil
+}
+
+// exportOPML sends the library subscriptions as a downloadable OPML 2.0 file.
+func (w *web) exportOPML(rw http.ResponseWriter, r *http.Request) {
+	local := r.URL.Query().Get("type") == "local"
+	data, err := w.ExportOPML(r.Context(), local)
+	if err != nil {
+		w.showError(rw, r, err)
+		return
+	}
+	filename := "nozcast-subscriptions.opml"
+	if local {
+		filename = "nozcast-local-feeds.opml"
+	}
+	rw.Header().Set("Content-Type", "text/x-opml; charset=utf-8")
+	rw.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	rw.Header().Set("Cache-Control", "no-store")
+	rw.WriteHeader(http.StatusOK)
+	_, _ = rw.Write(data)
 }

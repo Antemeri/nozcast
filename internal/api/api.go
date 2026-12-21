@@ -48,6 +48,7 @@ type handlerFunc func(http.ResponseWriter, *http.Request) (any, error)
 func (a *api) routes() map[string]handlerFunc {
 	return map[string]handlerFunc{
 		"GET /me":                                      a.me,
+		"PATCH /me/settings":                           a.meSettings,
 		"GET /status":                                  a.status,
 		"GET /stats":                                   a.stats,
 		"GET /directory":                               a.searchDirectory,
@@ -292,7 +293,25 @@ func queryNumber(r *http.Request, name string, fallback, low, high int64) (int64
 // me tells who is asking.
 func (a *api) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	user, _ := auth.UserFrom(r.Context())
-	return meJSON{ID: user.ID, Name: user.Name, IsAdmin: user.Admin}, nil
+	return meJSON{ID: user.ID, Name: user.Name, IsAdmin: user.Admin, AutoCompletePercent: user.AutoCompletePercent}, nil
+}
+
+// meSettings updates per-account listening preferences of the signed-in user.
+func (a *api) meSettings(w http.ResponseWriter, r *http.Request) (any, error) {
+	var body struct {
+		AutoCompletePercent *int `json:"auto_complete_percent"`
+	}
+	if err := readStrictJSON(r, &body); err != nil {
+		return nil, err
+	}
+	user, _ := auth.UserFrom(r.Context())
+	if body.AutoCompletePercent != nil {
+		if err := a.DB.SetUserAutoComplete(r.Context(), user.ID, *body.AutoCompletePercent); err != nil {
+			return nil, err
+		}
+		user.AutoCompletePercent = *body.AutoCompletePercent
+	}
+	return meJSON{ID: user.ID, Name: user.Name, IsAdmin: user.Admin, AutoCompletePercent: user.AutoCompletePercent}, nil
 }
 
 func (a *api) status(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -688,6 +707,13 @@ func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) 
 		f.ByListening = true
 	default:
 		return nil, badRequest("order must be newest, oldest or listened")
+	}
+	switch q.Get("subscribed") {
+	case "", "false", "0":
+	case "true", "1":
+		f.Subscribed = true
+	default:
+		return nil, badRequest("subscribed must be true or false")
 	}
 	podcast, err1 := queryNumber(r, "podcast_id", 0, 1, 1<<62)
 	limit, err2 := queryNumber(r, "limit", defaultLimit, 1, maxLimit)

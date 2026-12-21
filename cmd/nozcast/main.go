@@ -52,6 +52,8 @@ const usage = `Usage:
   nozcast add <url>        add a podcast and its episodes, or update them
   nozcast import [--unsubscribed] <file.opml>
                            add the podcasts of an OPML export and subscribe to them; with --unsubscribed, without a subscription or episodes
+  nozcast export [--local] [file.opml]
+                           export the library as OPML 2.0 (stdout if no file given); with --local, use the local Nozcast RSS feeds
   nozcast subscribe <id>   subscribe to a known podcast: list its episodes (without downloading them), then follow its feed
   nozcast refresh [id]     check all the feeds now, or the one of a podcast
   nozcast podcasts         list the podcasts and the state of their feed

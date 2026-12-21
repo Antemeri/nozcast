@@ -3,6 +3,7 @@ package feeds
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestParseOPML(t *testing.T) {
@@ -25,9 +26,9 @@ en bref "/>
 		t.Fatalf("ParseOPML() error = %v", err)
 	}
 	want := []Subscription{
-		{"4 quarts d'heure", "https://x.example/4", "L'info\nen bref"},
-		{"Profils", "https://x.example/flux?name=%22P%22&copy=1", ""},
-		{"Dans un dossier", "https://x.example/nested?a=1&copy=2", ""},
+		{Title: "4 quarts d'heure", FeedURL: "https://x.example/4", Description: "L'info\nen bref"},
+		{Title: "Profils", FeedURL: "https://x.example/flux?name=%22P%22&copy=1"},
+		{Title: "Dans un dossier", FeedURL: "https://x.example/nested?a=1&copy=2"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("ParseOPML() = %+v\nwant %+v", got, want)
@@ -42,5 +43,23 @@ func TestParseOPMLRejectsOtherDocuments(t *testing.T) {
 		if got, err := ParseOPML([]byte(doc)); err == nil {
 			t.Errorf("%s: ParseOPML() = %v, want an error", name, got)
 		}
+	}
+}
+
+func TestWriteOPMLRoundTrip(t *testing.T) {
+	in := []Subscription{
+		{Title: "L'Heure du Phare", FeedURL: "https://example.com/phare.xml", Link: "https://example.com", Description: "Chroniques & récits"},
+		{Title: "Cap Nord", FeedURL: "https://example.org/nord.xml?a=1&b=2"},
+	}
+	raw, err := WriteOPML("Nozcast", in, time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("WriteOPML() error = %v", err)
+	}
+	got, err := ParseOPML(raw)
+	if err != nil {
+		t.Fatalf("ParseOPML(WriteOPML) error = %v\n%s", err, raw)
+	}
+	if len(got) != 2 || got[0].Title != in[0].Title || got[0].FeedURL != in[0].FeedURL || got[0].Description != in[0].Description || got[1].FeedURL != in[1].FeedURL {
+		t.Errorf("round-trip = %+v, want %+v", got, in)
 	}
 }

@@ -54,6 +54,30 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         default: { $ref: "#/components/responses/Error" }
+  /me/settings:
+    patch:
+      tags: [server]
+      operationId: updateMeSettings
+      summary: Update listening preferences of the signed-in account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                auto_complete_percent:
+                  type: integer
+                  enum: [0, 90, 95, 98]
+                  description: "Auto-mark an episode played when progress reaches this percent and at most 2 minutes remain (0 disables it)"
+      responses:
+        "200":
+          description: Updated account preferences
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Error" }
   /status:
     get:
       tags: [server]
@@ -496,6 +520,10 @@ paths:
           in: query
           description: Part of the title, ignoring case and accents
           schema: { type: string }
+        - name: subscribed
+          in: query
+          description: When true, only episodes from subscribed podcasts
+          schema: { type: boolean }
         - name: order
           in: query
           description: From newest to oldest, the reverse, or the last listened first
@@ -1087,9 +1115,10 @@ components:
       type: object
       required: [id, name, is_admin]
       properties:
-        id: { type: integer }
+        id: { type: integer, format: int64 }
         name: { type: string }
         is_admin: { type: boolean }
+        auto_complete_percent: { type: integer, enum: [0, 90, 95, 98], description: "Auto-completion threshold (0 = off, else percent capped to last 2 minutes)" }
     ListeningStats:
       type: object
       required: [period, listened_seconds, sessions, episodes_started, episodes_finished, all_time_finished, active_days, current_streak_days, longest_streak_days, avg_active_day_seconds, web_seconds, api_seconds, top_podcasts, by_hour_seconds, by_weekday_seconds]
