@@ -295,12 +295,16 @@ fun NozcastApp(
         }
     }
     LaunchedEffect(playlistsViewModel) {
-        playlistsViewModel.load()
         playlistsViewModel.messages.collect { say(it) }
     }
     LaunchedEffect(foldersViewModel) {
-        foldersViewModel.load()
         foldersViewModel.messages.collect { say(it) }
+    }
+    LaunchedEffect(serverCatalog.data != null) {
+        if (serverCatalog.data != null) {
+            playlistsViewModel.load(refreshing = playlistsState.playlists.isNotEmpty())
+            foldersViewModel.load(refreshing = foldersState.folders.isNotEmpty())
+        }
     }
 
     // Une liste gardée peut dater d'avant la dernière écoute : elle ne choisit pas l'épisode proposé.
