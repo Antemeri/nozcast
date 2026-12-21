@@ -1,11 +1,25 @@
 package io.github.antemeri.nozcast.ui.screens.player
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,15 +46,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -56,17 +73,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.Chapter
 import io.github.antemeri.nozcast.ui.components.ActionIcon
@@ -74,7 +96,6 @@ import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
 import io.github.antemeri.nozcast.ui.components.NozcastCard
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
-import io.github.antemeri.nozcast.ui.components.PebbleButton
 import io.github.antemeri.nozcast.ui.components.PlaybackProgressBar
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.currentChapterIndex
@@ -109,7 +130,7 @@ fun PlayerScreen(
     onTogglePlaying: () -> Unit,
     onSkip: (Int) -> Unit,
     onSeek: (Long) -> Unit,
-    onNextSpeed: () -> Unit,
+    onOpenSpeed: () -> Unit,
     onPlay: (EpisodeUi) -> Unit,
     onOpenEpisode: () -> Unit,
     onPhone: Boolean,
@@ -154,8 +175,18 @@ fun PlayerScreen(
                         .background(NozcastColors.Text.copy(alpha = 0.22f)),
                 )
                 TopBar(timerSeconds, timerAuto, onCollapse, onOpenTimer, onOpenMenu)
-                CoverArt(
-                    episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
+                // Pochette vivante façon Apple Music : respire entre lecture (100 % + ombre) et pause (88 %).
+                val coverScale by animateFloatAsState(
+                    targetValue = if (state.playing) 1f else 0.88f,
+                    animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+                    label = "livingCoverScale",
+                )
+                val coverElevation by animateDpAsState(
+                    targetValue = if (state.playing) 22.dp else 4.dp,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
+                    label = "livingCoverElevation",
+                )
+                Box(
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .padding(start = 10.dp, top = 16.dp, end = 10.dp)
@@ -170,14 +201,29 @@ fun PlayerScreen(
                                     onCoverPositioned(box)
                                 }
                             }
-                        }
-                        .graphicsLayer { alpha = if (hideCover) 0f else 1f },
-                    tagAlignment = Alignment.BottomStart,
-                    tagPadding = PaddingValues(start = 26.dp, bottom = 20.dp),
-                    blobs = CoverBlobs.Two,
-                    title = episode.podcastTitle,
-                    large = true,
-                )
+                        },
+                ) {
+                    CoverArt(
+                        episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = coverScale
+                                scaleY = coverScale
+                                alpha = if (hideCover) 0f else 1f
+                            }
+                            .shadow(
+                                elevation = if (hideCover) 0.dp else coverElevation,
+                                shape = MaterialTheme.shapes.extraLarge,
+                                clip = false,
+                            ),
+                        tagAlignment = Alignment.BottomStart,
+                        tagPadding = PaddingValues(start = 26.dp, bottom = 20.dp),
+                        blobs = CoverBlobs.Two,
+                        title = episode.podcastTitle,
+                        large = true,
+                    )
+                }
                 EpisodeTitle(episode, onOpenEpisode, Modifier.padding(top = 22.dp))
                 if (chapters.isNotEmpty() && onOpenChapters != null) {
                     CurrentChapterBanner(
@@ -194,7 +240,7 @@ fun PlayerScreen(
                     timerActive = timerSeconds != null,
                     onTogglePlaying = onTogglePlaying,
                     onSkip = onSkip,
-                    onNextSpeed = onNextSpeed,
+                    onOpenSpeed = onOpenSpeed,
                     onOpenTimer = onOpenTimer,
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -306,7 +352,7 @@ private fun Progress(
     val haptics = LocalHapticFeedback.current
     // Pendant le glissement, la barre suit le doigt et non la lecture.
     var target by remember(state.episode.id) { mutableStateOf<Float?>(null) }
-    var scrubbing by remember(state.episode.id) { mutableStateOf(false) }
+    var scrubbing by remember { mutableStateOf(false) }
     val position = target?.let { (it * duration).toInt() }
         ?: (positionMs() / 1000).toInt().coerceIn(0, duration.coerceAtLeast(0))
     val chapterFractions = remember(chapters, duration) {
@@ -315,6 +361,20 @@ private fun Progress(
             if (ch.startSeconds > 0.0) (ch.startSeconds / duration).toFloat().coerceIn(0f, 1f) else null
         }
     }
+    val hoveredChapterIndex = if (chapters.isNotEmpty()) currentChapterIndex(chapters, position) else -1
+    var lastHapticChapter by remember(state.episode.id) { mutableIntStateOf(-1) }
+    LaunchedEffect(scrubbing, hoveredChapterIndex) {
+        if (!scrubbing) {
+            lastHapticChapter = -1
+        } else if (hoveredChapterIndex >= 0) {
+            if (lastHapticChapter >= 0 && lastHapticChapter != hoveredChapterIndex) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            lastHapticChapter = hoveredChapterIndex
+        }
+    }
+    val hoveredChapter = chapters.getOrNull(hoveredChapterIndex)
+
     val timeColor by animateColorAsState(
         targetValue = if (scrubbing) NozcastColors.Text else NozcastColors.OnTintSecondary,
         animationSpec = tween(150),
@@ -326,45 +386,94 @@ private fun Progress(
         label = "scrubberTimeScale",
     )
 
-    Column(Modifier.padding(top = 6.dp)) {
-        PlaybackProgressBar(
-            progress = { target ?: if (duration > 0) positionMs() / 1000f / duration else 0f },
-            chapterFractions = chapterFractions,
-            valueText = stringResource(R.string.player_position, formatClock(position), formatClock(duration)),
-            onScrubbingChange = { scrubbing = it },
-            onSeek = { target = it },
-            onSeekFinished = {
-                target?.let { onSeek((it * duration * 1000).toLong()) }
-                target = null
-                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            },
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).offset(y = (-6).dp)) {
-            val style = MaterialTheme.typography.bodySmall.tabularNumbers()
-            Text(
-                formatClock(position),
-                Modifier
-                    .weight(1f)
-                    .graphicsLayer {
+    Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Column(Modifier.fillMaxWidth()) {
+            PlaybackProgressBar(
+                progress = { target ?: if (duration > 0) positionMs() / 1000f / duration else 0f },
+                chapterFractions = chapterFractions,
+                valueText = stringResource(R.string.player_position, formatClock(position), formatClock(duration)),
+                onScrubbingChange = { scrubbing = it },
+                onSeek = { target = it },
+                onSeekFinished = {
+                    target?.let { onSeek((it * duration * 1000).toLong()) }
+                    target = null
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                },
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).offset(y = (-6).dp)) {
+                val style = MaterialTheme.typography.bodySmall.tabularNumbers()
+                Text(
+                    formatClock(position),
+                    Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            scaleX = timeScale
+                            scaleY = timeScale
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        },
+                    color = timeColor,
+                    fontWeight = if (scrubbing) FontWeight.SemiBold else FontWeight.Normal,
+                    style = style,
+                )
+                Text(
+                    "−${formatClock((duration - position).coerceAtLeast(0))}",
+                    Modifier.graphicsLayer {
                         scaleX = timeScale
                         scaleY = timeScale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        transformOrigin = TransformOrigin(1f, 0.5f)
                     },
-                color = timeColor,
-                fontWeight = if (scrubbing) FontWeight.SemiBold else FontWeight.Normal,
-                style = style,
-            )
-            Text(
-                "−${formatClock((duration - position).coerceAtLeast(0))}",
-                Modifier.graphicsLayer {
-                    scaleX = timeScale
-                    scaleY = timeScale
-                    transformOrigin = TransformOrigin(1f, 0.5f)
-                },
-                color = timeColor,
-                fontWeight = if (scrubbing) FontWeight.SemiBold else FontWeight.Normal,
-                style = style,
-            )
+                    color = timeColor,
+                    fontWeight = if (scrubbing) FontWeight.SemiBold else FontWeight.Normal,
+                    style = style,
+                )
+            }
+        }
+
+        // Bulle de prévisualisation au-dessus de la barre pendant le glissement (temps + chapitre survolé).
+        AnimatedVisibility(
+            visible = scrubbing,
+            enter = fadeIn(tween(110)) + scaleIn(initialScale = 0.90f, animationSpec = tween(140)),
+            exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.92f, animationSpec = tween(110)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-30).dp)
+                .zIndex(2f),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = NozcastColors.SurfaceHigh,
+                contentColor = NozcastColors.Text,
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        formatClock(position),
+                        style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                        fontWeight = FontWeight.Bold,
+                        color = NozcastColors.TerracottaLight,
+                    )
+                    if (hoveredChapter != null) {
+                        Text(
+                            "·",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NozcastColors.TextTertiary,
+                        )
+                        Text(
+                            hoveredChapter.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = NozcastColors.Text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 210.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -375,38 +484,30 @@ private fun Controls(
     timerActive: Boolean,
     onTogglePlaying: () -> Unit,
     onSkip: (Int) -> Unit,
-    onNextSpeed: () -> Unit,
+    onOpenSpeed: () -> Unit,
     onOpenTimer: () -> Unit,
     modifier: Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
     Row(
         modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        SpeedButton(state.speed, onNextSpeed)
+        SpeedButton(state.speed, onOpenSpeed)
         SkipButton(
             R.drawable.ic_skip_back, state.skipBackSeconds,
             stringResource(R.string.action_skip_back, state.skipBackSeconds),
+            kickDegrees = -26f,
             onClick = { onSkip(-state.skipBackSeconds) },
         )
-        PebbleButton(
-            icon = painterResource(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play),
-            contentDescription = stringResource(
-                if (state.playing) R.string.action_pause else R.string.action_play
-            ),
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                onTogglePlaying()
-            },
-            size = 76.dp,
-            containerColor = NozcastColors.Text,
-            contentColor = NozcastColors.Background,
+        AnimatedPlayPauseButton(
+            playing = state.playing,
+            onClick = onTogglePlaying,
         )
         SkipButton(
             R.drawable.ic_skip_forward, state.skipForwardSeconds,
             stringResource(R.string.action_skip_forward, state.skipForwardSeconds),
+            kickDegrees = 26f,
             onClick = { onSkip(state.skipForwardSeconds) },
         )
         Box {
@@ -427,38 +528,159 @@ private fun Controls(
     }
 }
 
+/** Bouton Play/Pause expressif : ressort tactile, morphisme cercle ↔ squircle et icône animée. */
+@Composable
+private fun AnimatedPlayPauseButton(
+    playing: Boolean,
+    onClick: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.89f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+        label = "playButtonScale",
+    )
+    val cornerPercent by animateIntAsState(
+        targetValue = if (playing) 30 else 50,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "playButtonCorner",
+    )
+    val description = stringResource(if (playing) R.string.action_pause else R.string.action_play)
+    Surface(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onClick()
+        },
+        modifier = Modifier
+            .size(76.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .semantics {
+                role = Role.Button
+                contentDescription = description
+            },
+        shape = RoundedCornerShape(percent = cornerPercent),
+        color = NozcastColors.Text,
+        contentColor = NozcastColors.Background,
+        interactionSource = interactions,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            AnimatedContent(
+                targetState = playing,
+                transitionSpec = {
+                    (scaleIn(initialScale = 0.65f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 520f)) +
+                        fadeIn(tween(120))) togetherWith
+                        (scaleOut(targetScale = 0.65f, animationSpec = tween(100)) + fadeOut(tween(100)))
+                },
+                label = "playPauseIcon",
+            ) { isPlaying ->
+                Icon(
+                    painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                    contentDescription = null,
+                    modifier = Modifier.size(31.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun SpeedButton(speed: Float, onClick: () -> Unit) {
     val text = speedText(speed)
     val description = stringResource(R.string.action_speed, text)
-    TextButton(
-        onClick,
-        Modifier.size(width = 52.dp, height = 48.dp).semantics { contentDescription = description },
-        contentPadding = PaddingValues(0.dp),
+    val active = abs(speed - 1.0f) > 0.01f
+    val bg by animateColorAsState(
+        if (active) NozcastColors.Terracotta.copy(alpha = 0.22f) else Color.Transparent,
+        tween(180),
+        label = "speedButtonBg",
+    )
+    val fg by animateColorAsState(
+        if (active) NozcastColors.TerracottaLight else NozcastColors.Text,
+        tween(180),
+        label = "speedButtonFg",
+    )
+    Box(
+        Modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = description
+            }
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text,
-            Modifier.clearAndSetSemantics {},
-            color = NozcastColors.Text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            softWrap = false,
-        )
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .background(bg)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text,
+                Modifier.clearAndSetSemantics {},
+                color = fg,
+                style = MaterialTheme.typography.labelLarge.tabularNumbers(),
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
-/** Flèche circulaire avec le nombre de secondes au milieu. */
+/** Flèche circulaire avec le nombre de secondes au milieu + impulsion rotative tactile au clic. */
 @Composable
 private fun SkipButton(
     @DrawableRes icon: Int,
     seconds: Int,
     description: String,
+    kickDegrees: Float,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick, Modifier.size(56.dp).semantics { contentDescription = description }) {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f),
+        label = "skipPressScale",
+    )
+    val kick = remember { Animatable(0f) }
+
+    IconButton(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            scope.launch {
+                kick.snapTo(0f)
+                kick.animateTo(kickDegrees, tween(90))
+                kick.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 420f))
+            }
+            onClick()
+        },
+        modifier = Modifier
+            .size(56.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .semantics { contentDescription = description },
+        interactionSource = interactions,
+    ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(34.dp))
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                Modifier
+                    .size(34.dp)
+                    .graphicsLayer { rotationZ = kick.value },
+            )
             // Le nombre fait partie de l'icône : sa taille ne suit pas la police du système.
             val size = with(LocalDensity.current) { 9.5.dp.toSp() }
             Text(

@@ -540,4 +540,11 @@
     <string name="settings_module_bookmarks_hint">Afficher les signets dans la bibliothèque et le lecteur</string>
     <string name="settings_module_playlists_hint">Afficher les playlists personnelles</string>
     <string name="settings_module_history_hint">Afficher l\'historique des épisodes en cours et terminés</string>
+
+    <!-- Sélecteur de vitesse -->
+    <string name="speed_sheet_title">Vitesse de lecture</string>
+    <string name="speed_sheet_podcast">Enregistrée pour %1$s</string>
+    <string name="speed_decrease">Ralentir de 0,1×</string>
+    <string name="speed_increase">Accélérer de 0,1×</string>
+    <string name="speed_reset">Rétablir à 1×</string>
 </resources>

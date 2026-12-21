@@ -16,6 +16,7 @@ import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -218,6 +219,12 @@ class PlayerViewModel(private val context: Application, private val container: A
             }
             player.seekTo(target)
         }
+    }
+
+    fun setSpeed(speed: Float) = command { player ->
+        val clamped = ((speed.coerceIn(0.5f, 3.0f) * 10f).roundToInt() / 10f)
+        if (player.currentMediaItem == null) load(player, suggestion.value ?: return@command)
+        player.setPlaybackSpeed(clamped)
     }
 
     fun nextSpeed() = command { player ->

@@ -538,4 +538,11 @@
     <string name="settings_module_bookmarks_hint">Show bookmarks in the library and player</string>
     <string name="settings_module_playlists_hint">Show personal playlists</string>
     <string name="settings_module_history_hint">Show in-progress and finished history</string>
+
+    <!-- Playback speed picker -->
+    <string name="speed_sheet_title">Playback speed</string>
+    <string name="speed_sheet_podcast">Saved for %1$s</string>
+    <string name="speed_decrease">Decrease by 0.1×</string>
+    <string name="speed_increase">Increase by 0.1×</string>
+    <string name="speed_reset">Reset to 1×</string>
 </resources>

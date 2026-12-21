@@ -101,6 +101,7 @@ import io.github.antemeri.nozcast.ui.screens.library.LibraryScreen
 import io.github.antemeri.nozcast.ui.screens.phone.PhoneScreen
 import io.github.antemeri.nozcast.ui.screens.player.ChaptersSheet
 import io.github.antemeri.nozcast.ui.screens.player.PlayerScreen
+import io.github.antemeri.nozcast.ui.screens.player.SpeedSheet
 import io.github.antemeri.nozcast.ui.screens.playlists.AddToPlaylistSheet
 import io.github.antemeri.nozcast.ui.screens.playlists.PlaylistDetailScreen
 import io.github.antemeri.nozcast.ui.screens.playlists.PlaylistDetailViewModel
@@ -159,6 +160,7 @@ fun NozcastApp(
     var timerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var chaptersOpen by rememberSaveable { mutableStateOf(false) }
+    var speedOpen by rememberSaveable { mutableStateOf(false) }
     // Signet en cours d'ajout depuis le lecteur plein écran : (episodeId, positionSeconds).
     var bookmarkingPlayer by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     // Épisode dont le menu « ⋯ » est ouvert, celui qu'on ajoute à une playlist, et celui dont on retire la copie.
@@ -474,7 +476,7 @@ fun NozcastApp(
                         onTogglePlaying = playerViewModel::togglePlaying,
                         onSkip = playerViewModel::skip,
                         onSeek = playerViewModel::seekTo,
-                        onNextSpeed = playerViewModel::nextSpeed,
+                        onOpenSpeed = { speedOpen = true },
                         onPlay = playerViewModel::play,
                         onOpenEpisode = { openEpisode(current.episode) },
                         onPhone = shelf.copy(current.episode.id)?.done == true,
@@ -535,6 +537,16 @@ fun NozcastApp(
                 onDismiss = { chaptersOpen = false },
                 onSeek = { secs -> playerViewModel.seekTo(secs * 1000L) },
             )
+        }
+        if (speedOpen) {
+            player?.let { current ->
+                SpeedSheet(
+                    speed = current.speed,
+                    podcastTitle = current.episode.podcastTitle,
+                    onSelectSpeed = playerViewModel::setSpeed,
+                    onDismiss = { speedOpen = false },
+                )
+            }
         }
         bookmarkingPlayer?.let { (episodeId, posSec) ->
             AddBookmarkDialog(
