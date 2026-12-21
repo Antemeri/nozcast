@@ -100,6 +100,7 @@ type Podcast struct {
 	Favorite  bool
 	SkipIntro int
 	SkipOutro int
+	FolderIDs []int64
 }
 
 // Podcasts returns all podcasts by title, the unsubscribed ones last.
@@ -120,10 +121,18 @@ func (l *Library) Podcasts(ctx context.Context) ([]Podcast, error) {
 	if err != nil {
 		return nil, err
 	}
+	folders, err := l.DB.UserPodcastFolderIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
 	podcasts := make([]Podcast, len(list))
 	for i, p := range list {
 		pr := prefs[p.ID]
-		podcasts[i] = Podcast{Podcast: p, Stats: stats[p.ID], Favorite: favs[p.ID], SkipIntro: pr.SkipIntro, SkipOutro: pr.SkipOutro}
+		fids := folders[p.ID]
+		if fids == nil {
+			fids = []int64{}
+		}
+		podcasts[i] = Podcast{Podcast: p, Stats: stats[p.ID], Favorite: favs[p.ID], SkipIntro: pr.SkipIntro, SkipOutro: pr.SkipOutro, FolderIDs: fids}
 	}
 	return podcasts, nil
 }
@@ -143,8 +152,16 @@ func (l *Library) Podcast(ctx context.Context, id int64) (Podcast, error) {
 		return Podcast{}, err
 	}
 	prefs, err := l.DB.UserPodcastPrefs(ctx)
+	if err != nil {
+		return Podcast{}, err
+	}
+	folders, err := l.DB.UserPodcastFolderIDs(ctx)
 	pr := prefs[id]
-	return Podcast{Podcast: p, Stats: stats[id], Favorite: favs[id], SkipIntro: pr.SkipIntro, SkipOutro: pr.SkipOutro}, err
+	fids := folders[id]
+	if fids == nil {
+		fids = []int64{}
+	}
+	return Podcast{Podcast: p, Stats: stats[id], Favorite: favs[id], SkipIntro: pr.SkipIntro, SkipOutro: pr.SkipOutro, FolderIDs: fids}, err
 }
 
 // Episodes returns the episodes chosen by f and their total number.

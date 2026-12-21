@@ -96,6 +96,7 @@ type EpisodeFilter struct {
 	Dismissed        bool   // only episodes dismissed by the user (most recently dismissed first)
 	ExcludeDismissed bool   // omit episodes dismissed by the user
 	Playlist         int64  // only the episodes of this playlist of the user, in its order
+	Folder           int64  // only episodes from podcasts in this folder of the user
 	OldestFirst      bool
 	ByListening      bool // last listened to first
 	Limit            int  // 0 for no limit
@@ -181,6 +182,11 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 
 	if f.Favorite {
 		b.WriteString("\nJOIN user_favorites uf ON uf.user_id = " + addArg(uid) + " AND uf.podcast_id = e.podcast_id")
+	}
+
+	if f.Folder != 0 {
+		b.WriteString("\nJOIN podcast_folder_items pfi ON pfi.podcast_id = e.podcast_id AND pfi.folder_id = " + addArg(f.Folder) +
+			" AND pfi.folder_id IN (SELECT id FROM podcast_folders WHERE user_id = " + addArg(uid) + ")")
 	}
 
 	var conds []string

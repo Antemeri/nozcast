@@ -36,6 +36,12 @@
     <button class="button">{{t "podcast.skip.save"}}</button>
   </form>
 </details>
+<details class="about"><summary>{{t "folders.title"}}{{with $p.FolderSummary}} <span class="meta">({{.}})</span>{{end}}</summary>
+  {{if $p.Folders}}<form class="skip-form" method="post" action="/podcasts/{{$p.ID}}/dossiers" hx-swap="outerHTML show:none">
+    {{range $p.Folders}}<label class="choice"><input type="checkbox" name="folder_id" value="{{.ID}}"{{if .Checked}} checked{{end}}><span>{{.Name}}</span></label>{{end}}
+    <button class="button">{{t "podcast.skip.save"}}</button>
+  </form>{{else}}<p class="hint">{{t "folders.none.podcast_help"}} <a href="/dossiers">{{t "folders.manage"}}</a></p>{{end}}
+</details>
 {{if $p.Stats.Episodes}}<section>
   <div class="toolbar"><nav class="chips" aria-label="{{t "podcast.filter"}}">{{range $p.Filters}}<a href="{{.URL}}" hx-swap="outerHTML show:none"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
   {{if or $p.Seasons $p.Groups}}<form class="season" method="get" action="/podcasts/{{$p.ID}}" hx-trigger="change" hx-swap="outerHTML show:none">

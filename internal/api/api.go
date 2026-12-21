@@ -101,6 +101,14 @@ func (a *api) routes() map[string]handlerFunc {
 		"PUT /playlists/{id}/episodes":                 a.replacePlaylist,
 		"POST /playlists/{id}/episodes":                a.addToPlaylist,
 		"DELETE /playlists/{id}/episodes/{episode_id}": a.removeFromPlaylist,
+		"GET /folders":                                 a.listFolders,
+		"POST /folders":                                a.createFolder,
+		"GET /folders/{id}":                            a.getFolder,
+		"PATCH /folders/{id}":                          a.renameFolder,
+		"DELETE /folders/{id}":                         a.deleteFolder,
+		"PUT /folders/{id}/podcasts":                   a.replaceFolderPodcasts,
+		"POST /folders/{id}/podcasts":                  a.addPodcastToFolder,
+		"DELETE /folders/{id}/podcasts/{podcast_id}":   a.removePodcastFromFolder,
 	}
 }
 
@@ -239,10 +247,10 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var feed scheduler.FeedError
 	switch {
 	case errors.As(err, &known):
-	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrBookmarkNotFound), errors.Is(err, library.ErrNoFile),
+	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrFolderNotFound), errors.Is(err, store.ErrBookmarkNotFound), errors.Is(err, library.ErrNoFile),
 		errors.Is(err, library.ErrNoChapters), errors.Is(err, library.ErrNoTranscript):
 		known = httpError{http.StatusNotFound, err.Error()}
-	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName), errors.Is(err, store.ErrInvalidBookmark), errors.Is(err, store.ErrInvalidSkip), errors.Is(err, store.ErrInvalidBatch):
+	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName), errors.Is(err, store.ErrFolderName), errors.Is(err, store.ErrInvalidBookmark), errors.Is(err, store.ErrInvalidSkip), errors.Is(err, store.ErrInvalidBatch):
 		known = httpError{http.StatusBadRequest, err.Error()}
 	case errors.Is(err, library.ErrNotSubscribed), errors.Is(err, library.ErrStreamOnly):
 		known = httpError{http.StatusConflict, err.Error()}
@@ -909,10 +917,11 @@ func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) 
 	limit, err2 := queryNumber(r, "limit", defaultLimit, 1, maxLimit)
 	offset, err3 := queryNumber(r, "offset", 0, 0, 1<<31)
 	group, err4 := queryNumber(r, "group_id", 0, store.NoGroup, 1<<62)
-	if err := errors.Join(err1, err2, err3, err4); err != nil {
+	folder, err5 := queryNumber(r, "folder_id", 0, 1, 1<<62)
+	if err := errors.Join(err1, err2, err3, err4, err5); err != nil {
 		return nil, err
 	}
-	f.PodcastID, f.Limit, f.Offset, f.Group = podcast, int(limit), int(offset), group
+	f.PodcastID, f.Limit, f.Offset, f.Group, f.Folder = podcast, int(limit), int(offset), group, folder
 	if f.Listening == store.Unplayed && f.PodcastID == 0 && !f.Dismissed {
 		f.ExcludeDismissed = true
 	}

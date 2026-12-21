@@ -103,6 +103,8 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"GET /file":             w.queuePage,
 		"GET /playlists":        w.playlistsPage,
 		"GET /playlists/{id}":   w.playlistPage,
+		"GET /dossiers":         w.foldersPage,
+		"GET /dossiers/{id}":    w.folderPage,
 		"GET /historique":       w.historyPage,
 		"GET /boite":            w.inboxPage,
 		"GET /signets":          w.bookmarksPage,
@@ -119,6 +121,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"POST /episodes/lot":                  w.batchEpisodes,
 		"POST /podcasts/{id}/favori":          w.toggleFavorite,
 		"POST /podcasts/{id}/preferences":     w.savePodcastPrefs,
+		"POST /podcasts/{id}/dossiers":        w.savePodcastFolders,
 		"POST /podcasts/{id}/marquer-anciens": w.markOlderPlayed,
 		"POST /episodes/{id}/signets":         w.addBookmark,
 		"POST /signets/{id}/supprimer":        w.deleteBookmark,
@@ -126,6 +129,8 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"POST /playlists/{id}/renommer":       w.renamePlaylist,
 		"POST /playlists/{id}/episodes":       w.changePlaylist,
 		"POST /playlists/{id}/file":           w.playlistToQueue,
+		"POST /dossiers/{id}/renommer":        w.renameFolder,
+		"POST /dossiers/{id}/podcasts":        w.changeFolderPodcast,
 		"POST /episodes/{id}/playlist":        w.addToPlaylist,
 		"POST /reglages/mot-de-passe":         w.changePassword,
 		"POST /reglages/langue":               w.setLanguage,
@@ -176,6 +181,8 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	}
 	mux.HandleFunc("POST /playlists", w.private(w.createPlaylist))
 	mux.HandleFunc("POST /playlists/{id}/supprimer", w.private(w.deletePlaylist))
+	mux.HandleFunc("POST /dossiers", w.private(w.createFolder))
+	mux.HandleFunc("POST /dossiers/{id}/supprimer", w.private(w.deleteFolder))
 	mux.HandleFunc("GET /signets/export.md", w.private(w.exportBookmarksMD))
 	mux.HandleFunc("GET /episodes/{id}/signets/export.md", w.private(w.exportEpisodeBookmarksMD))
 	mux.HandleFunc("POST /podcasts/{id}/modifier/conservation", w.administrator(w.saveKeep))
@@ -248,10 +255,12 @@ func (w *web) explain(r *http.Request, err error) (status int, text string) {
 		return http.StatusBadRequest, tr.T("err.last_admin")
 	case errors.Is(err, store.ErrUserNotFound):
 		return http.StatusNotFound, tr.T("err.not_found")
-	case errors.Is(err, errNotFound), errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound):
+	case errors.Is(err, errNotFound), errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrFolderNotFound):
 		return http.StatusNotFound, tr.T("err.not_found")
 	case errors.Is(err, store.ErrPlaylistName):
 		return http.StatusBadRequest, tr.T("err.playlist_name", store.MaxPlaylistName)
+	case errors.Is(err, store.ErrFolderName):
+		return http.StatusBadRequest, tr.T("err.folder_name", store.MaxFolderName)
 	case errors.Is(err, store.ErrInvalidSkip):
 		return http.StatusBadRequest, tr.T("err.skip_range", store.MaxSkipSeconds)
 	case errors.Is(err, store.ErrInvalidBatch):

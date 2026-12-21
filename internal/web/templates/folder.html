@@ -1,0 +1,19 @@
+{{define "content"}}{{$f := .Data.Folder}}
+<header class="top"><h1>{{$f.Name}}</h1><a class="button" href="/dossiers">{{t "folders.title"}}</a></header>
+{{if .Data.Podcasts}}<section><h2>{{n "count.podcasts" (len .Data.Podcasts)}}</h2>
+<ul class="paused">{{range .Data.Podcasts}}
+  <li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span>{{.Title}}{{if .Stats.ToHear}}<small class="meta"> {{n "library.to_hear" .Stats.ToHear}}</small>{{end}}</span></a>
+  <form method="post" action="/dossiers/{{$f.ID}}/podcasts" hx-swap="outerHTML show:none"><input type="hidden" name="podcast" value="{{.ID}}"><button class="quiet" name="action" value="retirer" aria-label="{{t "folder.remove_podcast" .Title}}" title="{{t "folder.remove_podcast" .Title}}">{{icon "close"}}</button></form></li>{{end}}
+</ul></section>
+{{else}}<section class="empty"><h2>{{t "folder.empty"}}</h2><p>{{t "folder.empty.help"}}</p></section>{{end}}
+{{with .Data.Available}}<section class="panel"><h2>{{t "folder.add_podcast"}}</h2>
+<form class="to-playlist" method="post" action="/dossiers/{{$f.ID}}/podcasts" hx-swap="outerHTML show:none">
+  <select name="podcast" aria-label="{{t "folder.add_podcast"}}">{{range .}}<option value="{{.ID}}">{{.Title}}</option>{{end}}</select>
+  <button class="button" name="action" value="ajouter">{{icon "plus"}}{{t "folder.add_button"}}</button>
+</form></section>{{end}}
+{{if .Data.List.Episodes}}<section><h2>{{t "folder.episodes"}}</h2>{{template "episodes" .Data.List}}</section>{{end}}
+<section class="panel"><h2>{{t "folder.rename"}}</h2>
+<form method="post" action="/dossiers/{{$f.ID}}/renommer">
+  <label>{{t "folders.name"}}<input name="nom" maxlength="60" value="{{$f.Name}}" required></label>
+  <button class="button">{{t "edit.save"}}</button></form>
+<form method="post" action="/dossiers/{{$f.ID}}/supprimer" hx-confirm="{{t "folder.delete_confirm"}}"><button class="button">{{t "folder.delete"}}</button></form></section>{{end}}

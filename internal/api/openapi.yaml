@@ -615,6 +615,10 @@ paths:
           in: query
           description: When true, only episodes dismissed by the signed-in account (most recently dismissed first)
           schema: { type: boolean }
+        - name: folder_id
+          in: query
+          description: Only episodes from podcasts in this personal folder of the signed-in account
+          schema: { type: integer, format: int64, minimum: 1 }
         - name: order
           in: query
           description: From newest to oldest, the reverse, or the last listened first
@@ -1153,6 +1157,147 @@ paths:
       responses:
         "204": { description: Fait }
         default: { $ref: "#/components/responses/Error" }
+  /folders:
+    get:
+      tags: [podcasts]
+      operationId: listFolders
+      summary: Personal podcast folders of the signed-in account
+      responses:
+        "200":
+          description: The folders of the account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folders]
+                properties:
+                  folders:
+                    type: array
+                    items: { $ref: "#/components/schemas/Folder" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [podcasts]
+      operationId: createFolder
+      summary: Create an empty podcast folder for the signed-in account
+      description: The name is 1 to 60 characters and unique per account (ignoring case and accents).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string }
+      responses:
+        "201":
+          description: Created folder
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Folder" }
+        default: { $ref: "#/components/responses/Error" }
+  /folders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    get:
+      tags: [podcasts]
+      operationId: getFolder
+      summary: A personal folder with its podcasts
+      responses:
+        "200":
+          description: The folder and its podcasts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Folder"
+                  - type: object
+                    required: [podcasts]
+                    properties:
+                      podcasts:
+                        type: array
+                        items: { $ref: "#/components/schemas/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [podcasts]
+      operationId: renameFolder
+      summary: Rename a personal podcast folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string }
+      responses:
+        "200":
+          description: Updated folder
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Folder" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [podcasts]
+      operationId: deleteFolder
+      summary: Delete a personal podcast folder
+      description: Only the folder is removed; podcasts, episodes, and audio files stay untouched.
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+  /folders/{id}/podcasts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    put:
+      tags: [podcasts]
+      operationId: replaceFolderPodcasts
+      summary: Replace the podcasts assigned to a folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [podcast_ids]
+              additionalProperties: false
+              properties:
+                podcast_ids:
+                  type: array
+                  items: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "204": { description: Updated }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [podcasts]
+      operationId: addPodcastToFolder
+      summary: Add a podcast to a personal folder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [podcast_id]
+              additionalProperties: false
+              properties:
+                podcast_id: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "204": { description: Added }
+        default: { $ref: "#/components/responses/Error" }
+  /folders/{id}/podcasts/{podcast_id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+      - { name: podcast_id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    delete:
+      tags: [podcasts]
+      operationId: removePodcastFromFolder
+      summary: Remove a podcast from a personal folder
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     token:
@@ -1303,6 +1448,10 @@ components:
             is_favorite: { type: boolean, description: "True when the signed-in account has favorited this podcast" }
             skip_intro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account intro skip in seconds for unplayed episodes of this podcast" }
             skip_outro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account outro skip in seconds before the end of episodes of this podcast" }
+            folder_ids:
+              type: array
+              description: IDs of personal folders of the signed-in account containing this podcast
+              items: { type: integer, format: int64 }
             delete_played_only: { type: boolean, description: "With `keep_last`: beyond the copies kept, only the episodes that someone played are deleted" }
             groups_enabled: { type: boolean, description: "The episodes are sorted into groups, see `/podcasts/{id}/groups`" }
             last_checked_at: { type: string, format: date-time }
@@ -1396,6 +1545,17 @@ components:
         id: { type: integer, format: int64 }
         name: { type: string }
         episode_count: { type: integer }
+        created_at: { type: string, format: date-time }
+    Folder:
+      type: object
+      required: [id, name, podcast_count, podcast_ids, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        podcast_count: { type: integer }
+        podcast_ids:
+          type: array
+          items: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }
     Group:
       type: object

@@ -115,13 +115,39 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 
 type podcastsData struct {
 	Favorites, Subscribed, Others []library.Podcast
+	Folders                       []store.Folder
+	ActiveFolder                  *store.Folder
 }
 
 func (w *web) podcastsPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	podcasts, err := w.Podcasts(r.Context())
-	var d podcastsData
+	if err != nil {
+		return page{}, err
+	}
+	folders, err := w.DB.ListFolders(r.Context())
+	if err != nil {
+		return page{}, err
+	}
+	d := podcastsData{Folders: folders}
+	activeID, _ := strconv.ParseInt(r.URL.Query().Get("dossier"), 10, 64)
+	var allowed map[int64]bool
+	if activeID > 0 {
+		for i := range folders {
+			if folders[i].ID == activeID {
+				d.ActiveFolder = &folders[i]
+				allowed = make(map[int64]bool, len(folders[i].PodcastIDs))
+				for _, pid := range folders[i].PodcastIDs {
+					allowed[pid] = true
+				}
+				break
+			}
+		}
+	}
 	for _, p := range podcasts {
-		if p.Favorite {
+		if allowed != nil && !allowed[p.ID] {
+			continue
+		}
+		if p.Favorite && allowed == nil {
 			d.Favorites = append(d.Favorites, p)
 		}
 		if p.Subscribed {
@@ -130,7 +156,7 @@ func (w *web) podcastsPage(rw http.ResponseWriter, r *http.Request) (page, error
 			d.Others = append(d.Others, p)
 		}
 	}
-	return page{template: "podcasts", Title: translator(r).T("nav.library"), Section: "library", Data: d}, err
+	return page{template: "podcasts", Title: translator(r).T("nav.library"), Section: "library", Data: d}, nil
 }
 
 // episodeList is a list of episodes shown part by part.
@@ -172,18 +198,26 @@ type choice struct {
 	Selected   bool
 }
 
+type folderChoice struct {
+	ID      int64
+	Name    string
+	Checked bool
+}
+
 type podcastData struct {
 	library.Podcast
-	Groups    []store.Group // when the podcast sorts its episodes in groups
-	Group     int64         // the group asked for, store.NoGroup for the episodes in none, 0 for any
-	Ungrouped int           // episodes in no group
-	List      episodeList
-	Filters   []choice
-	Search    string
-	Seasons   []store.SeasonCount // given by the feed, listed only when there are several
-	Season    int                 // the one chosen, 0 for all
-	Filter    string              // the chosen filter, kept by the season menu
-	Next      *store.EpisodeView  // what the play button starts
+	Groups        []store.Group // when the podcast sorts its episodes in groups
+	Group         int64         // the group asked for, store.NoGroup for the episodes in none, 0 for any
+	Ungrouped     int           // episodes in no group
+	Folders       []folderChoice
+	FolderSummary string
+	List          episodeList
+	Filters       []choice
+	Search        string
+	Seasons       []store.SeasonCount // given by the feed, listed only when there are several
+	Season        int                 // the one chosen, 0 for all
+	Filter        string              // the chosen filter, kept by the season menu
+	Next          *store.EpisodeView  // what the play button starts
 }
 
 var podcastFilters = []struct {
@@ -205,6 +239,19 @@ func (w *web) podcastPage(rw http.ResponseWriter, r *http.Request) (page, error)
 	d := podcastData{Search: r.URL.Query().Get("q")}
 	if d.Podcast, err = w.Podcast(r.Context(), id); err != nil {
 		return page{}, err
+	}
+	if allFolders, fErr := w.DB.ListFolders(r.Context()); fErr != nil {
+		return page{}, fErr
+	} else {
+		var names []string
+		for _, fl := range allFolders {
+			checked := slices.Contains(d.Podcast.FolderIDs, fl.ID)
+			d.Folders = append(d.Folders, folderChoice{ID: fl.ID, Name: fl.Name, Checked: checked})
+			if checked {
+				names = append(names, fl.Name)
+			}
+		}
+		d.FolderSummary = strings.Join(names, ", ")
 	}
 	d.Season, _ = strconv.Atoi(r.URL.Query().Get("saison"))
 	if d.Podcast.GroupsEnabled {

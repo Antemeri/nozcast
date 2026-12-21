@@ -1,0 +1,9 @@
+{{define "content"}}<header class="top"><h1>{{t "folders.title"}}</h1><a class="button" href="/bibliotheque">{{t "nav.library"}}</a></header>
+{{with .Data.List}}<ul class="rows">{{range .}}
+<li class="row"><div class="row-text"><a class="row-title" href="/dossiers/{{.ID}}">{{.Name}}</a>
+  <p class="meta"><span>{{n "count.podcasts" (len .PodcastIDs)}}</span></p></div></li>{{end}}
+</ul>{{else}}<section class="empty"><h2>{{t "folders.none"}}</h2><p>{{t "folders.none.help"}}</p></section>{{end}}
+<section class="panel"><h2>{{t "folders.new"}}</h2>
+<form method="post" action="/dossiers" hx-disabled-elt="find button">
+  <label>{{t "folders.name"}}<input name="nom" maxlength="60" required></label>
+  <button class="button primary">{{t "folders.create"}}</button></form></section>{{end}}

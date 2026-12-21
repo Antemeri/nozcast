@@ -14,6 +14,7 @@ var ErrNotAbandoned = errors.New("the podcast is not an abandoned preview")
 const abandoned = `discovery AND NOT subscribed AND created_at <= ?1
   AND NOT EXISTS (SELECT 1 FROM user_favorites f WHERE f.podcast_id = podcasts.id)
   AND NOT EXISTS (SELECT 1 FROM user_podcast_prefs pr WHERE pr.podcast_id = podcasts.id)
+  AND NOT EXISTS (SELECT 1 FROM podcast_folder_items fi WHERE fi.podcast_id = podcasts.id)
   AND NOT EXISTS (SELECT 1 FROM episodes e WHERE e.podcast_id = podcasts.id AND (
         EXISTS (SELECT 1 FROM listening l WHERE l.episode_id = e.id)
      OR EXISTS (SELECT 1 FROM play_queue q WHERE q.episode_id = e.id)

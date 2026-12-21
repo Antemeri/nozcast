@@ -60,6 +60,7 @@ type podcastJSON struct {
 	IsFavorite        bool               `json:"is_favorite"`
 	SkipIntro         int                `json:"skip_intro_seconds"`
 	SkipOutro         int                `json:"skip_outro_seconds"`
+	FolderIDs         []int64            `json:"folder_ids"`
 	counts
 	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
 	LastError     string     `json:"last_error,omitempty"`
@@ -68,12 +69,16 @@ type podcastJSON struct {
 }
 
 func podcastOf(p library.Podcast) podcastJSON {
+	fids := p.FolderIDs
+	if fids == nil {
+		fids = []int64{}
+	}
 	j := podcastJSON{
 		ID: p.ID, Title: p.Title, Description: p.Description, Author: p.Author, Link: p.Link, Language: p.Language,
 		FeedURL: p.FeedURL, CoverURL: fmt.Sprintf("%s/podcasts/%d/cover", prefix, p.ID), Paused: !p.Subscribed,
 		Subscribed: p.Subscribed, Discovery: p.Discovery, DownloadMode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEveryMinutes: int(p.CheckEvery / time.Minute),
 		KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly, GroupsEnabled: p.GroupsEnabled, IsFavorite: p.Favorite,
-		SkipIntro: p.SkipIntro, SkipOutro: p.SkipOutro, counts: countsOf(p.Stats), LastError: p.LastError,
+		SkipIntro: p.SkipIntro, SkipOutro: p.SkipOutro, FolderIDs: fids, counts: countsOf(p.Stats), LastError: p.LastError,
 	}
 	if p.Subscribed {
 		j.LastCheckedAt = timeOrNil(p.LastFetchedAt)
