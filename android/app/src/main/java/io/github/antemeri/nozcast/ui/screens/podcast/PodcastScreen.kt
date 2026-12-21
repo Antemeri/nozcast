@@ -67,6 +67,7 @@ import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.PebbleButton
 import io.github.antemeri.nozcast.ui.components.RefreshBox
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
+import io.github.antemeri.nozcast.ui.components.SwipeableEpisodeRow
 import io.github.antemeri.nozcast.ui.components.organicBackground
 import io.github.antemeri.nozcast.ui.components.rememberCoverTint
 import io.github.antemeri.nozcast.ui.format.episodeFacts
@@ -116,6 +117,8 @@ fun PodcastScreen(
     shelf: ShelfUi,
     onOpenMenu: (EpisodeUi) -> Unit,
     onEnqueue: (EpisodeUi) -> Unit,
+    onToggleQueue: (EpisodeUi) -> Unit = onEnqueue,
+    onTogglePlayed: (EpisodeUi) -> Unit = {},
 ) {
     val podcast = state.podcast ?: preview
     val episodes = remember(state.episodes, state.season) {
@@ -195,12 +198,20 @@ fun PodcastScreen(
                 }
             }
             itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
-                EpisodeRow(
-                    episode, index, shelf.isQueued(episode.id), shelf.copy(episode.id),
-                    onPlay = { onPlay(episode) },
-                    onOpen = { onOpenEpisode(episode) },
-                    onMenu = { onOpenMenu(episode) },
-                )
+                val queued = shelf.isQueued(episode.id)
+                SwipeableEpisodeRow(
+                    episode = episode,
+                    queued = queued,
+                    onToggleQueue = { onToggleQueue(episode) },
+                    onTogglePlayed = { onTogglePlayed(episode) },
+                ) {
+                    EpisodeRow(
+                        episode, index, queued, shelf.copy(episode.id),
+                        onPlay = { onPlay(episode) },
+                        onOpen = { onOpenEpisode(episode) },
+                        onMenu = { onOpenMenu(episode) },
+                    )
+                }
             }
             val error = state.error
             item {

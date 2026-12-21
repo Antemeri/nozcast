@@ -35,6 +35,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import io.github.antemeri.nozcast.AppContainer
 import io.github.antemeri.nozcast.data.api.ApiValues
+import io.github.antemeri.nozcast.data.api.Chapter
 import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.player.PlaybackService
@@ -73,6 +74,9 @@ class PlayerViewModel(private val context: Application, private val container: A
     private data class EpisodeMeta(val downloaded: Boolean, val link: String)
     private val episodeMeta = MutableStateFlow<Map<Long, EpisodeMeta>>(emptyMap())
 
+    /** Chapitres chargés pour chaque épisode écouté. */
+    private val chaptersByEpisode = MutableStateFlow<Map<Long, List<Chapter>>>(emptyMap())
+
     val state: StateFlow<PlayerUiState?> = combine(
         loaded, suggestion, localProgress, speeds, container.appSettings.state,
     ) { loaded, suggestion, local, speeds, settings ->
@@ -103,6 +107,14 @@ class PlayerViewModel(private val context: Application, private val container: A
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), 0)
 
+    /** Chapitres de l'épisode en cours (vide s'il n'en a pas ou qu'ils ne sont pas encore chargés). */
+    val chapters: StateFlow<List<Chapter>> = combine(
+        state.map { it?.episode?.id }.distinctUntilChanged(),
+        chaptersByEpisode,
+    ) { id, map ->
+        if (id == null) emptyList() else map[id].orEmpty()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     private var controller: MediaController? = null
     private var playerListener: PlayerListener? = null
     private var pendingSeek: Pair<Player, Player.Listener>? = null
@@ -117,6 +129,12 @@ class PlayerViewModel(private val context: Application, private val container: A
                     ?: return@collectLatest
                 episodeMeta.update {
                     it + (id to EpisodeMeta(episode.state == ApiValues.DOWNLOADED, episode.link))
+                }
+                if (episode.hasChapters && id !in chaptersByEpisode.value) {
+                    val found = loading(onError = {}) { container.podcasts.chapters(id) }
+                    if (found != null) {
+                        chaptersByEpisode.update { it + (id to found.chapters) }
+                    }
                 }
             }
         }

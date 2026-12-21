@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,8 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,7 +56,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.api.Chapter
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
@@ -62,12 +67,14 @@ import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.PebbleButton
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.WavyProgressBar
+import io.github.antemeri.nozcast.ui.components.currentChapterIndex
 import io.github.antemeri.nozcast.ui.components.deepTint
 import io.github.antemeri.nozcast.ui.components.message
 import io.github.antemeri.nozcast.ui.components.organicBackground
 import io.github.antemeri.nozcast.ui.components.rememberCoverTint
 import io.github.antemeri.nozcast.ui.format.durationText
 import io.github.antemeri.nozcast.ui.format.formatClock
+import io.github.antemeri.nozcast.ui.format.isWebLink
 import io.github.antemeri.nozcast.ui.format.speedText
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
 import io.github.antemeri.nozcast.ui.model.PlayerUiState
@@ -98,6 +105,8 @@ fun PlayerScreen(
     onPhone: Boolean,
     onOpenQueue: () -> Unit,
     onOpenMenu: () -> Unit,
+    chapters: List<Chapter> = emptyList(),
+    onOpenChapters: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -132,6 +141,15 @@ fun PlayerScreen(
                     large = true,
                 )
                 EpisodeTitle(episode, onOpenEpisode, Modifier.padding(top = 22.dp))
+                if (chapters.isNotEmpty() && onOpenChapters != null) {
+                    CurrentChapterBanner(
+                        chapters = chapters,
+                        positionMs = positionMs,
+                        color = tint.deepTint(),
+                        onOpenChapters = onOpenChapters,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
                 Progress(state, positionMs, onSeek)
                 Controls(
                     state = state,
@@ -425,6 +443,81 @@ private fun StatusRow(
 }
 
 private const val UP_NEXT_SHOWN = 3
+
+/** Chapitre en cours dans le lecteur plein écran : miniature, titre, lien et ouverture de la liste. */
+@Composable
+private fun CurrentChapterBanner(
+    chapters: List<Chapter>,
+    positionMs: () -> Long,
+    color: Color,
+    onOpenChapters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val index = currentChapterIndex(chapters, (positionMs() / 1000L).toInt())
+    val current = chapters.getOrNull(index)
+    val image = current?.imageUrl?.takeIf(::isWebLink)
+    val link = current?.url?.takeIf(::isWebLink)
+    val browser = LocalUriHandler.current
+    NozcastCard(
+        modifier.fillMaxWidth(),
+        color = color,
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = stringResource(R.string.action_open_chapters), onClick = onOpenChapters)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (image != null) {
+                AsyncImage(
+                    model = image,
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (index >= 0) {
+                        stringResource(R.string.player_chapter_counter, index + 1, chapters.size)
+                    } else {
+                        pluralStringResource(R.plurals.chapters_count, chapters.size, chapters.size)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NozcastColors.TerracottaLight,
+                )
+                Text(
+                    current?.title ?: stringResource(R.string.episode_chapters),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (link != null) {
+                ActionIcon(
+                    R.drawable.ic_open_in_new,
+                    stringResource(R.string.action_open_chapter_link),
+                    onClick = {
+                        try {
+                            browser.openUri(link)
+                        } catch (_: Exception) {
+                        }
+                    },
+                    iconSize = 18.dp,
+                    tint = NozcastColors.TextSecondary,
+                )
+            }
+            Icon(
+                painterResource(R.drawable.ic_chevron_right), contentDescription = null,
+                Modifier.size(16.dp), tint = NozcastColors.TextSecondary,
+            )
+        }
+    }
+}
 
 /** Les premiers épisodes de la file. Le titre ouvre la file entière. */
 @Composable

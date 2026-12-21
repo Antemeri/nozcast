@@ -10,11 +10,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.AppContainer
+import io.github.antemeri.nozcast.data.SyncWorker
 import io.github.antemeri.nozcast.data.db.Download
 import io.github.antemeri.nozcast.player.toCard
 import io.github.antemeri.nozcast.player.toEpisodeUi
 import io.github.antemeri.nozcast.ui.model.CopyState
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
+import io.github.antemeri.nozcast.ui.model.Listening
 import io.github.antemeri.nozcast.ui.model.PhoneCopy
 import io.github.antemeri.nozcast.ui.model.ShelfUi
 
@@ -35,6 +37,19 @@ class ShelfViewModel(private val container: AppContainer) : ViewModel() {
     fun reorder(episodeIds: List<Long>) = act { container.queue.reorder(it, episodeIds) }
     fun download(episode: EpisodeUi) = act { container.downloads.add(it, episode.toCard()) }
     fun removeCopy(episode: EpisodeUi) = act { container.downloads.remove(it, episode.id) }
+
+    /** Marque l'épisode écouté ou non écouté, et pousse le changement vers le serveur. */
+    fun togglePlayed(episode: EpisodeUi): Boolean {
+        val nextPlayed = episode.listening != Listening.Played
+        val durationMs = episode.durationSeconds * 1000L
+        val positionMs = if (nextPlayed) durationMs else 0L
+        act { server ->
+            container.progress.save(server, episode.id, positionMs, durationMs, nextPlayed)
+            if (nextPlayed) container.queue.remove(server, episode.id)
+            if (!container.progress.tryPush()) SyncWorker.schedule(container.application)
+        }
+        return nextPlayed
+    }
 
     // Portée de l'appli : fermer l'écran ne doit pas interrompre un changement déjà demandé.
     private fun act(block: suspend (server: String) -> Unit) {

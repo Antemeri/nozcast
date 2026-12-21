@@ -319,6 +319,21 @@
     </plurals>
     <string name="episode_chapters">Chapitres</string>
     <string name="action_play_chapter">Écouter à partir de ce chapitre</string>
+    <string name="action_open_chapter_link">Ouvrir le lien du chapitre</string>
+    <string name="action_open_chapters">Voir les chapitres</string>
+    <string name="player_chapter_counter">Chapitre %1$d sur %2$d</string>
+    <plurals name="chapters_count">
+        <item quantity="one">%1$d chapitre</item>
+        <item quantity="other">%1$d chapitres</item>
+    </plurals>
+    <string name="action_mark_played">Marquer comme écouté</string>
+    <string name="action_mark_unplayed">Marquer comme non écouté</string>
+    <string name="notice_marked_played">Marqué comme écouté</string>
+    <string name="notice_marked_unplayed">Marqué comme non écouté</string>
+    <string name="swipe_queue_add">File</string>
+    <string name="swipe_queue_remove">Retirer</string>
+    <string name="swipe_mark_played">Écouté</string>
+    <string name="swipe_mark_unplayed">Non écouté</string>
     <string name="episode_transcript">Transcription</string>
     <string name="episode_transcript_show">Afficher la transcription</string>
     <string name="episode_transcript_failed">La transcription n\'a pas pu être récupérée chez l\'hébergeur du podcast.</string>

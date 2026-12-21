@@ -317,6 +317,21 @@
     </plurals>
     <string name="episode_chapters">Chapters</string>
     <string name="action_play_chapter">Play from this chapter</string>
+    <string name="action_open_chapter_link">Open chapter link</string>
+    <string name="action_open_chapters">View chapters</string>
+    <string name="player_chapter_counter">Chapter %1$d of %2$d</string>
+    <plurals name="chapters_count">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="action_mark_played">Mark as played</string>
+    <string name="action_mark_unplayed">Mark as unplayed</string>
+    <string name="notice_marked_played">Marked as played</string>
+    <string name="notice_marked_unplayed">Marked as unplayed</string>
+    <string name="swipe_queue_add">Queue</string>
+    <string name="swipe_queue_remove">Remove</string>
+    <string name="swipe_mark_played">Played</string>
+    <string name="swipe_mark_unplayed">Unplayed</string>
     <string name="episode_transcript">Transcript</string>
     <string name="episode_transcript_show">Show the transcript</string>
     <string name="episode_transcript_failed">The transcript could not be fetched from the podcast host.</string>

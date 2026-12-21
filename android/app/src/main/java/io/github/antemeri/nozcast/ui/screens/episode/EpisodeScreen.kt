@@ -44,6 +44,7 @@ import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.Chapter
 import io.github.antemeri.nozcast.ui.components.ActionButton
 import io.github.antemeri.nozcast.ui.components.ActionIcon
+import io.github.antemeri.nozcast.ui.components.ChapterRow
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
 import io.github.antemeri.nozcast.ui.components.ErrorBanner
@@ -129,7 +130,11 @@ fun EpisodeScreen(
                 Chapters(state.chapters, enabled = episode.playable) { onPlayAt(episode, it) }
             }
             when {
-                state.description != null -> Description(state.description)
+                state.description != null -> Description(
+                    html = state.description,
+                    maxSeconds = episode?.durationSeconds ?: 0,
+                    onSeek = if (episode?.playable == true) { secs -> onPlayAt(episode, secs) } else null,
+                )
                 state.loading -> LoadingPanel()
             }
             if (episode != null && episode.hasTranscript) {
@@ -265,24 +270,7 @@ private fun Chapters(chapters: List<Chapter>, enabled: Boolean, onPlayAt: (Int) 
         style = MaterialTheme.typography.titleLarge,
     )
     chapters.forEach { chapter ->
-        val start = chapter.startSeconds.toInt()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = enabled, onClickLabel = stringResource(R.string.action_play_chapter)) { onPlayAt(start) }
-                .heightIn(min = 48.dp)
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                formatClock(start),
-                Modifier.width(56.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = NozcastColors.TerracottaLight,
-            )
-            Text(chapter.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        }
+        ChapterRow(chapter = chapter, enabled = enabled, onPlayAt = onPlayAt)
     }
 }
 
@@ -341,28 +329,34 @@ private fun Transcript(
 }
 
 @Composable
-private fun Description(html: String) {
+private fun Description(html: String, maxSeconds: Int = 0, onSeek: ((Int) -> Unit)? = null) {
     Text(
         stringResource(R.string.episode_description),
         Modifier.padding(top = 26.dp, bottom = 8.dp).semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
     )
     val browser = LocalUriHandler.current
-    val text = remember(html) {
+    val text = remember(html, maxSeconds, onSeek != null) {
         val link = SpanStyle(
             color = NozcastColors.TerracottaLight,
             fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.Underline,
         )
-        descriptionText(html, TextLinkStyles(link)) { url ->
-            // Sans navigateur installé, openUri échoue : il n'y a alors rien à ouvrir.
-            if (isWebLink(url)) {
-                try {
-                    browser.openUri(url)
-                } catch (_: IllegalArgumentException) {
+        descriptionText(
+            html = html,
+            styles = TextLinkStyles(link),
+            onOpen = { url ->
+                // Sans navigateur installé, openUri échoue : il n'y a alors rien à ouvrir.
+                if (isWebLink(url)) {
+                    try {
+                        browser.openUri(url)
+                    } catch (_: IllegalArgumentException) {
+                    }
                 }
-            }
-        }
+            },
+            maxSeconds = maxSeconds,
+            onSeek = onSeek,
+        )
     }
     if (text.isEmpty()) {
         Text(

@@ -34,6 +34,7 @@ import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.NozcastSheet
 import io.github.antemeri.nozcast.ui.components.actionText
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
+import io.github.antemeri.nozcast.ui.model.Listening
 import io.github.antemeri.nozcast.ui.model.SampleData
 import io.github.antemeri.nozcast.ui.model.ShelfUi
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
@@ -48,6 +49,7 @@ fun EpisodeSheet(
     onDismiss: () -> Unit,
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
+    onTogglePlayed: ((EpisodeUi) -> Unit)? = null,
     onOpenEpisode: (EpisodeUi) -> Unit,
     onOpenPodcast: (Long) -> Unit,
     onShare: ((EpisodeUi) -> Unit)? = null,
@@ -57,6 +59,7 @@ fun EpisodeSheet(
             episode, shelf,
             onToggleQueue = { onToggleQueue(episode); close() },
             onToggleDownload = { onToggleDownload(episode); close() },
+            onTogglePlayed = onTogglePlayed?.let { toggle -> { toggle(episode); close() } },
             onOpenEpisode = { onOpenEpisode(episode); close() },
             onOpenPodcast = { onOpenPodcast(episode.podcastId); close() },
             onShare = onShare?.let { share -> { share(episode); close() } },
@@ -70,6 +73,7 @@ private fun Content(
     shelf: ShelfUi,
     onToggleQueue: () -> Unit,
     onToggleDownload: () -> Unit,
+    onTogglePlayed: (() -> Unit)? = null,
     onOpenEpisode: () -> Unit,
     onOpenPodcast: () -> Unit,
     onShare: (() -> Unit)? = null,
@@ -113,6 +117,14 @@ private fun Content(
                 copy.actionText(), onToggleDownload,
             )
         }
+        if (onTogglePlayed != null) {
+            val played = episode.listening == Listening.Played
+            Line(
+                R.drawable.ic_check,
+                stringResource(if (played) R.string.action_mark_unplayed else R.string.action_mark_played),
+                onTogglePlayed,
+            )
+        }
         Line(R.drawable.ic_chevron_right, stringResource(R.string.action_open_episode), onOpenEpisode)
         Line(R.drawable.ic_library, stringResource(R.string.action_open_podcast), onOpenPodcast)
         if (onShare != null) {
@@ -153,5 +165,5 @@ fun RemoveCopyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 @Preview(widthDp = 390)
 @Composable
 private fun EpisodeSheetPreview() {
-    NozcastTheme { Surface { Content(SampleData.resume[1], SampleData.shelf, {}, {}, {}, {}) } }
+    NozcastTheme { Surface { Content(SampleData.resume[1], SampleData.shelf, {}, {}, {}, {}, {}) } }
 }

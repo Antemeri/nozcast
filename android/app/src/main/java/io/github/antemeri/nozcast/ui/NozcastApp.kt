@@ -78,6 +78,7 @@ import io.github.antemeri.nozcast.ui.screens.episode.RemoveCopyDialog
 import io.github.antemeri.nozcast.ui.screens.home.HomeScreen
 import io.github.antemeri.nozcast.ui.screens.library.LibraryScreen
 import io.github.antemeri.nozcast.ui.screens.phone.PhoneScreen
+import io.github.antemeri.nozcast.ui.screens.player.ChaptersSheet
 import io.github.antemeri.nozcast.ui.screens.player.PlayerScreen
 import io.github.antemeri.nozcast.ui.screens.podcast.PodcastActions
 import io.github.antemeri.nozcast.ui.screens.podcast.PodcastScreen
@@ -124,6 +125,7 @@ fun NozcastApp(
     val serverCatalog by catalogViewModel.state.collectAsStateWithLifecycle()
     val localProgress by playerViewModel.localProgress.collectAsStateWithLifecycle()
     val player by playerViewModel.state.collectAsStateWithLifecycle()
+    val chapters by playerViewModel.chapters.collectAsStateWithLifecycle()
     // Pas de « by » : lire la position ici redessinerait toute l'appli quatre fois par seconde.
     val position = playerViewModel.positionMs.collectAsStateWithLifecycle()
     val positionMs = { position.value }
@@ -137,6 +139,7 @@ fun NozcastApp(
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var timerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var chaptersOpen by rememberSaveable { mutableStateOf(false) }
     // Épisode dont le menu « ⋯ » est ouvert, et celui dont on s'apprête à retirer la copie.
     var menuFor by remember { mutableStateOf<EpisodeUi?>(null) }
     var removing by remember { mutableStateOf<EpisodeUi?>(null) }
@@ -216,6 +219,10 @@ fun NozcastApp(
             }
         }
     }
+    val togglePlayed: (EpisodeUi) -> Unit = {
+        val played = shelfViewModel.togglePlayed(it)
+        say(if (played) R.string.notice_marked_played else R.string.notice_marked_unplayed)
+    }
 
     // Une liste gardée peut dater d'avant la dernière écoute : elle ne choisit pas l'épisode proposé.
     LaunchedEffect(serverCatalog.data, serverCatalog.stale) {
@@ -278,6 +285,7 @@ fun NozcastApp(
             onEnqueue = enqueue,
             onToggleQueue = toggleQueue,
             onToggleDownload = toggleDownload,
+            onTogglePlayed = togglePlayed,
             onOpenTimer = { timerOpen = true },
             timer = timer,
             onTimerDuration = timerViewModel::setDuration,
@@ -337,6 +345,8 @@ fun NozcastApp(
                     onPhone = shelf.copy(current.episode.id)?.done == true,
                     onOpenQueue = { queueOpen = true },
                     onOpenMenu = { menuFor = current.episode },
+                    chapters = chapters,
+                    onOpenChapters = if (chapters.isNotEmpty()) { { chaptersOpen = true } } else null,
                     onShare = current.episode.link.takeIf(::isWebLink)?.let { { share(current.episode) } },
                 )
             }
@@ -366,9 +376,17 @@ fun NozcastApp(
                 onReorder = shelfViewModel::reorder,
             )
         }
+        if (chaptersOpen && chapters.isNotEmpty()) {
+            ChaptersSheet(
+                chapters = chapters,
+                positionSeconds = (positionMs() / 1000L).toInt(),
+                onDismiss = { chaptersOpen = false },
+                onSeek = { secs -> playerViewModel.seekTo(secs * 1000L) },
+            )
+        }
         menuFor?.let {
             EpisodeSheet(
-                it, shelf, { menuFor = null }, toggleQueue, toggleDownload, openEpisode, openPodcast,
+                it, shelf, { menuFor = null }, toggleQueue, toggleDownload, togglePlayed, openEpisode, openPodcast,
                 onShare = if (isWebLink(it.link)) share else null,
             )
         }
@@ -438,6 +456,7 @@ private fun MainLayer(
     onEnqueue: (EpisodeUi) -> Unit,
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
+    onTogglePlayed: (EpisodeUi) -> Unit,
     onOpenTimer: () -> Unit,
     timer: TimerUiState,
     onTimerDuration: (TimerDuration) -> Unit,
@@ -512,6 +531,8 @@ private fun MainLayer(
                         onOpenMenu = onOpenMenu,
                         onFollow = search::follow,
                         onAddAddress = search::addAddress,
+                        onToggleQueue = onToggleQueue,
+                        onTogglePlayed = onTogglePlayed,
                     )
                 }
                 tab(Tab.Library.route) {
@@ -598,6 +619,8 @@ private fun MainLayer(
                             shelf = shelf,
                             onOpenMenu = onOpenMenu,
                             onEnqueue = onEnqueue,
+                            onToggleQueue = onToggleQueue,
+                            onTogglePlayed = onTogglePlayed,
                         )
                     }
                     is DetailPage.Episode -> {

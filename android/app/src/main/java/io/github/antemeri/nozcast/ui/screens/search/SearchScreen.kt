@@ -55,6 +55,7 @@ import io.github.antemeri.nozcast.ui.components.ErrorPanel
 import io.github.antemeri.nozcast.ui.components.LoadingPanel
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
+import io.github.antemeri.nozcast.ui.components.SwipeableEpisodeRow
 import io.github.antemeri.nozcast.ui.components.organicBackground
 import io.github.antemeri.nozcast.ui.model.DirectoryUi
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
@@ -86,6 +87,8 @@ fun SearchScreen(
     onOpenMenu: (EpisodeUi) -> Unit,
     onFollow: (DirectoryUi) -> Unit,
     onAddAddress: (String) -> Unit,
+    onToggleQueue: (EpisodeUi) -> Unit = {},
+    onTogglePlayed: (EpisodeUi) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val focus = LocalFocusManager.current
@@ -135,14 +138,22 @@ fun SearchScreen(
                     key = { _, episode -> "episode/${episode.id}" },
                 ) { index, episode ->
                     val copy = shelf.copy(episode.id)
-                    CoverEpisodeRow(
-                        episode, index, shelf.isQueued(episode.id), copy,
-                        onPlay = { onPlay(episode) },
-                        onOpen = { onOpenEpisode(episode) },
-                        onMenu = { onOpenMenu(episode) },
-                        showPodcast = true,
-                        playable = episode.playable || copy?.done == true,
-                    )
+                    val queued = shelf.isQueued(episode.id)
+                    SwipeableEpisodeRow(
+                        episode = episode,
+                        queued = queued,
+                        onToggleQueue = { onToggleQueue(episode) },
+                        onTogglePlayed = { onTogglePlayed(episode) },
+                    ) {
+                        CoverEpisodeRow(
+                            episode, index, queued, copy,
+                            onPlay = { onPlay(episode) },
+                            onOpen = { onOpenEpisode(episode) },
+                            onMenu = { onOpenMenu(episode) },
+                            showPodcast = true,
+                            playable = episode.playable || copy?.done == true,
+                        )
+                    }
                 }
                 if (!allEpisodes && state.episodes.size > FIRST_EPISODES) {
                     item {

@@ -23,4 +23,17 @@ class DescriptionTest {
         assertFalse(isWebLink("intent://a.fr"))
         assertFalse(isWebLink("file:///data"))
     }
+
+    @Test
+    fun `repere les horodatages valides dans les notes`() {
+        val text = "Intro (00:00), débat à 12:34, conclusion 1:05:20 et hors durée 2:00:00 ou faux 2026:12:20."
+        val found = findTimestamps(text, maxSeconds = 4000)
+        assertEquals(listOf(0, 12 * 60 + 34, 3600 + 5 * 60 + 20), found.map { it.seconds })
+        assertEquals(listOf("00:00", "12:34", "1:05:20"), found.map { it.label })
+    }
+
+    @Test
+    fun `ignore les horodatages invalides`() {
+        assertEquals(emptyList<TimestampMatch>(), findTimestamps("Version 1.2:34, 12:99, 25:00:00"))
+    }
 }
