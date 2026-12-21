@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,8 +31,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.api.ExploreCategory
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.ErrorPanel
@@ -41,7 +44,9 @@ import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.RefreshBox
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.organicBackground
+import io.github.antemeri.nozcast.ui.model.SampleData
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
+import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 import io.github.antemeri.nozcast.ui.theme.PinchedCorner
 import io.github.antemeri.nozcast.ui.theme.bubbleShape
 import io.github.antemeri.nozcast.ui.theme.tabularNumbers
@@ -244,5 +249,32 @@ fun ExploreScreen(
             }
         }
         StatusBarScrim(visible = listState.canScrollBackward)
+    }
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun ExplorePreview() {
+    NozcastTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            ExploreScreen(
+                state = ExploreUiState(
+                    country = "fr",
+                    countries = listOf("fr", "us"),
+                    categories = listOf(ExploreCategory("1487", "Histoire")),
+                    podcasts = listOf(
+                        ExplorePodcastUi(
+                            rank = 1, title = "L'Heure du Phare", author = "Radio Phare", genre = "Histoire",
+                            feedUrl = "https://example.org/feed.xml", cover = SampleData.podcast(1).cover,
+                            podcastId = null, subscribed = false,
+                        ),
+                    ),
+                    loading = false,
+                ),
+                contentPadding = PaddingValues(0.dp),
+                onBack = {}, onRefresh = {}, onChooseCountry = {}, onChooseCategory = {},
+                onPreview = {}, onFollow = {}, onOpenPodcast = {}, onOpenSettings = {},
+            )
+        }
     }
 }

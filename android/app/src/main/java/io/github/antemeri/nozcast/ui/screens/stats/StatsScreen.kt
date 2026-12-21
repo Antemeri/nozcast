@@ -29,10 +29,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.ListeningStats
+import io.github.antemeri.nozcast.data.api.StatsPodcast
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.ErrorPanel
 import io.github.antemeri.nozcast.ui.components.LoadingPanel
@@ -43,6 +45,7 @@ import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.organicBackground
 import io.github.antemeri.nozcast.ui.format.durationText
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
+import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 import io.github.antemeri.nozcast.ui.theme.tabularNumbers
 
 @Composable
@@ -269,4 +272,28 @@ private fun BarRow(
 private fun formatDurationOrZero(seconds: Double): String {
     val rounded = seconds.roundToInt()
     return if (rounded <= 0) stringResource(R.string.duration_minutes, 0) else durationText(rounded)
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun StatsPreview() {
+    NozcastTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            StatsScreen(
+                state = StatsUiState(
+                    period = StatsPeriod.Days30,
+                    stats = ListeningStats(
+                        period = "30d", listenedSeconds = 18_400.0, sessions = 14, episodesFinished = 6,
+                        allTimeFinished = 42, activeDays = 10, currentStreakDays = 4, longestStreakDays = 9,
+                        avgActiveDaySeconds = 1840.0, webSeconds = 3600.0, apiSeconds = 14_800.0,
+                        topPodcasts = listOf(StatsPodcast(1, "L'Heure du Phare", 12_000.0, 9, 4)),
+                        byWeekdaySeconds = listOf(2400.0, 1800.0, 3200.0, 0.0, 4000.0, 5000.0, 2000.0),
+                    ),
+                    loading = false,
+                ),
+                contentPadding = PaddingValues(0.dp),
+                onBack = {}, onChoosePeriod = {}, onRefresh = {}, onOpenPodcast = {}, onOpenSettings = {},
+            )
+        }
+    }
 }

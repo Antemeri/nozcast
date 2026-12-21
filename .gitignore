@@ -11,8 +11,10 @@
 .env.*
 !.env.example
 
-# Private working notes and local Claude Code tools
+# Private working notes and local agent instructions
 CLAUDE.md
+AGENT.md
+agent.md
 .claude/
 .notes.md
 

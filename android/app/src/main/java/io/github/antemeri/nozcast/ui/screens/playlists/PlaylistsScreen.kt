@@ -21,6 +21,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.Playlist
@@ -48,6 +50,7 @@ import io.github.antemeri.nozcast.ui.components.RefreshBox
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.organicBackground
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
+import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 
 @Composable
 fun PlaylistsScreen(
@@ -189,4 +192,20 @@ internal fun PlaylistNameDialog(
         },
         containerColor = NozcastColors.SurfaceHigh,
     )
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun PlaylistsPreview() {
+    NozcastTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            PlaylistsScreen(
+                state = PlaylistsUiState(
+                    playlists = listOf(Playlist(1, "Course du matin", 6), Playlist(2, "Trajets", 3)),
+                ),
+                contentPadding = PaddingValues(0.dp),
+                onBack = {}, onRefresh = {}, onCreate = {}, onOpenPlaylist = {}, onOpenSettings = {},
+            )
+        }
+    }
 }

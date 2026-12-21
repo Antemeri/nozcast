@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.ui.components.ActionIcon
@@ -42,8 +44,10 @@ import io.github.antemeri.nozcast.ui.components.RefreshBox
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.organicBackground
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
+import io.github.antemeri.nozcast.ui.model.SampleData
 import io.github.antemeri.nozcast.ui.model.ShelfUi
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
+import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 import io.github.antemeri.nozcast.ui.theme.Pebbles
 
 @Composable
@@ -187,5 +191,24 @@ fun PlaylistDetailScreen(
             },
             containerColor = NozcastColors.SurfaceHigh,
         )
+    }
+}
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun PlaylistDetailPreview() {
+    NozcastTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            PlaylistDetailScreen(
+                state = PlaylistDetailUiState(
+                    id = 1, name = "Course du matin", episodes = SampleData.resume, loading = false,
+                ),
+                shelf = SampleData.shelf,
+                contentPadding = PaddingValues(0.dp),
+                onBack = {}, onRefresh = {}, onPlayAll = {}, onPlay = {}, onOpenEpisode = {},
+                onOpenMenu = {}, onMove = { _, _ -> }, onRemoveEpisode = {}, onRename = {}, onDelete = {},
+                onOpenSettings = {},
+            )
+        }
     }
 }
