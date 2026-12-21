@@ -1,6 +1,7 @@
 package io.github.antemeri.nozcast.ui.screens.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,11 +14,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,11 +37,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.api.Folder
 import io.github.antemeri.nozcast.ui.Loadable
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.ErrorBanner
 import io.github.antemeri.nozcast.ui.components.ErrorPanel
 import io.github.antemeri.nozcast.ui.components.LoadingPanel
+import io.github.antemeri.nozcast.ui.components.NozcastChip
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.RefreshBox
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
@@ -63,10 +72,17 @@ fun LibraryScreen(
     copies: List<PhoneCopy>,
     onOpenPhone: () -> Unit,
     playlistCount: Int = 0,
+    folders: List<Folder> = emptyList(),
+    onOpenInbox: (() -> Unit)? = null,
+    onOpenFolders: (() -> Unit)? = null,
+    onOpenFolder: ((Long) -> Unit)? = null,
+    onOpenBookmarks: (() -> Unit)? = null,
     onOpenPlaylists: (() -> Unit)? = null,
     onOpenHistory: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
+    var selectedFolderId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val activeFolder = folders.firstOrNull { it.id == selectedFolderId }
     RefreshBox(catalog.loading && catalog.data != null, onRefresh) {
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
             item {
@@ -102,6 +118,43 @@ fun LibraryScreen(
                     )
                 }
             }
+            if (onOpenInbox != null) {
+                item(key = "shortcut-inbox") {
+                    LibraryRow(
+                        title = stringResource(R.string.inbox_title),
+                        facts = stringResource(R.string.inbox_subtitle),
+                        cover = InboxCover,
+                        corner = PinchedCorner.TopEnd,
+                        onClick = onOpenInbox,
+                    )
+                }
+            }
+            if (onOpenFolders != null) {
+                item(key = "shortcut-folders") {
+                    LibraryRow(
+                        title = stringResource(R.string.folders_title),
+                        facts = if (folders.isNotEmpty()) {
+                            pluralStringResource(R.plurals.folders_count, folders.size, folders.size)
+                        } else {
+                            stringResource(R.string.folders_subtitle)
+                        },
+                        cover = FoldersCover,
+                        corner = PinchedCorner.BottomEnd,
+                        onClick = onOpenFolders,
+                    )
+                }
+            }
+            if (onOpenBookmarks != null) {
+                item(key = "shortcut-bookmarks") {
+                    LibraryRow(
+                        title = stringResource(R.string.episode_bookmarks),
+                        facts = stringResource(R.string.bookmarks_subtitle),
+                        cover = BookmarksCover,
+                        corner = PinchedCorner.TopStart,
+                        onClick = onOpenBookmarks,
+                    )
+                }
+            }
             if (onOpenPlaylists != null) {
                 item {
                     LibraryRow(
@@ -129,9 +182,50 @@ fun LibraryScreen(
                 }
             }
             if (data == null && catalog.loading) item { LoadingPanel() }
-            val allPodcasts = data?.podcasts.orEmpty()
-            val favPodcasts = allPodcasts.filter { it.isFavorite }
-            val otherPodcasts = allPodcasts.filterNot { it.isFavorite }
+            if (folders.isNotEmpty()) {
+                item(key = "folder-chips") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NozcastChip(
+                            label = stringResource(R.string.filter_all_episodes),
+                            selected = activeFolder == null,
+                            onClick = { selectedFolderId = null },
+                        )
+                        folders.forEach { folder ->
+                            NozcastChip(
+                                label = "${folder.name} (${folder.podcastCount})",
+                                selected = activeFolder?.id == folder.id,
+                                onClick = { selectedFolderId = if (activeFolder?.id == folder.id) null else folder.id },
+                            )
+                        }
+                    }
+                }
+                if (activeFolder != null && onOpenFolder != null) {
+                    item(key = "folder-open-feed") {
+                        TextButton(
+                            onClick = { onOpenFolder(activeFolder.id) },
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        ) {
+                            Text(stringResource(R.string.folder_open_feed, activeFolder.name))
+                        }
+                    }
+                }
+            }
+            val rawPodcasts = data?.podcasts.orEmpty()
+            val allPodcasts = if (activeFolder != null) {
+                val allowed = activeFolder.podcastIds.toSet()
+                rawPodcasts.filter { it.id in allowed }
+            } else {
+                rawPodcasts
+            }
+            val favPodcasts = if (activeFolder == null) allPodcasts.filter { it.isFavorite } else emptyList()
+            val otherPodcasts = if (activeFolder == null) allPodcasts.filterNot { it.isFavorite } else allPodcasts
             if (favPodcasts.isNotEmpty()) {
                 item(key = "section-favorites") {
                     Text(
@@ -219,6 +313,9 @@ private fun LibraryRow(
     }
 }
 
+private val InboxCover = CoverStyle("Tr", Color(0xFF8A4630), Color(0xFFF6C2A3))
+private val FoldersCover = CoverStyle("Do", Color(0xFF2F463A), Color(0xFFB1DBC0))
+private val BookmarksCover = CoverStyle("Si", Color(0xFF6E5220), Color(0xFFF2CF85))
 private val PlaylistsCover = CoverStyle("Pl", Color(0xFF4A5530), Color(0xFFD7E2A8))
 private val HistoryCover = CoverStyle("Hi", Color(0xFF2F4148), Color(0xFFAFCFD8))
 

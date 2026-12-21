@@ -117,6 +117,27 @@ class CatalogViewModel(
         if (age != null && age > 2.minutes || _state.value.error != null) refresh(animated = false)
     }
 
+    /** Ignore ou restaure un épisode (triage boîte de réception, sans effet sur l'historique). */
+    fun setDismissed(episodeId: Long, dismissed: Boolean, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = loading(onError = {}) { repository.setDismissed(episodeId, dismissed) } != null
+            if (ok) queue.trySync()
+            onResult(ok)
+        }
+    }
+
+    /** Marque tous les épisodes plus anciens d'un podcast comme écoutés. */
+    fun markOlderPlayed(podcastId: Long, episodeId: Long, onResult: (Int?) -> Unit = {}) {
+        viewModelScope.launch {
+            val count = loading(onError = {}) { repository.markOlderPlayed(podcastId, episodeId) }
+            if (count != null) {
+                progress.trySync()
+                queue.trySync()
+            }
+            onResult(count)
+        }
+    }
+
     companion object {
         val Factory = viewModelFactory {
             initializer { container().run { CatalogViewModel(podcasts, queue, progress, connections, network, account) } }

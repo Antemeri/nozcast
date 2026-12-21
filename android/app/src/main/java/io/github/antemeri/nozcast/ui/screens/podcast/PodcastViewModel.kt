@@ -298,6 +298,20 @@ class PodcastViewModel(
         }
     }
 
+    /** Enregistre le saut intro/outro personnel pour ce podcast (accessible à tous les comptes). */
+    fun setSkipPreferences(skipIntro: Int, skipOutro: Int) = viewModelScope.launch {
+        val intro = skipIntro.coerceIn(0, 600)
+        val outro = skipOutro.coerceIn(0, 600)
+        _state.update { it.copy(podcast = it.podcast?.copy(skipIntroSeconds = intro, skipOutroSeconds = outro)) }
+        val updated = act { repository.updatePodcastPreferences(podcastId, intro, outro) }
+        if (updated != null) {
+            _notices.tryEmit(PodcastNotice(R.string.notice_skip_saved))
+            loadHeader()
+        } else {
+            loadHeader()
+        }
+    }
+
     /** Lance une action du serveur ; un échec devient un court message au lieu d'un écran d'erreur. */
     private suspend fun <T> act(block: suspend () -> T): T? =
         loading(onError = { _notices.tryEmit(PodcastNotice(it.title)) }, block)

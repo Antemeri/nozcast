@@ -77,6 +77,9 @@ fun Podcast.toUi(server: ServerConnection, newCount: Int = 0) = PodcastUi(
     deletePlayedOnly = deletePlayedOnly,
     groupsEnabled = groupsEnabled,
     isFavorite = isFavorite,
+    skipIntroSeconds = skipIntroSeconds,
+    skipOutroSeconds = skipOutroSeconds,
+    folderIds = folderIds,
     details = PodcastDetails(
         bytes = downloadedBytes,
         author = author,
@@ -123,6 +126,9 @@ fun Episode.toUi(
     group = group?.name,
     hasChapters = hasChapters,
     hasTranscript = hasTranscript,
+    skipIntroSeconds = skipIntroSeconds,
+    skipOutroSeconds = skipOutroSeconds,
+    dismissed = dismissed,
     link = link,
 )
 

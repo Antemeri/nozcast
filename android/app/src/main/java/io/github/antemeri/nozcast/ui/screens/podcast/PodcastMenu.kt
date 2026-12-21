@@ -1,15 +1,18 @@
 package io.github.antemeri.nozcast.ui.screens.podcast
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -17,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -32,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.api.Folder
 import io.github.antemeri.nozcast.ui.components.NozcastSheet
 import io.github.antemeri.nozcast.ui.components.NozcastChip
 import io.github.antemeri.nozcast.ui.format.sizeText
@@ -40,6 +45,7 @@ import io.github.antemeri.nozcast.ui.model.PodcastDetails
 import io.github.antemeri.nozcast.ui.model.PodcastUi
 import io.github.antemeri.nozcast.ui.model.SampleData
 import io.github.antemeri.nozcast.ui.screens.episode.Line
+import io.github.antemeri.nozcast.ui.screens.folders.FolderNameDialog
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 
@@ -60,12 +66,13 @@ class PodcastActions(
 
 /** Intervalles proposés par le serveur, en minutes ; 0 pour le sien. */
 private val CheckIntervals = listOf(0, 30, 60, 120, 360, 720, 1440)
+private val SkipChoices = listOf(0, 15, 30, 45, 60, 90, 120)
 
-private enum class Page { Menu, Details, Settings }
+private enum class Page { Menu, Details, Settings, Skip, Folders }
 
 /**
- * Panneau ouvert par « ⋯ » sur la page d'un podcast : le flux, la page web, le détail, et pour un
- * administrateur les réglages du serveur ([actions] est alors donné).
+ * Panneau ouvert par « ⋯ » sur la page d'un podcast : le flux, la page web, le détail, les
+ * préférences personnelles (saut intro/outro, dossiers), et pour un administrateur les réglages du serveur.
  */
 @Composable
 fun PodcastMenu(
@@ -74,6 +81,10 @@ fun PodcastMenu(
     pendingDeletion: PendingDeletion?,
     actions: PodcastActions?,
     onDismiss: () -> Unit,
+    onSaveSkip: ((Int, Int) -> Unit)? = null,
+    folders: List<Folder> = emptyList(),
+    onToggleFolder: ((Long, Boolean) -> Unit)? = null,
+    onCreateFolder: ((String) -> Unit)? = null,
 ) {
     val details = podcast.details ?: return
     val context = LocalContext.current
@@ -90,8 +101,26 @@ fun PodcastMenu(
         when (page) {
             Page.Details -> Details(podcast, details)
             Page.Settings -> if (actions != null) Settings(podcast, autoDelete, actions)
+            Page.Skip -> if (onSaveSkip != null) {
+                SkipPreferencesPage(
+                    podcast = podcast,
+                    onSave = { intro, outro -> onSaveSkip(intro, outro); close() },
+                )
+            }
+            Page.Folders -> if (onToggleFolder != null) {
+                PodcastFoldersPage(
+                    podcastId = podcast.id,
+                    folders = folders,
+                    onToggle = onToggleFolder,
+                    onCreate = onCreateFolder,
+                )
+            }
             Page.Menu -> Menu(
                 podcast, details, actions,
+                showSkip = onSaveSkip != null,
+                showFolders = onToggleFolder != null,
+                onOpenSkip = { page = Page.Skip },
+                onOpenFolders = { page = Page.Folders },
                 onOpenFeed = { open(details.feedUrl); close() },
                 onOpenBrowser = { open(details.webUrl); close() },
                 onOpenDetails = { page = Page.Details },
@@ -180,6 +209,10 @@ private fun Menu(
     podcast: PodcastUi,
     details: PodcastDetails,
     actions: PodcastActions?,
+    showSkip: Boolean,
+    showFolders: Boolean,
+    onOpenSkip: () -> Unit,
+    onOpenFolders: () -> Unit,
     onOpenFeed: () -> Unit,
     onOpenBrowser: () -> Unit,
     onOpenDetails: () -> Unit,
@@ -196,6 +229,17 @@ private fun Menu(
             style = MaterialTheme.typography.titleMedium,
         )
         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = NozcastColors.Divider)
+        if (showSkip) {
+            val skipSummary = if (podcast.skipIntroSeconds > 0 || podcast.skipOutroSeconds > 0) {
+                stringResource(R.string.podcast_skip_summary, podcast.skipIntroSeconds, podcast.skipOutroSeconds)
+            } else {
+                stringResource(R.string.podcast_skip_title)
+            }
+            Line(R.drawable.ic_skip_forward, skipSummary, onOpenSkip)
+        }
+        if (showFolders) {
+            Line(R.drawable.ic_library, stringResource(R.string.folders_title), onOpenFolders)
+        }
         // Sans adresse de flux (copie gardée par une version plus ancienne), pas de ligne qui ne ferait rien.
         if (details.feedUrl.isNotBlank()) Line(R.drawable.ic_rss, stringResource(R.string.podcast_menu_feed), onOpenFeed)
         Line(R.drawable.ic_open_in_new, stringResource(R.string.podcast_menu_browser), onOpenBrowser)
@@ -356,6 +400,126 @@ private fun Details(podcast: PodcastUi, details: PodcastDetails) {
         details.lastChecked?.let { Fact(stringResource(R.string.podcast_detail_checked), it) }
         details.lastError?.let { Fact(stringResource(R.string.podcast_detail_error), it, error = true) }
         if (details.feedUrl.isNotBlank()) Fact(stringResource(R.string.podcast_detail_feed), details.feedUrl)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SkipPreferencesPage(
+    podcast: PodcastUi,
+    onSave: (Int, Int) -> Unit,
+) {
+    var intro by rememberSaveable(podcast.id) { mutableIntStateOf(podcast.skipIntroSeconds) }
+    var outro by rememberSaveable(podcast.id) { mutableIntStateOf(podcast.skipOutroSeconds) }
+
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            stringResource(R.string.podcast_skip_title),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Hint(R.string.podcast_skip_help)
+        Label(R.string.podcast_skip_intro, Modifier.padding(top = 6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton({ intro = (intro - 5).coerceAtLeast(0) }, enabled = intro > 0) { Text("−5s") }
+            Text("${intro} s", style = MaterialTheme.typography.titleMedium)
+            TextButton({ intro = (intro + 5).coerceAtMost(600) }, enabled = intro < 600) { Text("+5s") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SkipChoices.forEach { secs ->
+                NozcastChip(
+                    label = if (secs == 0) stringResource(R.string.podcast_skip_off) else "${secs}s",
+                    selected = intro == secs,
+                    onClick = { intro = secs },
+                )
+            }
+        }
+        Label(R.string.podcast_skip_outro, Modifier.padding(top = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton({ outro = (outro - 5).coerceAtLeast(0) }, enabled = outro > 0) { Text("−5s") }
+            Text("${outro} s", style = MaterialTheme.typography.titleMedium)
+            TextButton({ outro = (outro + 5).coerceAtMost(600) }, enabled = outro < 600) { Text("+5s") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SkipChoices.forEach { secs ->
+                NozcastChip(
+                    label = if (secs == 0) stringResource(R.string.podcast_skip_off) else "${secs}s",
+                    selected = outro == secs,
+                    onClick = { outro = secs },
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { onSave(intro, outro) }) {
+                Text(stringResource(R.string.bookmark_save))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PodcastFoldersPage(
+    podcastId: Long,
+    folders: List<Folder>,
+    onToggle: (Long, Boolean) -> Unit,
+    onCreate: ((String) -> Unit)?,
+) {
+    var creating by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 18.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                stringResource(R.string.folders_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (onCreate != null) {
+                TextButton(onClick = { creating = true }) {
+                    Text(stringResource(R.string.folders_new))
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = NozcastColors.Divider)
+        if (folders.isEmpty()) {
+            Text(
+                stringResource(R.string.folders_empty),
+                Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            folders.forEach { folder ->
+                val checked = podcastId in folder.podcastIds
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggle(folder.id, checked) }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Checkbox(checked = checked, onCheckedChange = { onToggle(folder.id, checked) })
+                    Text(folder.name, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    }
+    if (creating && onCreate != null) {
+        FolderNameDialog(
+            title = stringResource(R.string.folders_new),
+            initial = "",
+            confirmLabel = stringResource(R.string.action_create),
+            onConfirm = { name -> creating = false; onCreate(name) },
+            onDismiss = { creating = false },
+        )
     }
 }
 

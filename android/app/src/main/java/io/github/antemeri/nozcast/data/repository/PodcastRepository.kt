@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.Serializable
 import io.github.antemeri.nozcast.data.api.ApiValues
+import io.github.antemeri.nozcast.data.api.BatchEpisodesRequest
 import io.github.antemeri.nozcast.data.api.Bookmark
 import io.github.antemeri.nozcast.data.api.DirectoryList
 import io.github.antemeri.nozcast.data.api.DirectoryResult
@@ -13,13 +14,20 @@ import io.github.antemeri.nozcast.data.api.ChapterList
 import io.github.antemeri.nozcast.data.api.Episode
 import io.github.antemeri.nozcast.data.api.ExploreEpisodesResponse
 import io.github.antemeri.nozcast.data.api.ExploreResponse
+import io.github.antemeri.nozcast.data.api.Folder
+import io.github.antemeri.nozcast.data.api.FolderDetail
+import io.github.antemeri.nozcast.data.api.FolderName
+import io.github.antemeri.nozcast.data.api.FolderPodcast
+import io.github.antemeri.nozcast.data.api.FolderPodcastIds
 import io.github.antemeri.nozcast.data.api.GroupList
 import io.github.antemeri.nozcast.data.api.ListeningStats
+import io.github.antemeri.nozcast.data.api.MarkOlderRequest
 import io.github.antemeri.nozcast.data.api.NewBookmark
 import io.github.antemeri.nozcast.data.api.Playlist
 import io.github.antemeri.nozcast.data.api.PlaylistDetail
 import io.github.antemeri.nozcast.data.api.PlaylistEpisode
 import io.github.antemeri.nozcast.data.api.PlaylistName
+import io.github.antemeri.nozcast.data.api.PodcastPreferencesPatch
 import io.github.antemeri.nozcast.data.api.PodcastSettings
 import io.github.antemeri.nozcast.data.api.QueueOrder
 import io.github.antemeri.nozcast.data.api.TranscriptList
@@ -207,6 +215,45 @@ class PodcastRepository(
             .also { _changes.tryEmit(Unit) }
     }
 
+    suspend fun updatePodcastPreferences(podcastId: Long, skipIntro: Int, skipOutro: Int): Podcast = server.use { _, api ->
+        api.updatePodcastPreferences(podcastId, PodcastPreferencesPatch(skipIntro, skipOutro))
+            .also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun markOlderPlayed(podcastId: Long, episodeId: Long): Int = server.use { _, api ->
+        api.markOlderPlayed(podcastId, MarkOlderRequest(episodeId)).marked
+            .also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun batchEpisodes(episodeIds: List<Long>, action: String): Int = server.use { _, api ->
+        api.batchEpisodes(BatchEpisodesRequest(episodeIds, action)).updated
+            .also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun inboxEpisodes(
+        dismissed: Boolean,
+        offset: Int,
+        limit: Int,
+    ): Pair<ServerConnection, EpisodeList> = server.use { server, api ->
+        val page = api.episodes(
+            inbox = if (dismissed) null else true,
+            dismissed = if (dismissed) true else null,
+            order = ApiValues.NEWEST,
+            limit = limit,
+            offset = offset,
+        )
+        server to page
+    }
+
+    suspend fun setDismissed(episodeId: Long, dismissed: Boolean): Episode = server.use { _, api ->
+        (if (dismissed) api.dismissEpisode(episodeId) else api.undismissEpisode(episodeId))
+            .also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun allBookmarks(query: String? = null): Pair<ServerConnection, List<Bookmark>> = server.use { server, api ->
+        server to api.allBookmarks(query?.trim()?.takeIf { it.isNotEmpty() }).bookmarks
+    }
+
     suspend fun bookmarks(episodeId: Long): List<Bookmark> = server.use { _, api ->
         api.episodeBookmarks(episodeId).bookmarks
     }
@@ -217,6 +264,50 @@ class PodcastRepository(
 
     suspend fun deleteBookmark(bookmarkId: Long) = server.use { _, api ->
         api.deleteBookmark(bookmarkId)
+    }
+
+    // --- Dossiers personnels ---
+
+    suspend fun folders(): List<Folder> = server.use { _, api -> api.folders().folders }
+
+    suspend fun folder(id: Long): Pair<ServerConnection, FolderDetail> = server.use { server, api ->
+        server to api.folder(id)
+    }
+
+    suspend fun folderEpisodes(
+        folderId: Long,
+        offset: Int,
+        limit: Int,
+    ): Pair<ServerConnection, EpisodeList> = server.use { server, api ->
+        server to api.episodes(folderId = folderId, order = ApiValues.NEWEST, limit = limit, offset = offset)
+    }
+
+    suspend fun createFolder(name: String): Folder = server.use { _, api ->
+        api.createFolder(FolderName(name)).also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun renameFolder(id: Long, name: String): Folder = server.use { _, api ->
+        api.renameFolder(id, FolderName(name)).also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun deleteFolder(id: Long) = server.use { _, api ->
+        api.deleteFolder(id)
+        _changes.tryEmit(Unit)
+    }
+
+    suspend fun addPodcastToFolder(folderId: Long, podcastId: Long) = server.use { _, api ->
+        api.addPodcastToFolder(folderId, FolderPodcast(podcastId))
+        _changes.tryEmit(Unit)
+    }
+
+    suspend fun removePodcastFromFolder(folderId: Long, podcastId: Long) = server.use { _, api ->
+        api.removePodcastFromFolder(folderId, podcastId)
+        _changes.tryEmit(Unit)
+    }
+
+    suspend fun replaceFolderPodcasts(folderId: Long, podcastIds: List<Long>) = server.use { _, api ->
+        api.replaceFolderPodcasts(folderId, FolderPodcastIds(podcastIds))
+        _changes.tryEmit(Unit)
     }
 
     /** Épisodes dont le titre contient ce texte, du plus récent au plus ancien. Rien n'est gardé. */

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.ApiValues
+import io.github.antemeri.nozcast.data.api.Folder
 import io.github.antemeri.nozcast.data.api.Group
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.CoverArt
@@ -120,6 +121,10 @@ fun PodcastScreen(
     onToggleQueue: (EpisodeUi) -> Unit = onEnqueue,
     onTogglePlayed: (EpisodeUi) -> Unit = {},
     onToggleFavorite: (() -> Unit)? = null,
+    onSaveSkip: ((Int, Int) -> Unit)? = null,
+    folders: List<Folder> = emptyList(),
+    onToggleFolder: ((Long, Boolean) -> Unit)? = null,
+    onCreateFolder: ((String) -> Unit)? = null,
 ) {
     val podcast = state.podcast ?: preview
     val episodes = remember(state.episodes, state.season) {
@@ -241,7 +246,17 @@ fun PodcastScreen(
         StatusBarScrim(visible = listState.canScrollBackward)
     }
     if (menuOpen && podcast != null) {
-        PodcastMenu(podcast, state.autoDelete, state.pendingDeletion, actions, onDismiss = { menuOpen = false })
+        PodcastMenu(
+            podcast = podcast,
+            autoDelete = state.autoDelete,
+            pendingDeletion = state.pendingDeletion,
+            actions = actions,
+            onDismiss = { menuOpen = false },
+            onSaveSkip = onSaveSkip,
+            folders = folders,
+            onToggleFolder = onToggleFolder,
+            onCreateFolder = onCreateFolder,
+        )
     } else if (state.pendingDeletion != null && actions != null) {
         DeletionConfirmDialog(state.pendingDeletion, actions.onConfirmDeletion, actions.onCancelDeletion)
     }

@@ -256,11 +256,28 @@ class PlaybackService : MediaLibraryService() {
         val raw = items.first()
         val item = if (raw.mediaMetadata.title.isNullOrBlank()) library.itemFor(raw.mediaId) ?: raw else raw
         val id = item.mediaId.toLong()
-        val start = if (askServer) container.progress.startPosition(server.key, id, fallbackMs) else fallbackMs
-        return MediaItemsWithStartPosition(listOf(complete(item, server, start)), 0, start)
+        val rawStart = if (askServer) container.progress.startPosition(server.key, id, fallbackMs) else fallbackMs
+        val (skipIntro, skipOutro) = skipPrefsFor(item)
+        val start = applyIntroSkip(rawStart, item.durationMs, skipIntro * 1000L)
+        return MediaItemsWithStartPosition(listOf(complete(item, server, start, skipIntro, skipOutro)), 0, start)
     }
 
-    private suspend fun complete(item: MediaItem, server: ServerConnection, startMs: Long): MediaItem =
+    private suspend fun skipPrefsFor(item: MediaItem): Pair<Int, Int> {
+        val intro = (item.skipIntroMs / 1000L).toInt()
+        val outro = (item.skipOutroMs / 1000L).toInt()
+        if (intro > 0 || outro > 0) return intro to outro
+        val saved = runCatching { container.podcasts.savedCatalog() }.getOrNull()
+            ?.podcasts?.firstOrNull { it.id == item.podcastId }
+        return (saved?.skipIntroSeconds ?: 0) to (saved?.skipOutroSeconds ?: 0)
+    }
+
+    private suspend fun complete(
+        item: MediaItem,
+        server: ServerConnection,
+        startMs: Long,
+        skipIntroSeconds: Int = (item.skipIntroMs / 1000L).toInt(),
+        skipOutroSeconds: Int = (item.skipOutroMs / 1000L).toInt(),
+    ): MediaItem =
         item.buildUpon()
             .setUri(server.url.resolve(AudioFiles.path(item.mediaId.toLong())).toString())
             .build()
@@ -268,6 +285,8 @@ class PlaybackService : MediaLibraryService() {
                 putString(KEY_SERVER, server.key)
                 putFloat(KEY_SPEED, container.speeds.find(server.key, item.podcastId) ?: container.appSettings.current().defaultSpeed)
                 putLong(KEY_START, startMs)
+                putInt(KEY_SKIP_INTRO, skipIntroSeconds)
+                putInt(KEY_SKIP_OUTRO, skipOutroSeconds)
             }
 
     /**
@@ -292,8 +311,11 @@ class PlaybackService : MediaLibraryService() {
         lining = scope.launch {
             val connection = container.server.current()
             if (connection.key != server) return@launch
-            val start = container.progress.startPosition(server, next.episode.episodeId, fallbackMs = 0)
-            val item = complete(next.episode.toMediaItem(), connection, start)
+            val rawItem = next.episode.toMediaItem()
+            val rawStart = container.progress.startPosition(server, next.episode.episodeId, fallbackMs = 0)
+            val (skipIntro, skipOutro) = skipPrefsFor(rawItem)
+            val start = applyIntroSkip(rawStart, rawItem.durationMs, skipIntro * 1000L)
+            val item = complete(rawItem, connection, start, skipIntro, skipOutro)
             // Le lecteur a pu changer d'épisode pendant cette préparation.
             if (player.currentMediaItem?.mediaId == current.mediaId && !player.hasNextMediaItem()) {
                 player.addMediaItem(item)
@@ -361,8 +383,10 @@ class PlaybackService : MediaLibraryService() {
             mediaItems.map { raw ->
                 val resolved = if (raw.mediaMetadata.title.isNullOrBlank()) library.itemFor(raw.mediaId) ?: raw else raw
                 val id = resolved.mediaId.toLongOrNull() ?: return@map resolved
-                val start = container.progress.startPosition(server.key, id, fallbackMs = 0)
-                complete(resolved, server, start)
+                val rawStart = container.progress.startPosition(server.key, id, fallbackMs = 0)
+                val (skipIntro, skipOutro) = skipPrefsFor(resolved)
+                val start = applyIntroSkip(rawStart, resolved.durationMs, skipIntro * 1000L)
+                complete(resolved, server, start, skipIntro, skipOutro)
             }
         }
 

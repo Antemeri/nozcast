@@ -62,6 +62,9 @@ data class Podcast(
     @SerialName("delete_played_only") val deletePlayedOnly: Boolean = false,
     @SerialName("groups_enabled") val groupsEnabled: Boolean = false,
     @SerialName("is_favorite") val isFavorite: Boolean = false,
+    @SerialName("skip_intro_seconds") val skipIntroSeconds: Int = 0,
+    @SerialName("skip_outro_seconds") val skipOutroSeconds: Int = 0,
+    @SerialName("folder_ids") val folderIds: List<Long> = emptyList(),
 )
 
 @Serializable
@@ -117,6 +120,9 @@ data class Episode(
     val number: Int? = null,
     @SerialName("has_chapters") val hasChapters: Boolean = false,
     @SerialName("has_transcript") val hasTranscript: Boolean = false,
+    @SerialName("skip_intro_seconds") val skipIntroSeconds: Int = 0,
+    @SerialName("skip_outro_seconds") val skipOutroSeconds: Int = 0,
+    val dismissed: Boolean = false,
     /** Présent seulement si le podcast range ses épisodes en groupes. */
     val group: GroupRef? = null,
 )
@@ -141,10 +147,65 @@ data class MeSettingsPatch(
 data class Bookmark(
     val id: Long,
     @SerialName("episode_id") val episodeId: Long,
+    @SerialName("podcast_id") val podcastId: Long = 0,
+    @SerialName("episode_title") val episodeTitle: String = "",
+    @SerialName("podcast_title") val podcastTitle: String = "",
     @SerialName("position_seconds") val positionSeconds: Double,
     val note: String = "",
     @SerialName("created_at") val createdAt: String = "",
 )
+
+@Serializable
+data class PodcastPreferencesPatch(
+    @SerialName("skip_intro_seconds") val skipIntroSeconds: Int? = null,
+    @SerialName("skip_outro_seconds") val skipOutroSeconds: Int? = null,
+)
+
+@Serializable
+data class MarkOlderRequest(@SerialName("episode_id") val episodeId: Long)
+
+@Serializable
+data class MarkedCount(val marked: Int = 0)
+
+@Serializable
+data class BatchEpisodesRequest(
+    @SerialName("episode_ids") val episodeIds: List<Long>,
+    val action: String,
+)
+
+@Serializable
+data class BatchUpdatedCount(val updated: Int = 0)
+
+@Serializable
+data class Folder(
+    val id: Long,
+    val name: String,
+    @SerialName("podcast_count") val podcastCount: Int = 0,
+    @SerialName("podcast_ids") val podcastIds: List<Long> = emptyList(),
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class FolderList(val folders: List<Folder> = emptyList())
+
+@Serializable
+data class FolderDetail(
+    val id: Long,
+    val name: String,
+    @SerialName("podcast_count") val podcastCount: Int = 0,
+    @SerialName("podcast_ids") val podcastIds: List<Long> = emptyList(),
+    @SerialName("created_at") val createdAt: String = "",
+    val podcasts: List<Podcast> = emptyList(),
+)
+
+@Serializable
+data class FolderName(val name: String)
+
+@Serializable
+data class FolderPodcast(@SerialName("podcast_id") val podcastId: Long)
+
+@Serializable
+data class FolderPodcastIds(@SerialName("podcast_ids") val podcastIds: List<Long>)
 
 @Serializable
 data class BookmarkList(val bookmarks: List<Bookmark> = emptyList())

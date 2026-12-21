@@ -1,0 +1,121 @@
+package io.github.antemeri.nozcast.ui.screens.inbox
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.LoadError
+import io.github.antemeri.nozcast.data.NetworkMonitor
+import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.data.repository.PodcastRepository
+import io.github.antemeri.nozcast.ui.container
+import io.github.antemeri.nozcast.ui.model.EpisodeUi
+import io.github.antemeri.nozcast.ui.model.toUi
+
+enum class InboxTab(@StringRes val label: Int, val dismissed: Boolean) {
+    ToTriage(R.string.inbox_tab_to_triage, false),
+    Dismissed(R.string.inbox_tab_dismissed, true),
+}
+
+@Immutable
+data class InboxUiState(
+    val tab: InboxTab = InboxTab.ToTriage,
+    val episodes: List<EpisodeUi> = emptyList(),
+    val total: Int = 0,
+    val hasMore: Boolean = false,
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val error: LoadError? = null,
+)
+
+class InboxViewModel(
+    private val repository: PodcastRepository,
+    network: NetworkMonitor,
+) : ViewModel() {
+    private val _state = MutableStateFlow(InboxUiState())
+    val state = _state.asStateFlow()
+
+    private var job: Job? = null
+    private var offset = 0
+
+    init {
+        load(first = true)
+        viewModelScope.launch {
+            network.available.collect { if (_state.value.error != null) load(first = _state.value.episodes.isEmpty()) }
+        }
+    }
+
+    fun choose(tab: InboxTab) {
+        if (tab == _state.value.tab) return
+        _state.update { it.copy(tab = tab, episodes = emptyList(), total = 0, hasMore = false, error = null) }
+        load(first = true)
+    }
+
+    fun refresh() {
+        _state.update { it.copy(refreshing = true) }
+        load(first = true)
+    }
+
+    fun loadMore() {
+        val current = _state.value
+        if (current.hasMore && !current.loading && current.error == null) load(first = false)
+    }
+
+    /** Retrait optimiste immédiat de la liste après un triage (File ou Ignorer/Restaurer). */
+    fun removeLocally(episodeId: Long) {
+        _state.update { cur ->
+            val kept = cur.episodes.filterNot { it.id == episodeId }
+            cur.copy(episodes = kept, total = (cur.total - 1).coerceAtLeast(kept.size))
+        }
+    }
+
+    fun setDismissed(episode: EpisodeUi, dismissed: Boolean, onDone: (Boolean) -> Unit = {}) {
+        removeLocally(episode.id)
+        viewModelScope.launch {
+            val updated = loading(onError = {}) { repository.setDismissed(episode.id, dismissed) }
+            if (updated == null) load(first = true)
+            onDone(updated != null)
+        }
+    }
+
+    private fun load(first: Boolean) {
+        job?.cancel()
+        val tab = _state.value.tab
+        _state.update { it.copy(loading = true, error = null) }
+        job = viewModelScope.launch {
+            val start = if (first) 0 else offset
+            val (server, page) = loading(onError = { err ->
+                _state.update { it.copy(loading = false, refreshing = false, error = err) }
+            }) {
+                repository.inboxEpisodes(dismissed = tab.dismissed, offset = start, limit = PAGE_SIZE)
+            } ?: return@launch
+            offset = start + page.episodes.size
+            _state.update { cur ->
+                val base = if (first) emptyList() else cur.episodes
+                cur.copy(
+                    episodes = (base + page.episodes.map { it.toUi(server) }).distinctBy { it.id },
+                    total = page.total,
+                    hasMore = page.episodes.isNotEmpty() && offset < page.total,
+                    loading = false,
+                    refreshing = false,
+                )
+            }
+        }
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 40
+
+        val Factory = viewModelFactory {
+            initializer { container().run { InboxViewModel(podcasts, network) } }
+        }
+    }
+}

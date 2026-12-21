@@ -15,6 +15,8 @@ import io.github.antemeri.nozcast.ui.model.episodeUi
 internal const val KEY_SERVER = "server"
 internal const val KEY_SPEED = "speed"
 internal const val KEY_START = "start"
+internal const val KEY_SKIP_INTRO = "skip_intro"
+internal const val KEY_SKIP_OUTRO = "skip_outro"
 private const val KEY_PODCAST = "podcast"
 private const val KEY_LARGE_IMAGE = "large_image"
 private const val KEY_LINK = "link"
@@ -30,6 +32,10 @@ internal val MediaItem.speed: Float get() = mediaMetadata.extras?.getFloat(KEY_S
 /** Position où reprendre, pour un épisode lancé par la file d'attente. Remplie par le service. */
 internal val MediaItem.startMs: Long get() = mediaMetadata.extras?.getLong(KEY_START) ?: 0
 
+internal val MediaItem.skipIntroMs: Long get() = (mediaMetadata.extras?.getInt(KEY_SKIP_INTRO) ?: 0).coerceIn(0, 600) * 1000L
+
+internal val MediaItem.skipOutroMs: Long get() = (mediaMetadata.extras?.getInt(KEY_SKIP_OUTRO) ?: 0).coerceIn(0, 600) * 1000L
+
 internal val MediaItem.durationMs: Long get() = mediaMetadata.durationMs ?: 0
 
 internal inline fun MediaItem.withExtras(change: Bundle.() -> Unit): MediaItem {
@@ -39,6 +45,7 @@ internal inline fun MediaItem.withExtras(change: Bundle.() -> Unit): MediaItem {
 
 fun EpisodeUi.toMediaItem() = mediaItem(
     id, podcastId, title, podcastTitle, cover.smallImage, cover.largeImage, durationSeconds * 1000L, link,
+    skipIntroSeconds = skipIntroSeconds, skipOutroSeconds = skipOutroSeconds,
 )
 
 internal fun LastEpisode.toMediaItem() =
@@ -57,6 +64,7 @@ fun EpisodeUi.toCard() = EpisodeCard(
 private fun mediaItem(
     id: Long, podcastId: Long, title: String, podcastTitle: String,
     smallImage: String?, largeImage: String?, durationMs: Long, link: String = "",
+    skipIntroSeconds: Int = 0, skipOutroSeconds: Int = 0,
 ) = MediaItem.Builder()
     .setMediaId(id.toString())
     .setMediaMetadata(
@@ -73,6 +81,8 @@ private fun mediaItem(
                     putLong(KEY_PODCAST, podcastId)
                     putString(KEY_LARGE_IMAGE, largeImage)
                     if (link.isNotBlank()) putString(KEY_LINK, link)
+                    if (skipIntroSeconds > 0) putInt(KEY_SKIP_INTRO, skipIntroSeconds)
+                    if (skipOutroSeconds > 0) putInt(KEY_SKIP_OUTRO, skipOutroSeconds)
                 }
             )
             .build()

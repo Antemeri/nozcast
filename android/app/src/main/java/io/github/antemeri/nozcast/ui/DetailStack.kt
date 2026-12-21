@@ -62,6 +62,10 @@ import kotlin.math.max
 sealed interface DetailPage {
     data object Phone : DetailPage
     data object History : DetailPage
+    data object Inbox : DetailPage
+    data object Bookmarks : DetailPage
+    data object Folders : DetailPage
+    data class FolderDetail(val id: Long) : DetailPage
     data object Explore : DetailPage
     data object Playlists : DetailPage
     data class PlaylistDetail(val id: Long) : DetailPage
@@ -132,6 +136,10 @@ class DetailStackState internal constructor(
         private fun encode(entry: DetailEntry): String = when (val page = entry.page) {
             DetailPage.Phone -> "${entry.uid}:phone"
             DetailPage.History -> "${entry.uid}:history"
+            DetailPage.Inbox -> "${entry.uid}:inbox"
+            DetailPage.Bookmarks -> "${entry.uid}:bookmarks"
+            DetailPage.Folders -> "${entry.uid}:folders"
+            is DetailPage.FolderDetail -> "${entry.uid}:folder:${page.id}"
             DetailPage.Explore -> "${entry.uid}:explore"
             DetailPage.Playlists -> "${entry.uid}:playlists"
             is DetailPage.PlaylistDetail -> "${entry.uid}:playlist:${page.id}"
@@ -146,6 +154,10 @@ class DetailStackState internal constructor(
             val page = when (parts.getOrNull(1)) {
                 "phone" -> DetailPage.Phone
                 "history" -> DetailPage.History
+                "inbox" -> DetailPage.Inbox
+                "bookmarks" -> DetailPage.Bookmarks
+                "folders" -> DetailPage.Folders
+                "folder" -> DetailPage.FolderDetail(parts.getOrNull(2)?.toLongOrNull() ?: return null)
                 "explore" -> DetailPage.Explore
                 "playlists" -> DetailPage.Playlists
                 "playlist" -> DetailPage.PlaylistDetail(parts.getOrNull(2)?.toLongOrNull() ?: return null)

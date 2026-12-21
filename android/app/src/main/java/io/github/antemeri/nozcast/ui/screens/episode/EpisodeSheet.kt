@@ -19,6 +19,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -50,22 +54,45 @@ fun EpisodeSheet(
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
     onTogglePlayed: ((EpisodeUi) -> Unit)? = null,
+    onToggleDismiss: ((EpisodeUi) -> Unit)? = null,
+    onMarkOlderPlayed: ((EpisodeUi) -> Unit)? = null,
     onAddToPlaylist: ((EpisodeUi) -> Unit)? = null,
     onOpenEpisode: (EpisodeUi) -> Unit,
     onOpenPodcast: (Long) -> Unit,
     onShare: ((EpisodeUi) -> Unit)? = null,
 ) {
+    var confirmOlder by rememberSaveable { mutableStateOf(false) }
     NozcastSheet(onDismiss) { close ->
         Content(
             episode, shelf,
             onToggleQueue = { onToggleQueue(episode); close() },
             onToggleDownload = { onToggleDownload(episode); close() },
             onTogglePlayed = onTogglePlayed?.let { toggle -> { toggle(episode); close() } },
+            onToggleDismiss = onToggleDismiss?.let { toggle -> { toggle(episode); close() } },
+            onMarkOlderPlayed = onMarkOlderPlayed?.let { { confirmOlder = true } },
             onAddToPlaylist = onAddToPlaylist?.let { add -> { add(episode); close() } },
             onOpenEpisode = { onOpenEpisode(episode); close() },
             onOpenPodcast = { onOpenPodcast(episode.podcastId); close() },
             onShare = onShare?.let { share -> { share(episode); close() } },
         )
+        if (confirmOlder && onMarkOlderPlayed != null) {
+            AlertDialog(
+                onDismissRequest = { confirmOlder = false },
+                title = { Text(stringResource(R.string.action_mark_older_played)) },
+                text = { Text(stringResource(R.string.mark_older_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = { confirmOlder = false; onMarkOlderPlayed(episode); close() }) {
+                        Text(stringResource(R.string.action_confirm))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmOlder = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
+                containerColor = NozcastColors.SurfaceHigh,
+            )
+        }
     }
 }
 
@@ -76,6 +103,8 @@ private fun Content(
     onToggleQueue: () -> Unit,
     onToggleDownload: () -> Unit,
     onTogglePlayed: (() -> Unit)? = null,
+    onToggleDismiss: (() -> Unit)? = null,
+    onMarkOlderPlayed: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
     onOpenEpisode: () -> Unit,
     onOpenPodcast: () -> Unit,
@@ -128,6 +157,16 @@ private fun Content(
                 onTogglePlayed,
             )
         }
+        if (onToggleDismiss != null) {
+            Line(
+                if (episode.dismissed) R.drawable.ic_check else R.drawable.ic_close,
+                stringResource(if (episode.dismissed) R.string.action_restore else R.string.action_dismiss_episode),
+                onToggleDismiss,
+            )
+        }
+        if (onMarkOlderPlayed != null) {
+            Line(R.drawable.ic_check, stringResource(R.string.action_mark_older_played), onMarkOlderPlayed)
+        }
         if (onAddToPlaylist != null) {
             Line(R.drawable.ic_queue, stringResource(R.string.playlist_add_to), onAddToPlaylist)
         }
@@ -171,5 +210,20 @@ fun RemoveCopyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 @Preview(widthDp = 390)
 @Composable
 private fun EpisodeSheetPreview() {
-    NozcastTheme { Surface { Content(SampleData.resume[1], SampleData.shelf, {}, {}, {}, {}, {}, {}) } }
+    NozcastTheme {
+        Surface {
+            Content(
+                episode = SampleData.resume[1],
+                shelf = SampleData.shelf,
+                onToggleQueue = {},
+                onToggleDownload = {},
+                onTogglePlayed = {},
+                onToggleDismiss = {},
+                onMarkOlderPlayed = {},
+                onAddToPlaylist = {},
+                onOpenEpisode = {},
+                onOpenPodcast = {},
+            )
+        }
+    }
 }

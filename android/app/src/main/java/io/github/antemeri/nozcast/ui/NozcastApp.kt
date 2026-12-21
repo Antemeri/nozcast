@@ -74,16 +74,25 @@ import io.github.antemeri.nozcast.ui.model.TimerDuration
 import io.github.antemeri.nozcast.ui.model.TimerOption
 import io.github.antemeri.nozcast.ui.model.TimerUiState
 import io.github.antemeri.nozcast.ui.model.withLocal
+import io.github.antemeri.nozcast.ui.screens.bookmarks.BookmarksScreen
+import io.github.antemeri.nozcast.ui.screens.bookmarks.BookmarksViewModel
 import io.github.antemeri.nozcast.ui.screens.episode.EpisodeScreen
 import io.github.antemeri.nozcast.ui.screens.episode.EpisodeSheet
 import io.github.antemeri.nozcast.ui.screens.episode.EpisodeViewModel
 import io.github.antemeri.nozcast.ui.screens.episode.RemoveCopyDialog
 import io.github.antemeri.nozcast.ui.screens.explore.ExploreScreen
 import io.github.antemeri.nozcast.ui.screens.explore.ExploreViewModel
+import io.github.antemeri.nozcast.ui.screens.folders.FolderDetailScreen
+import io.github.antemeri.nozcast.ui.screens.folders.FolderDetailViewModel
+import io.github.antemeri.nozcast.ui.screens.folders.FoldersScreen
+import io.github.antemeri.nozcast.ui.screens.folders.FoldersUiState
+import io.github.antemeri.nozcast.ui.screens.folders.FoldersViewModel
 import io.github.antemeri.nozcast.ui.screens.history.HistoryScreen
 import io.github.antemeri.nozcast.ui.screens.history.HistoryViewModel
 import io.github.antemeri.nozcast.ui.screens.home.HomeFeedViewModel
 import io.github.antemeri.nozcast.ui.screens.home.HomeScreen
+import io.github.antemeri.nozcast.ui.screens.inbox.InboxScreen
+import io.github.antemeri.nozcast.ui.screens.inbox.InboxViewModel
 import io.github.antemeri.nozcast.ui.screens.library.LibraryScreen
 import io.github.antemeri.nozcast.ui.screens.phone.PhoneScreen
 import io.github.antemeri.nozcast.ui.screens.player.ChaptersSheet
@@ -136,6 +145,7 @@ fun NozcastApp(
     catalogViewModel: CatalogViewModel = viewModel(factory = CatalogViewModel.Factory),
     shelfViewModel: ShelfViewModel = viewModel(factory = ShelfViewModel.Factory),
     playlistsViewModel: PlaylistsViewModel = viewModel(factory = PlaylistsViewModel.Factory),
+    foldersViewModel: FoldersViewModel = viewModel(factory = FoldersViewModel.Factory),
 ) {
     val timer by timerViewModel.state.collectAsStateWithLifecycle()
     val serverCatalog by catalogViewModel.state.collectAsStateWithLifecycle()
@@ -143,6 +153,7 @@ fun NozcastApp(
     val player by playerViewModel.state.collectAsStateWithLifecycle()
     val chapters by playerViewModel.chapters.collectAsStateWithLifecycle()
     val playlistsState by playlistsViewModel.state.collectAsStateWithLifecycle()
+    val foldersState by foldersViewModel.state.collectAsStateWithLifecycle()
     // Pas de « by » : lire la position ici redessinerait toute l'appli quatre fois par seconde.
     val position = playerViewModel.positionMs.collectAsStateWithLifecycle()
     val positionMs = { position.value }
@@ -258,6 +269,25 @@ fun NozcastApp(
             shelfViewModel.restoreListening(it, wasQueued)
         }
     }
+    val toggleDismiss: (EpisodeUi) -> Unit = { ep ->
+        val next = !ep.dismissed
+        catalogViewModel.setDismissed(ep.id, next) { ok ->
+            if (ok) {
+                sayUndo(if (next) R.string.notice_episode_dismissed else R.string.notice_episode_restored) {
+                    catalogViewModel.setDismissed(ep.id, !next)
+                }
+            }
+        }
+    }
+    val markOlderPlayed: (EpisodeUi) -> Unit = { ep ->
+        catalogViewModel.markOlderPlayed(ep.podcastId, ep.id) { marked ->
+            when {
+                marked == null -> Unit
+                marked == 0 -> say(R.string.notice_marked_older_none)
+                else -> notice(R.plurals.notice_marked_older, marked)
+            }
+        }
+    }
     val playPlaylist: (List<EpisodeUi>) -> Unit = { episodes ->
         if (episodes.isNotEmpty()) {
             play(episodes.first())
@@ -267,6 +297,10 @@ fun NozcastApp(
     LaunchedEffect(playlistsViewModel) {
         playlistsViewModel.load()
         playlistsViewModel.messages.collect { say(it) }
+    }
+    LaunchedEffect(foldersViewModel) {
+        foldersViewModel.load()
+        foldersViewModel.messages.collect { say(it) }
     }
 
     // Une liste gardée peut dater d'avant la dernière écoute : elle ne choisit pas l'épisode proposé.
@@ -331,10 +365,22 @@ fun NozcastApp(
             onToggleQueue = toggleQueue,
             onToggleDownload = toggleDownload,
             onTogglePlayed = togglePlayed,
+            onSayUndo = sayUndo,
             playlistsState = playlistsState,
             onRefreshPlaylists = { playlistsViewModel.load(refreshing = true) },
             onCreatePlaylist = { name -> playlistsViewModel.create(name) },
             onPlayPlaylist = playPlaylist,
+            foldersState = foldersState,
+            onRefreshFolders = { foldersViewModel.load(refreshing = true) },
+            onCreateFolder = { name, podcastId -> foldersViewModel.create(name, addPodcastId = podcastId) },
+            onToggleFolderPodcast = { folderId, podcastId, currentlyIn ->
+                foldersViewModel.togglePodcast(folderId, podcastId, currentlyIn)
+            },
+            onOpenEpisodeById = { id ->
+                openedEpisode = null
+                playerOpen = false
+                detailStack.open(DetailPage.Episode(id))
+            },
             onOpenTimer = { timerOpen = true },
             timer = timer,
             onTimerDuration = timerViewModel::setDuration,
@@ -450,12 +496,20 @@ fun NozcastApp(
         }
         menuFor?.let {
             EpisodeSheet(
-                it, shelf, { menuFor = null }, toggleQueue, toggleDownload, togglePlayed,
+                episode = it,
+                shelf = shelf,
+                onDismiss = { menuFor = null },
+                onToggleQueue = toggleQueue,
+                onToggleDownload = toggleDownload,
+                onTogglePlayed = togglePlayed,
+                onToggleDismiss = toggleDismiss,
+                onMarkOlderPlayed = markOlderPlayed,
                 onAddToPlaylist = { ep ->
                     playlistsViewModel.load(refreshing = playlistsState.playlists.isNotEmpty())
                     playlistPickerFor = ep
                 },
-                openEpisode, openPodcast,
+                onOpenEpisode = openEpisode,
+                onOpenPodcast = openPodcast,
                 onShare = if (isWebLink(it.link)) share else null,
             )
         }
@@ -536,10 +590,16 @@ private fun MainLayer(
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
     onTogglePlayed: (EpisodeUi) -> Unit,
+    onSayUndo: (Int, () -> Unit) -> Unit,
     playlistsState: io.github.antemeri.nozcast.ui.screens.playlists.PlaylistsUiState,
     onRefreshPlaylists: () -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onPlayPlaylist: (List<EpisodeUi>) -> Unit,
+    foldersState: FoldersUiState,
+    onRefreshFolders: () -> Unit,
+    onCreateFolder: (String, Long?) -> Unit,
+    onToggleFolderPodcast: (Long, Long, Boolean) -> Unit,
+    onOpenEpisodeById: (Long) -> Unit,
     onOpenTimer: () -> Unit,
     timer: TimerUiState,
     onTimerDuration: (TimerDuration) -> Unit,
@@ -555,10 +615,15 @@ private fun MainLayer(
         null -> Tab.entries.firstOrNull { it.route == route } ?: Tab.Home
         DetailPage.Stats -> Tab.Settings
         DetailPage.Explore -> Tab.Search
+        DetailPage.Inbox -> Tab.Home
         else -> Tab.Library
     }
     val openPhone = { detailStack.open(DetailPage.Phone) }
     val openHistory = { detailStack.open(DetailPage.History) }
+    val openInbox = { detailStack.open(DetailPage.Inbox) }
+    val openBookmarks = { detailStack.open(DetailPage.Bookmarks) }
+    val openFolders = { detailStack.open(DetailPage.Folders) }
+    val openFolder: (Long) -> Unit = { id -> detailStack.open(DetailPage.FolderDetail(id)) }
     val openExplore = { detailStack.open(DetailPage.Explore) }
     val openPlaylists = { detailStack.open(DetailPage.Playlists) }
     val openPlaylist: (Long) -> Unit = { id -> detailStack.open(DetailPage.PlaylistDetail(id)) }
@@ -611,6 +676,7 @@ private fun MainLayer(
                         onOpenEpisode = onOpenEpisode,
                         onOpenPhone = openPhone,
                         onOpenHistory = openHistory,
+                        onOpenInbox = openInbox,
                         onOpenSettings = { openTab(Tab.Settings) },
                         onOpenTimer = onOpenTimer,
                         onPlay = onPlay,
@@ -647,8 +713,22 @@ private fun MainLayer(
                 }
                 tab(Tab.Library.route) {
                     LibraryScreen(
-                        catalog, padding, onRefresh, { openTab(Tab.Settings) }, onOpenPodcast, shelf.copies, openPhone,
+                        catalog = catalog,
+                        contentPadding = padding,
+                        onRefresh = {
+                            onRefresh()
+                            onRefreshFolders()
+                        },
+                        onOpenSettings = { openTab(Tab.Settings) },
+                        onOpenPodcast = onOpenPodcast,
+                        copies = shelf.copies,
+                        onOpenPhone = openPhone,
                         playlistCount = playlistsState.playlists.size,
+                        folders = foldersState.folders,
+                        onOpenInbox = openInbox,
+                        onOpenFolders = openFolders,
+                        onOpenFolder = openFolder,
+                        onOpenBookmarks = openBookmarks,
                         onOpenPlaylists = openPlaylists,
                         onOpenHistory = openHistory,
                     )
@@ -713,6 +793,101 @@ private fun MainLayer(
                             onOpenMenu = onOpenMenu,
                             onToggleQueue = onToggleQueue,
                             onTogglePlayed = onTogglePlayed,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
+                    DetailPage.Inbox -> {
+                        val inbox = viewModel<InboxViewModel>(factory = InboxViewModel.Factory)
+                        val state by inbox.state.collectAsStateWithLifecycle()
+                        InboxScreen(
+                            state = remember(state, localProgress) {
+                                state.copy(episodes = state.episodes.withLocal(localProgress))
+                            },
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onChooseTab = inbox::choose,
+                            onRefresh = inbox::refresh,
+                            onLoadMore = inbox::loadMore,
+                            onPlay = onPlay,
+                            onOpenEpisode = onOpenEpisode,
+                            onQueue = { ep ->
+                                inbox.removeLocally(ep.id)
+                                onEnqueue(ep)
+                            },
+                            onDismissEpisode = { ep ->
+                                inbox.setDismissed(ep, true) { ok ->
+                                    if (ok) {
+                                        onSayUndo(R.string.notice_episode_dismissed) {
+                                            inbox.setDismissed(ep, false) { inbox.refresh() }
+                                        }
+                                    }
+                                }
+                            },
+                            onRestoreEpisode = { ep ->
+                                inbox.setDismissed(ep, false) { ok ->
+                                    if (ok) onSay(R.string.notice_episode_restored)
+                                }
+                            },
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
+                    DetailPage.Bookmarks -> {
+                        val bms = viewModel<BookmarksViewModel>(factory = BookmarksViewModel.Factory)
+                        val state by bms.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(bms) { bms.messages.collect { onSay(it) } }
+                        BookmarksScreen(
+                            state = state,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onQueryChange = bms::type,
+                            onRefresh = bms::refresh,
+                            onOpenEpisode = onOpenEpisodeById,
+                            onDelete = bms::delete,
+                            onExportMarkdown = bms::exportMarkdown,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
+                    DetailPage.Folders -> {
+                        LaunchedEffect(Unit) { onRefreshFolders() }
+                        FoldersScreen(
+                            state = foldersState,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onRefresh = onRefreshFolders,
+                            onCreate = { name -> onCreateFolder(name, null) },
+                            onOpenFolder = openFolder,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
+                    is DetailPage.FolderDetail -> {
+                        val detail = viewModel<FolderDetailViewModel>(factory = FolderDetailViewModel.factory(page.id))
+                        val state by detail.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(detail) { detail.messages.collect { onSay(it) } }
+                        FolderDetailScreen(
+                            state = remember(state, localProgress) {
+                                state.copy(episodes = state.episodes.withLocal(localProgress))
+                            },
+                            allPodcasts = catalog.data?.podcasts.orEmpty(),
+                            shelf = shelf,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onRefresh = { detail.load(refreshing = true) },
+                            onLoadMore = detail::loadMore,
+                            onOpenPodcast = onOpenPodcast,
+                            onPlay = onPlay,
+                            onOpenEpisode = onOpenEpisode,
+                            onOpenMenu = onOpenMenu,
+                            onToggleQueue = onToggleQueue,
+                            onTogglePlayed = onTogglePlayed,
+                            onAddPodcast = { pid -> detail.addPodcast(pid); onRefreshFolders() },
+                            onRemovePodcast = { pid -> detail.removePodcast(pid); onRefreshFolders() },
+                            onRename = { name -> detail.rename(name); onRefreshFolders() },
+                            onDelete = {
+                                detail.delete {
+                                    onRefreshFolders()
+                                    detailStack.pop()
+                                }
+                            },
                             onOpenSettings = { openTab(Tab.Settings) },
                         )
                     }
@@ -832,6 +1007,12 @@ private fun MainLayer(
                             onToggleQueue = onToggleQueue,
                             onTogglePlayed = onTogglePlayed,
                             onToggleFavorite = podcast::toggleFavorite,
+                            onSaveSkip = podcast::setSkipPreferences,
+                            folders = foldersState.folders,
+                            onToggleFolder = { folderId, currentlyIn ->
+                                onToggleFolderPodcast(folderId, page.id, currentlyIn)
+                            },
+                            onCreateFolder = { name -> onCreateFolder(name, page.id) },
                         )
                     }
                     is DetailPage.Episode -> {

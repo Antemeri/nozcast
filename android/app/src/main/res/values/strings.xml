@@ -444,4 +444,69 @@
     <string name="bookmark_error">Impossible d\'enregistrer le signet</string>
     <string name="action_delete_bookmark">Supprimer ce signet</string>
     <string name="action_undo">Annuler</string>
+
+    <!-- Triage, Saut intro/outro, Dossiers et Signets globaux -->
+    <string name="action_create">Créer</string>
+    <string name="action_rename">Renommer</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="action_confirm">Confirmer</string>
+    <string name="action_dismiss_episode">Ignorer</string>
+    <string name="action_restore">Restaurer</string>
+    <string name="action_mark_older_played">Marquer les plus anciens comme écoutés</string>
+    <string name="mark_older_confirm">Marquer tous les épisodes plus anciens de ce podcast comme écoutés ?</string>
+    <string name="notice_episode_dismissed">Épisode ignoré (sans effet sur l\'historique)</string>
+    <string name="notice_episode_restored">Épisode restauré</string>
+    <string name="notice_marked_older_none">Aucun épisode plus ancien à marquer</string>
+    <plurals name="notice_marked_older">
+        <item quantity="one">%1$d épisode plus ancien marqué comme écouté</item>
+        <item quantity="other">%1$d épisodes plus anciens marqués comme écoutés</item>
+    </plurals>
+    <string name="notice_skip_saved">Saut intro / outro enregistré</string>
+    <string name="podcast_skip_title">Saut intro / outro</string>
+    <string name="podcast_skip_summary">Saut intro %1$ds · outro %2$ds</string>
+    <string name="podcast_skip_help">Saute automatiquement le début des nouveaux épisodes et termine avant la fin pour ce podcast (personnel à ton compte).</string>
+    <string name="podcast_skip_intro">Sauter au début</string>
+    <string name="podcast_skip_outro">Sauter à la fin</string>
+    <string name="podcast_skip_off">Aucun</string>
+    <string name="inbox_title">Boîte de réception</string>
+    <string name="inbox_short">Triage</string>
+    <string name="inbox_subtitle">Trier les nouveaux épisodes</string>
+    <string name="inbox_lead">Ajoute à la file les épisodes à écouter, ou ignore les autres sans polluer ton historique ni tes statistiques.</string>
+    <string name="inbox_tab_to_triage">À trier</string>
+    <string name="inbox_tab_dismissed">Ignorés</string>
+    <string name="inbox_empty_to_triage">Tout est trié ! Aucun nouvel épisode en attente.</string>
+    <string name="inbox_empty_dismissed">Aucun épisode ignoré pour le moment.</string>
+    <string name="bookmarks_subtitle">Toutes tes notes horodatées</string>
+    <string name="bookmarks_export_md">Exporter en Markdown</string>
+    <string name="bookmarks_export_heading">Signets Nozcast</string>
+    <string name="bookmarks_search_hint">Chercher dans les signets…</string>
+    <string name="bookmarks_no_match">Aucun signet ne correspond.</string>
+    <string name="bookmarks_all_empty">Aucun signet enregistré pour le moment.</string>
+    <string name="folders_title">Dossiers</string>
+    <string name="folders_subtitle">Ranger tes podcasts par thème</string>
+    <plurals name="folders_count">
+        <item quantity="one">%1$d dossier</item>
+        <item quantity="other">%1$d dossiers</item>
+    </plurals>
+    <string name="folders_new">Nouveau dossier</string>
+    <string name="folders_name_hint">Nom du dossier…</string>
+    <string name="folders_empty">Aucun dossier pour le moment. Crée un dossier pour regrouper tes podcasts par thème.</string>
+    <plurals name="folder_podcast_count">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+    <string name="folder_podcasts_section">Podcasts du dossier</string>
+    <string name="folder_episodes_section">Derniers épisodes</string>
+    <string name="folder_add_podcast">Ajouter un podcast</string>
+    <string name="folder_remove_podcast">Retirer du dossier</string>
+    <string name="folder_empty_podcasts">Ce dossier ne contient encore aucun podcast.</string>
+    <string name="folder_open_feed">Ouvrir le fil « %1$s »</string>
+    <string name="folder_delete_title">Supprimer ce dossier ?</string>
+    <string name="folder_delete_confirm">Seul le dossier est supprimé : les podcasts, leurs épisodes et leurs fichiers audio restent intacts.</string>
+    <string name="folder_created">Dossier créé</string>
+    <string name="folder_renamed">Dossier renommé</string>
+    <string name="folder_deleted">Dossier supprimé</string>
+    <string name="folder_podcast_added">Podcast ajouté au dossier</string>
+    <string name="folder_podcast_removed">Podcast retiré du dossier</string>
+    <string name="folder_name_error">Nom de dossier invalide ou déjà utilisé</string>
 </resources>

@@ -442,4 +442,69 @@
     <string name="bookmark_error">Could not save bookmark</string>
     <string name="action_delete_bookmark">Delete bookmark</string>
     <string name="action_undo">Undo</string>
+
+    <!-- Inbox triage, Intro/outro skip, Folders & All bookmarks -->
+    <string name="action_create">Create</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_dismiss_episode">Dismiss</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_mark_older_played">Mark older as played</string>
+    <string name="mark_older_confirm">Mark all older episodes of this podcast as played?</string>
+    <string name="notice_episode_dismissed">Episode dismissed (history untouched)</string>
+    <string name="notice_episode_restored">Episode restored</string>
+    <string name="notice_marked_older_none">No older episodes to mark</string>
+    <plurals name="notice_marked_older">
+        <item quantity="one">%1$d older episode marked as played</item>
+        <item quantity="other">%1$d older episodes marked as played</item>
+    </plurals>
+    <string name="notice_skip_saved">Intro / outro skip saved</string>
+    <string name="podcast_skip_title">Intro / outro skip</string>
+    <string name="podcast_skip_summary">Skip intro %1$ds · outro %2$ds</string>
+    <string name="podcast_skip_help">Automatically skip the start of new episodes and finish before the end for this podcast (saved per account).</string>
+    <string name="podcast_skip_intro">Skip at start</string>
+    <string name="podcast_skip_outro">Skip at end</string>
+    <string name="podcast_skip_off">Off</string>
+    <string name="inbox_title">Inbox</string>
+    <string name="inbox_short">Inbox</string>
+    <string name="inbox_subtitle">Triage incoming episodes</string>
+    <string name="inbox_lead">Queue the episodes you want to hear, or dismiss the rest without affecting your history or statistics.</string>
+    <string name="inbox_tab_to_triage">To triage</string>
+    <string name="inbox_tab_dismissed">Dismissed</string>
+    <string name="inbox_empty_to_triage">Inbox zero! No new episodes waiting for triage.</string>
+    <string name="inbox_empty_dismissed">No dismissed episodes yet.</string>
+    <string name="bookmarks_subtitle">All your timestamped notes</string>
+    <string name="bookmarks_export_md">Export Markdown</string>
+    <string name="bookmarks_export_heading">Nozcast Bookmarks</string>
+    <string name="bookmarks_search_hint">Search bookmarks…</string>
+    <string name="bookmarks_no_match">No bookmark matches.</string>
+    <string name="bookmarks_all_empty">No bookmarks saved yet.</string>
+    <string name="folders_title">Folders</string>
+    <string name="folders_subtitle">Organise podcasts by topic</string>
+    <plurals name="folders_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="folders_new">New folder</string>
+    <string name="folders_name_hint">Folder name…</string>
+    <string name="folders_empty">No folder yet. Create a folder to group your podcasts by topic.</string>
+    <plurals name="folder_podcast_count">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+    <string name="folder_podcasts_section">Podcasts in folder</string>
+    <string name="folder_episodes_section">Latest episodes</string>
+    <string name="folder_add_podcast">Add a podcast</string>
+    <string name="folder_remove_podcast">Remove from folder</string>
+    <string name="folder_empty_podcasts">This folder has no podcasts yet.</string>
+    <string name="folder_open_feed">Open \"%1$s\" feed</string>
+    <string name="folder_delete_title">Delete this folder?</string>
+    <string name="folder_delete_confirm">Only the folder is deleted: podcasts, episodes and audio files stay untouched.</string>
+    <string name="folder_created">Folder created</string>
+    <string name="folder_renamed">Folder renamed</string>
+    <string name="folder_deleted">Folder deleted</string>
+    <string name="folder_podcast_added">Podcast added to folder</string>
+    <string name="folder_podcast_removed">Podcast removed from folder</string>
+    <string name="folder_name_error">Invalid or duplicate folder name</string>
 </resources>

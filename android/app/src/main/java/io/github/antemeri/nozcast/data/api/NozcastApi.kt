@@ -51,6 +51,12 @@ interface NozcastApi {
     @PATCH("api/v1/podcasts/{id}/settings")
     suspend fun updateSettings(@Path("id") id: Long, @Body settings: PodcastSettings): Podcast
 
+    @PATCH("api/v1/podcasts/{id}/preferences")
+    suspend fun updatePodcastPreferences(@Path("id") id: Long, @Body prefs: PodcastPreferencesPatch): Podcast
+
+    @POST("api/v1/podcasts/{id}/mark-older-played")
+    suspend fun markOlderPlayed(@Path("id") id: Long, @Body body: MarkOlderRequest): MarkedCount
+
     /** Met dans la file du serveur tous les épisodes pas encore téléchargés. */
     @POST("api/v1/podcasts/{id}/download-all")
     suspend fun downloadAll(@Path("id") id: Long): QueuedCount
@@ -92,12 +98,27 @@ interface NozcastApi {
         @Query("order") order: String? = null,
         @Query("subscribed") subscribed: Boolean? = null,
         @Query("favorite") favorite: Boolean? = null,
+        @Query("inbox") inbox: Boolean? = null,
+        @Query("dismissed") dismissed: Boolean? = null,
+        @Query("folder_id") folderId: Long? = null,
         @Query("limit") limit: Int,
         @Query("offset") offset: Int = 0,
     ): EpisodeList
 
+    @POST("api/v1/episodes/batch")
+    suspend fun batchEpisodes(@Body body: BatchEpisodesRequest): BatchUpdatedCount
+
+    @POST("api/v1/episodes/{id}/dismiss")
+    suspend fun dismissEpisode(@Path("id") id: Long): Episode
+
+    @DELETE("api/v1/episodes/{id}/dismiss")
+    suspend fun undismissEpisode(@Path("id") id: Long): Episode
+
     @GET("api/v1/episodes/{id}")
     suspend fun episode(@Path("id") id: Long): Episode
+
+    @GET("api/v1/bookmarks")
+    suspend fun allBookmarks(@Query("q") query: String? = null): BookmarkList
 
     @GET("api/v1/episodes/{id}/bookmarks")
     suspend fun episodeBookmarks(@Path("id") id: Long): BookmarkList
@@ -161,4 +182,30 @@ interface NozcastApi {
 
     @PUT("api/v1/playlists/{id}/episodes")
     suspend fun replacePlaylist(@Path("id") id: Long, @Body order: QueueOrder)
+
+    // --- Dossiers personnels ---
+
+    @GET("api/v1/folders")
+    suspend fun folders(): FolderList
+
+    @POST("api/v1/folders")
+    suspend fun createFolder(@Body name: FolderName): Folder
+
+    @GET("api/v1/folders/{id}")
+    suspend fun folder(@Path("id") id: Long): FolderDetail
+
+    @PATCH("api/v1/folders/{id}")
+    suspend fun renameFolder(@Path("id") id: Long, @Body name: FolderName): Folder
+
+    @DELETE("api/v1/folders/{id}")
+    suspend fun deleteFolder(@Path("id") id: Long)
+
+    @PUT("api/v1/folders/{id}/podcasts")
+    suspend fun replaceFolderPodcasts(@Path("id") id: Long, @Body body: FolderPodcastIds)
+
+    @POST("api/v1/folders/{id}/podcasts")
+    suspend fun addPodcastToFolder(@Path("id") id: Long, @Body body: FolderPodcast)
+
+    @DELETE("api/v1/folders/{id}/podcasts/{podcastId}")
+    suspend fun removePodcastFromFolder(@Path("id") id: Long, @Path("podcastId") podcastId: Long)
 }

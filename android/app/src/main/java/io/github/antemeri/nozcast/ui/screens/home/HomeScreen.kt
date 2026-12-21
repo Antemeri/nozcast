@@ -109,6 +109,7 @@ fun HomeScreen(
     onOpenEpisode: (EpisodeUi) -> Unit,
     onOpenPhone: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenInbox: (() -> Unit)? = null,
     onOpenSettings: () -> Unit,
     onOpenTimer: () -> Unit,
     onPlay: (EpisodeUi) -> Unit,
@@ -185,6 +186,7 @@ fun HomeScreen(
                         showHistoryLink = data.resume.isEmpty(),
                         onChoose = onChooseFeedFilter,
                         onOpenHistory = onOpenHistory,
+                        onOpenInbox = onOpenInbox,
                     )
                 }
                 itemsIndexed(feed.episodes, key = { _, ep -> "feed-${ep.id}" }) { index, episode ->
@@ -242,6 +244,7 @@ private fun FeedHeader(
     showHistoryLink: Boolean,
     onChoose: (FeedFilter) -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenInbox: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -271,9 +274,16 @@ private fun FeedHeader(
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (showHistoryLink) {
-                TextButton(onClick = onOpenHistory) {
-                    Text(stringResource(R.string.history_title))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onOpenInbox != null) {
+                    TextButton(onClick = onOpenInbox) {
+                        Text(stringResource(R.string.inbox_short))
+                    }
+                }
+                if (showHistoryLink) {
+                    TextButton(onClick = onOpenHistory) {
+                        Text(stringResource(R.string.history_title))
+                    }
                 }
             }
         }

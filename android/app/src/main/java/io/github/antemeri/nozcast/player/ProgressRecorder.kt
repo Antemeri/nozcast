@@ -150,6 +150,16 @@ class ProgressRecorder(
         val item = player.currentMediaItem ?: return
         val pos = player.currentPosition
         val dur = duration(item)
+        if (item.mediaId != finished && shouldSkipOutro(pos, dur, item.skipIntroMs, item.skipOutroMs)) {
+            finish(item, dur, dur)
+            if (player.hasNextMediaItem()) {
+                player.seekToNextMediaItem()
+            } else {
+                player.pause()
+                player.seekTo(dur)
+            }
+            return
+        }
         if (item.mediaId != finished && AccountRepository.shouldAutoComplete(pos, dur, autoCompletePercent())) {
             finish(item, pos, dur)
             return
@@ -176,4 +186,18 @@ class ProgressRecorder(
         const val SAVES_PER_PUSH = 5
         const val FOLLOW_WITHIN_MS = 5_000L
     }
+}
+
+/** Applique le saut d'intro sur un épisode qui démarre à 0 s (sauf si l'intro dépasse la durée). */
+internal fun applyIntroSkip(startMs: Long, durationMs: Long, skipIntroMs: Long): Long {
+    if (startMs > 0L || skipIntroMs <= 0L) return startMs
+    if (durationMs > 0L && skipIntroMs >= durationMs - 5_000L) return startMs
+    return skipIntroMs
+}
+
+/** Vrai quand la lecture atteint la zone de fin à sauter (skip outro) pour ce podcast. */
+internal fun shouldSkipOutro(positionMs: Long, durationMs: Long, skipIntroMs: Long, skipOutroMs: Long): Boolean {
+    if (skipOutroMs <= 0L) return false
+    if (durationMs <= skipIntroMs + skipOutroMs + 5_000L) return false
+    return positionMs >= durationMs - skipOutroMs
 }

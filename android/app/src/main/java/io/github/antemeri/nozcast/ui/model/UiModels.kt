@@ -63,6 +63,9 @@ data class PodcastUi(
     val deletePlayedOnly: Boolean = false,
     val groupsEnabled: Boolean = false,
     val isFavorite: Boolean = false,
+    val skipIntroSeconds: Int = 0,
+    val skipOutroSeconds: Int = 0,
+    val folderIds: List<Long> = emptyList(),
 ) {
     val allDownloaded get() = episodeCount > 0 && downloadedCount >= episodeCount
 }
@@ -142,6 +145,9 @@ data class EpisodeUi(
     val group: String? = null,
     val hasChapters: Boolean = false,
     val hasTranscript: Boolean = false,
+    val skipIntroSeconds: Int = 0,
+    val skipOutroSeconds: Int = 0,
+    val dismissed: Boolean = false,
     /** Page web de l'épisode chez l'éditeur (vide si absente). */
     val link: String = "",
 ) {
