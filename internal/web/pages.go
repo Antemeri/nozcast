@@ -23,12 +23,13 @@ import (
 const perPage = 40
 
 type homeData struct {
-	Resume   []store.EpisodeView
-	Fresh    []store.EpisodeView
-	List     string // which list of new episodes: listDownloaded or listAll
-	Podcasts []library.Podcast
-	Queued   int
-	Troubled []trouble // for the administrator: the feeds that seem gone
+	Resume     []store.EpisodeView
+	Fresh      []store.EpisodeView
+	List       string // which list of new episodes: listDownloaded or listAll
+	Podcasts   []library.Podcast
+	Queued     int
+	InboxCount int
+	Troubled   []trouble // for the administrator: the feeds that seem gone
 }
 
 // trouble is a feed that has failed for days.
@@ -78,15 +79,16 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 	// is only what the server has already downloaded, the rest being the back catalogue.
 	d.Resume, _ = list(store.EpisodeFilter{Listening: store.InProgress, ByListening: true, Limit: 8})
 	d.List = homeList(rw, r)
-	fresh := store.EpisodeFilter{Listening: store.Unplayed, State: store.StateDownloaded, Limit: 8}
+	fresh := store.EpisodeFilter{Listening: store.Unplayed, State: store.StateDownloaded, ExcludeDismissed: true, Limit: 8}
 	switch d.List {
 	case listAll:
-		fresh = store.EpisodeFilter{Listening: store.Unplayed, Subscribed: true, Limit: 8}
+		fresh = store.EpisodeFilter{Listening: store.Unplayed, Subscribed: true, ExcludeDismissed: true, Limit: 8}
 	case listFavorites:
-		fresh = store.EpisodeFilter{Listening: store.Unplayed, Favorite: true, Limit: 8}
+		fresh = store.EpisodeFilter{Listening: store.Unplayed, Favorite: true, ExcludeDismissed: true, Limit: 8}
 	}
 	d.Fresh, _ = list(fresh)
 	_, d.Queued = list(store.EpisodeFilter{Queued: true, Limit: 1})
+	_, d.InboxCount = list(store.EpisodeFilter{Inbox: true, Limit: 1})
 	if err != nil {
 		return page{}, err
 	}
@@ -138,6 +140,7 @@ type episodeList struct {
 	More       string // address of the next part
 	Where      string // "podcast" when the name of the podcast goes without saying
 	Selectable bool   // show batch checkboxes bound to #batch-form
+	Triage     string // "inbox" or "dismissed" for quick triage actions on /boite
 	Matches    map[int64]store.SearchMatch
 }
 

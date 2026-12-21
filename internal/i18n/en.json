@@ -707,5 +707,21 @@
   "bookmarks.search.label": "Search bookmarks",
   "bookmarks.no_match": "No bookmark matches.",
   "bookmarks.empty": "No bookmarks yet",
-  "bookmarks.empty.help": "Add timestamped bookmarks from the player or an episode page to revisit your favorite moments."
+  "bookmarks.empty.help": "Add timestamped bookmarks from the player or an episode page to revisit your favorite moments.",
+  "batch.dismiss": "Dismiss (hide from inbox)",
+  "batch.undismiss": "Restore (undismiss)",
+  "row.dismissed": "Dismissed",
+  "inbox.title": "Inbox",
+  "inbox.lead": "Quickly triage new episodes: queue the ones you want to hear, or dismiss the rest without affecting your history or statistics.",
+  "inbox.tabs": "Inbox views",
+  "inbox.to_triage": "To triage",
+  "inbox.dismissed": "Dismissed",
+  "inbox.dismiss": "Dismiss",
+  "inbox.dismiss_label": "Dismiss %s",
+  "inbox.restore": "Restore",
+  "inbox.empty.title": "Inbox zero",
+  "inbox.empty.help": "No new episodes waiting for triage. Incoming episodes will appear here automatically.",
+  "inbox.empty.dismissed": "No dismissed episodes yet.",
+  "msg.episode_dismissed": "Episode dismissed (does not affect history or statistics).",
+  "msg.episode_restored": "Episode restored."
 }

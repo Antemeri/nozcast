@@ -1,5 +1,5 @@
 {{define "content"}}{{template "halo"}}
-<header class="top"><h1>{{greeting}} {{.User}}</h1></header>
+<header class="top"><h1>{{greeting}} {{.User}}</h1><a class="button" href="/boite">{{t "inbox.title"}}{{if .Data.InboxCount}} ({{.Data.InboxCount}}){{end}}</a></header>
 {{with .Data.Troubled}}<section class="flash flash-error trouble" role="alert"><h2>{{if gt (len .) 1}}{{t "home.trouble.several"}}{{else}}{{t "home.trouble.single"}}{{end}}</h2>
   <ul>{{range .}}<li>{{if .Gone}}{{h "home.trouble.gone" .ID .Title (n "count.days" .Days)}}{{else}}{{h "home.trouble.silent" .ID .Title (n "count.days" .Days)}}{{end}}</li>{{end}}</ul>
   <p>{{t "home.trouble.safe"}}</p></section>{{end}}

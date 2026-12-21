@@ -707,5 +707,21 @@
   "bookmarks.search.label": "Chercher dans les signets",
   "bookmarks.no_match": "Aucun signet ne correspond.",
   "bookmarks.empty": "Aucun signet",
-  "bookmarks.empty.help": "Ajoute des signets horodatés depuis le lecteur ou la page d'un épisode pour retrouver facilement tes passages préférés."
+  "bookmarks.empty.help": "Ajoute des signets horodatés depuis le lecteur ou la page d'un épisode pour retrouver facilement tes passages préférés.",
+  "batch.dismiss": "Ignorer (retirer de la boîte)",
+  "batch.undismiss": "Restaurer (ne plus ignorer)",
+  "row.dismissed": "Ignoré",
+  "inbox.title": "Boîte de réception",
+  "inbox.lead": "Trie rapidement les nouveaux épisodes : ajoute à la file ceux que tu veux écouter, ou ignore les autres sans polluer ton historique ni tes statistiques.",
+  "inbox.tabs": "Vues de la boîte de réception",
+  "inbox.to_triage": "À trier",
+  "inbox.dismissed": "Ignorés",
+  "inbox.dismiss": "Ignorer",
+  "inbox.dismiss_label": "Ignorer %s",
+  "inbox.restore": "Restaurer",
+  "inbox.empty.title": "Tout est trié",
+  "inbox.empty.help": "Aucun nouvel épisode en attente de triage. Tes prochains épisodes apparaîtront ici automatiquement.",
+  "inbox.empty.dismissed": "Aucun épisode ignoré pour le moment.",
+  "msg.episode_dismissed": "Épisode ignoré (sans impact sur l'historique ni les statistiques).",
+  "msg.episode_restored": "Épisode restauré."
 }

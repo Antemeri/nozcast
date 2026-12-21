@@ -73,6 +73,11 @@ WHERE excluded.updated_at >= updated_at`, l.EpisodeID, l.Position, l.Duration, l
 			return Listening{}, fmt.Errorf("save listening session: %w", err)
 		}
 	}
+	if l.Position > 0 || l.Played {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM dismissed_episodes WHERE user_id = ? AND episode_id = ?", user, l.EpisodeID); err != nil {
+			return Listening{}, err
+		}
+	}
 	err = tx.QueryRowContext(ctx, "SELECT "+listeningColumns+" FROM listening WHERE user_id = ? AND episode_id = ?", user, l.EpisodeID).Scan(l.fields()...)
 	if err != nil {
 		return Listening{}, err
@@ -126,7 +131,8 @@ ON CONFLICT (user_id, episode_id) DO UPDATE SET place = excluded.place`, episode
 	if n == 0 {
 		return ErrEpisodeNotFound
 	}
-	return nil
+	_, err = s.db.ExecContext(ctx, "DELETE FROM dismissed_episodes WHERE user_id = ? AND episode_id = ?", user, episodeID)
+	return err
 }
 
 // Dequeue removes an episode from the play queue of the user.

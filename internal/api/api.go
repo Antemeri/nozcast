@@ -82,6 +82,8 @@ func (a *api) routes() map[string]handlerFunc {
 		"GET /episodes/{id}/bookmarks":                 a.listEpisodeBookmarks,
 		"POST /episodes/{id}/bookmarks":                a.createBookmark,
 		"POST /episodes/{id}/download":                 a.download,
+		"POST /episodes/{id}/dismiss":                  a.dismissEpisode,
+		"DELETE /episodes/{id}/dismiss":                a.undismissEpisode,
 		"PUT /episodes/{id}/progress":                  a.saveProgress,
 		"GET /bookmarks":                               a.listAllBookmarks,
 		"DELETE /bookmarks/{id}":                       a.deleteBookmark,
@@ -886,6 +888,23 @@ func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) 
 	default:
 		return nil, badRequest("favorite must be true or false")
 	}
+	switch q.Get("inbox") {
+	case "", "false", "0":
+	case "true", "1":
+		f.Inbox = true
+	default:
+		return nil, badRequest("inbox must be true or false")
+	}
+	switch q.Get("dismissed") {
+	case "", "false", "0":
+	case "true", "1":
+		f.Dismissed = true
+	default:
+		return nil, badRequest("dismissed must be true or false")
+	}
+	if f.Inbox && f.Dismissed {
+		return nil, badRequest("inbox and dismissed cannot both be true")
+	}
 	podcast, err1 := queryNumber(r, "podcast_id", 0, 1, 1<<62)
 	limit, err2 := queryNumber(r, "limit", defaultLimit, 1, maxLimit)
 	offset, err3 := queryNumber(r, "offset", 0, 0, 1<<31)
@@ -894,6 +913,9 @@ func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, err
 	}
 	f.PodcastID, f.Limit, f.Offset, f.Group = podcast, int(limit), int(offset), group
+	if f.Listening == store.Unplayed && f.PodcastID == 0 && !f.Dismissed {
+		f.ExcludeDismissed = true
+	}
 	return a.episodes(r.Context(), f)
 }
 
@@ -955,6 +977,29 @@ func (a *api) download(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return accepted{}, nil
+}
+
+func (a *api) dismissEpisode(w http.ResponseWriter, r *http.Request) (any, error) {
+	return a.setDismissed(r, true)
+}
+
+func (a *api) undismissEpisode(w http.ResponseWriter, r *http.Request) (any, error) {
+	return a.setDismissed(r, false)
+}
+
+func (a *api) setDismissed(r *http.Request, dismissed bool) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.DB.SetDismissed(r.Context(), id, dismissed, time.Now()); err != nil {
+		return nil, err
+	}
+	e, err := a.Episode(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	return episodeOf(e), nil
 }
 
 func progressSource(r *http.Request) string {

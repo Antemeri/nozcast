@@ -607,6 +607,14 @@ paths:
           in: query
           description: When true, only episodes from podcasts favorited by the signed-in account
           schema: { type: boolean }
+        - name: inbox
+          in: query
+          description: When true, only unplayed, non-queued, non-dismissed episodes from subscribed podcasts (triage inbox)
+          schema: { type: boolean }
+        - name: dismissed
+          in: query
+          description: When true, only episodes dismissed by the signed-in account (most recently dismissed first)
+          schema: { type: boolean }
         - name: order
           in: query
           description: From newest to oldest, the reverse, or the last listened first
@@ -637,7 +645,7 @@ paths:
                   items: { type: integer, format: int64, minimum: 1 }
                 action:
                   type: string
-                  enum: [mark_played, mark_unplayed, enqueue, dequeue]
+                  enum: [mark_played, mark_unplayed, enqueue, dequeue, dismiss, undismiss]
       responses:
         "200":
           description: Number of episodes updated
@@ -841,6 +849,35 @@ paths:
       summary: Delete a bookmark of the signed-in account
       responses:
         "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/dismiss:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    post:
+      tags: [listening]
+      operationId: dismissEpisode
+      summary: Dismiss (ignore) an episode from the inbox and unplayed feeds
+      description: |
+        Hides the episode from the inbox and unplayed home feeds for the signed-in account and
+        removes it from the play queue. Never touches listening history, listening statistics,
+        or downloaded audio files.
+      responses:
+        "200":
+          description: Updated episode
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Episode" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [listening]
+      operationId: undismissEpisode
+      summary: Restore a previously dismissed episode
+      responses:
+        "200":
+          description: Updated episode
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Episode" }
         default: { $ref: "#/components/responses/Error" }
   /episodes/{id}/download:
     parameters:
@@ -1303,6 +1340,7 @@ components:
         has_transcript: { type: boolean, description: "The feed announces a transcript: see GET /episodes/{id}/transcript. Nothing to show when it is false." }
         skip_intro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account intro skip inherited from the episode's podcast" }
         skip_outro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account outro skip inherited from the episode's podcast" }
+        dismissed: { type: boolean, description: "True when the signed-in account dismissed (ignored) this episode during triage" }
         group:
           type: object
           description: "The group of the episode, only if its podcast sorts its episodes into groups. A group set to streaming is not downloaded: the download request answers 409."

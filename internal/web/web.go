@@ -104,6 +104,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"GET /playlists":        w.playlistsPage,
 		"GET /playlists/{id}":   w.playlistPage,
 		"GET /historique":       w.historyPage,
+		"GET /boite":            w.inboxPage,
 		"GET /signets":          w.bookmarksPage,
 		"GET /statistiques":     w.statsPage,
 		"GET /reglages":         w.settingsPage,
@@ -114,6 +115,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	}
 	for route, h := range map[string]actionFunc{
 		"POST /episodes/{id}/ecoute":          w.markPlayed,
+		"POST /episodes/{id}/ignorer":         w.toggleDismiss,
 		"POST /episodes/lot":                  w.batchEpisodes,
 		"POST /podcasts/{id}/favori":          w.toggleFavorite,
 		"POST /podcasts/{id}/preferences":     w.savePodcastPrefs,

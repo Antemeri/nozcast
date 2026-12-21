@@ -180,7 +180,7 @@ func (s *Store) BatchEpisodes(ctx context.Context, ids []int64, action string, n
 		return 0, ErrNoUser
 	}
 	switch action {
-	case "mark_played", "mark_unplayed", "enqueue", "dequeue":
+	case "mark_played", "mark_unplayed", "enqueue", "dequeue", "dismiss", "undismiss":
 	default:
 		return 0, ErrInvalidBatch
 	}
@@ -257,9 +257,31 @@ VALUES (?1, ?2, (SELECT coalesce(max(place), 0) + 1 FROM play_queue WHERE user_i
 ON CONFLICT (user_id, episode_id) DO NOTHING`, user, id); err != nil {
 				return 0, err
 			}
+			if _, err := tx.ExecContext(ctx, "DELETE FROM dismissed_episodes WHERE user_id = ? AND episode_id = ?", user, id); err != nil {
+				return 0, err
+			}
 			updated++
 		case "dequeue":
 			res, err := tx.ExecContext(ctx, "DELETE FROM play_queue WHERE user_id = ? AND episode_id = ?", user, id)
+			if err != nil {
+				return 0, err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				updated++
+			}
+		case "dismiss":
+			if _, err := tx.ExecContext(ctx, `
+INSERT INTO dismissed_episodes (user_id, episode_id, dismissed_at)
+VALUES (?, ?, ?)
+ON CONFLICT (user_id, episode_id) DO UPDATE SET dismissed_at = excluded.dismissed_at`, user, id, stamp); err != nil {
+				return 0, err
+			}
+			if _, err := tx.ExecContext(ctx, "DELETE FROM play_queue WHERE user_id = ? AND episode_id = ?", user, id); err != nil {
+				return 0, err
+			}
+			updated++
+		case "undismiss":
+			res, err := tx.ExecContext(ctx, "DELETE FROM dismissed_episodes WHERE user_id = ? AND episode_id = ?", user, id)
 			if err != nil {
 				return 0, err
 			}

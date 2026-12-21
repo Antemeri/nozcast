@@ -144,6 +144,7 @@ type episodeJSON struct {
 	HasTranscript bool                 `json:"has_transcript"`  // the feed announces a transcript: GET /episodes/{id}/transcript
 	SkipIntro     int                  `json:"skip_intro_seconds"`
 	SkipOutro     int                  `json:"skip_outro_seconds"`
+	Dismissed     bool                 `json:"dismissed"`
 }
 
 type chapterJSON struct {
@@ -210,7 +211,7 @@ func episodeOf(v store.EpisodeView) episodeJSON {
 		ImageURL: fmt.Sprintf("%s/episodes/%d/image", prefix, e.ID), State: v.State, LastError: v.LastError,
 		Listening: v.Listening(), Position: v.Position, ListenedAt: timeOrNil(v.ListenedAt), Queued: v.Queued,
 		HasChapters: v.HasChapters(), HasTranscript: e.TranscriptURL != "",
-		SkipIntro: v.SkipIntro, SkipOutro: v.SkipOutro,
+		SkipIntro: v.SkipIntro, SkipOutro: v.SkipOutro, Dismissed: v.Dismissed,
 	}
 	if v.GroupID != 0 {
 		j.Group = &groupRef{ID: v.GroupID, Name: v.GroupName}

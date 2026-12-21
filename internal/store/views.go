@@ -47,6 +47,7 @@ type EpisodeView struct {
 	EmbeddedChapters bool // cached chapters extracted from the downloaded audio file
 	SkipIntro        int  // per-user podcast skip intro seconds
 	SkipOutro        int  // per-user podcast skip outro seconds
+	Dismissed        bool // ignored by the signed-in user during triage
 }
 
 // HasChapters reports whether the episode has chapters from its feed or embedded in its audio file.
@@ -81,21 +82,24 @@ func (v EpisodeView) Listening() ListeningState {
 
 // EpisodeFilter chooses episodes; its zero value means all of them, newest first.
 type EpisodeFilter struct {
-	EpisodeID   int64
-	PodcastID   int64
-	State       EpisodeState
-	Listening   ListeningState
-	Search      string // part of the title, without regard to case and accents
-	Season      int    // the season the feed gives, 0 for any
-	Group       int64  // the ID of a group, NoGroup for the episodes in none, 0 for any
-	Queued      bool   // only the play queue, in its order
-	Subscribed  bool   // only the podcasts that are followed
-	Favorite    bool   // only the podcasts favorited by the user
-	Playlist    int64  // only the episodes of this playlist of the user, in its order
-	OldestFirst bool
-	ByListening bool // last listened to first
-	Limit       int  // 0 for no limit
-	Offset      int
+	EpisodeID        int64
+	PodcastID        int64
+	State            EpisodeState
+	Listening        ListeningState
+	Search           string // part of the title, without regard to case and accents
+	Season           int    // the season the feed gives, 0 for any
+	Group            int64  // the ID of a group, NoGroup for the episodes in none, 0 for any
+	Queued           bool   // only the play queue, in its order
+	Subscribed       bool   // only the podcasts that are followed
+	Favorite         bool   // only the podcasts favorited by the user
+	Inbox            bool   // unplayed, non-queued, non-dismissed episodes from subscribed podcasts
+	Dismissed        bool   // only episodes dismissed by the user (most recently dismissed first)
+	ExcludeDismissed bool   // omit episodes dismissed by the user
+	Playlist         int64  // only the episodes of this playlist of the user, in its order
+	OldestFirst      bool
+	ByListening      bool // last listened to first
+	Limit            int  // 0 for no limit
+	Offset           int
 }
 
 const episodeViewColumns = `e.id, e.podcast_id, e.identity, e.guid, e.title, e.description, e.link, e.published_at,
@@ -131,11 +135,18 @@ func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []
        count(*) OVER (), ` + canDownloadExpr + `, coalesce(e.group_id, 0), coalesce(g.name, ''),
        EXISTS (SELECT 1 FROM episode_chapters ec WHERE ec.episode_id = e.id AND ec.url LIKE 'embedded:%'
                AND ec.body <> '{"version":"1.2.0","chapters":[]}' AND ec.body <> '{"chapters":[]}'),
-       coalesce(upp.skip_intro_seconds, 0), coalesce(upp.skip_outro_seconds, 0)
+       coalesce(upp.skip_intro_seconds, 0), coalesce(upp.skip_outro_seconds, 0),
+       dm.episode_id IS NOT NULL
 FROM episodes e
 JOIN podcasts p ON p.id = e.podcast_id
 LEFT JOIN podcast_groups g ON g.id = e.group_id
 LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.podcast_id = e.podcast_id`)
+
+	if f.Dismissed {
+		b.WriteString("\nJOIN dismissed_episodes dm ON dm.episode_id = e.id AND dm.user_id = " + addArg(uid))
+	} else {
+		b.WriteString("\nLEFT JOIN dismissed_episodes dm ON dm.episode_id = e.id AND dm.user_id = " + addArg(uid))
+	}
 
 	switch f.State {
 	case StateDownloaded:
@@ -204,8 +215,15 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 	case f.Group > 0:
 		conds = append(conds, "e.group_id = "+addArg(f.Group))
 	}
-	if f.Subscribed {
+	if f.Subscribed || f.Inbox {
 		conds = append(conds, "p.subscribed = 1")
+	}
+	if f.Inbox {
+		conds = append(conds, "(l.episode_id IS NULL OR (NOT l.played AND l.position_seconds <= 0))")
+		conds = append(conds, "pq.episode_id IS NULL")
+		conds = append(conds, "dm.episode_id IS NULL")
+	} else if f.ExcludeDismissed && !f.Dismissed {
+		conds = append(conds, "dm.episode_id IS NULL")
 	}
 	if f.EpisodeID == 0 && f.PodcastID == 0 {
 		conds = append(conds, "(NOT p.discovery OR coalesce(l.position_seconds, 0) > 0 OR coalesce(l.played, 0) OR pq.episode_id IS NOT NULL)")
@@ -222,6 +240,8 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 		b.WriteString(" ORDER BY pi.place")
 	case f.ByListening:
 		b.WriteString(" ORDER BY l.updated_at DESC NULLS LAST, e.id DESC")
+	case f.Dismissed && !f.OldestFirst:
+		b.WriteString(" ORDER BY dm.dismissed_at DESC, e.id DESC")
 	case f.OldestFirst:
 		b.WriteString(" ORDER BY e.published_at ASC NULLS LAST, e.id ASC")
 	default:
@@ -242,7 +262,7 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 		var v EpisodeView
 		fields := append(v.Download.fields(), &v.State, &v.PodcastTitle, &v.PodcastSlug, &v.Position, &v.Measured, &v.Played,
 			(*dbTime)(&v.ListenedAt), &v.Queued, &total, &v.CanDownload, &v.GroupID, &v.GroupName, &v.EmbeddedChapters,
-			&v.SkipIntro, &v.SkipOutro)
+			&v.SkipIntro, &v.SkipOutro, &v.Dismissed)
 		if err := rows.Scan(fields...); err != nil {
 			return nil, 0, err
 		}

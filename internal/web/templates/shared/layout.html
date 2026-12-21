@@ -73,6 +73,7 @@
       {{with numbering $e.Episode}}<span class="numbering" title="{{t "row.numbering"}}">{{.}}</span>{{end}}{{with $e.GroupName}}<span class="numbering" title="{{t "row.group"}}">{{.}}</span>{{end}}
       {{if eq $e.Listening "in_progress"}}<span class="accent">{{t "row.left" (remaining $e)}}</span>{{else}}{{with duration $e.Length}}<span>{{.}}</span>{{end}}{{end}}
       {{if $e.Played}}<span>{{t "row.played"}}</span>{{end}}
+      {{if $e.Dismissed}}<span>{{t "row.dismissed"}}</span>{{end}}
       {{if ne $e.State "downloaded"}}{{template "state" $e}}{{end}}</p>
     {{if eq $e.Listening "in_progress"}}<progress max="100" value="{{percent $e.Position $e.Length}}" aria-label="{{t "row.progress"}}"></progress>{{end}}
     {{with .Match}}<p class="match-excerpt">{{if and (ge .TranscriptAt 0.0) $e.Playable}}<button type="button" class="stamp-inline" {{player $e}} data-at="{{.TranscriptAt}}" aria-label="{{t "episode.transcript.listen" (clock .TranscriptAt)}}">{{clock .TranscriptAt}}</button> {{end}}{{if eq .Where "transcript"}}<span class="match-tag">{{t "search.in_transcript"}}</span> {{end}}{{.Excerpt}}</p>{{end}}
@@ -89,10 +90,19 @@
     <button class="quiet" aria-label="{{if eq $e.State "failed"}}{{t "row.download.retry.label" $e.Episode.Title}}{{else}}{{t "row.download.label" $e.Episode.Title}}{{end}}" title="{{if eq $e.State "failed"}}{{t "row.download.retry"}}{{else}}{{t "row.download.title"}}{{end}}">{{icon "download"}}</button>
   </form>
   {{end}}
+  {{if eq .Triage "inbox"}}
+  <form method="post" action="/episodes/{{$e.Episode.ID}}/ignorer" hx-swap="outerHTML show:none">
+    <button class="quiet" name="ignorer" value="oui" aria-label="{{t "inbox.dismiss_label" $e.Episode.Title}}" title="{{t "inbox.dismiss"}}">{{icon "close"}}</button>
+  </form>
+  {{else if eq .Triage "dismissed"}}
+  <form method="post" action="/episodes/{{$e.Episode.ID}}/ignorer" hx-swap="outerHTML show:none">
+    <button class="button small" name="ignorer" value="non">{{t "inbox.restore"}}</button>
+  </form>
+  {{end}}
   {{if $e.Playable}}{{template "play" $e}}{{end}}
 </li>{{end}}
 
-{{define "episodes"}}{{$where := .Where}}{{$sel := .Selectable}}{{$matches := .Matches}}<ul class="rows" id="episodes">
-{{range .Episodes}}{{$ep := .}}{{if $matches}}{{with index $matches $ep.Episode.ID}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Match" .}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel}}{{end}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel}}{{end}}
+{{define "episodes"}}{{$where := .Where}}{{$sel := .Selectable}}{{$triage := .Triage}}{{$matches := .Matches}}<ul class="rows" id="episodes">
+{{range .Episodes}}{{$ep := .}}{{if $matches}}{{with index $matches $ep.Episode.ID}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Triage" $triage "Match" .}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Triage" $triage}}{{end}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Triage" $triage}}{{end}}
 {{end}}{{if .More}}<li class="more"><a class="button" href="{{.More}}" hx-get="{{.More}}" hx-target="closest li" hx-select="#episodes > li" hx-swap="outerHTML" hx-push-url="false">{{t "episodes.more"}}</a></li>{{end}}
 </ul>{{end}}
