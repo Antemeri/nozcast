@@ -96,8 +96,15 @@ func playerData(e store.EpisodeView) template.HTMLAttr {
 		position = 0
 	}
 	esc := template.HTMLEscapeString
-	return template.HTMLAttr(fmt.Sprintf(`data-play="%d" data-title="%s" data-podcast="%s" data-podcast-id="%d" data-position="%.1f" data-duration="%.1f" data-downloaded="%t"`,
-		e.Episode.ID, esc(e.Episode.Title), esc(e.PodcastTitle), e.Episode.PodcastID, position, e.Length(), e.AudioPath != ""))
+	extra := ""
+	if e.SkipIntro > 0 {
+		extra += fmt.Sprintf(` data-skip-intro="%d"`, e.SkipIntro)
+	}
+	if e.SkipOutro > 0 {
+		extra += fmt.Sprintf(` data-skip-outro="%d"`, e.SkipOutro)
+	}
+	return template.HTMLAttr(fmt.Sprintf(`data-play="%d" data-title="%s" data-podcast="%s" data-podcast-id="%d" data-position="%.1f" data-duration="%.1f" data-downloaded="%t"%s`,
+		e.Episode.ID, esc(e.Episode.Title), esc(e.PodcastTitle), e.Episode.PodcastID, position, e.Length(), e.AudioPath != "", extra))
 }
 
 // formatEpisodeNotes sanitizes an episode description and turns timestamps into

@@ -1,0 +1,22 @@
+{{define "content"}}{{$d := .Data}}
+<header class="top">
+  <h1>{{icon "bookmark"}} {{t "bookmarks.title"}}</h1>
+  {{if $d.Bookmarks}}<a class="button" href="{{$d.ExportURL}}" hx-boost="false">{{icon "download"}}{{t "bookmarks.export_md"}}</a>{{end}}
+</header>
+<div class="toolbar">
+  <form class="find" role="search" method="get" action="/signets" hx-swap="outerHTML show:none">
+    {{icon "search"}}<input type="search" name="q" value="{{$d.Query}}" placeholder="{{t "bookmarks.search.placeholder"}}" aria-label="{{t "bookmarks.search.label"}}">
+  </form>
+</div>
+{{if $d.Bookmarks}}<ul class="bookmarks-list">{{range $d.Bookmarks}}<li>
+  <span class="stamp">{{clock .Position}}</span>
+  <div class="bm-body">
+    <a class="row-title" href="/episodes/{{.EpisodeID}}">{{.EpisodeTitle}}</a>
+    <p class="meta"><a href="/podcasts/{{.PodcastID}}">{{.PodcastTitle}}</a><span>{{day .CreatedAt}}</span></p>
+    {{if .Note}}<p class="bm-note">{{.Note}}</p>{{end}}
+  </div>
+  <form method="post" action="/signets/{{.ID}}/supprimer" hx-swap="outerHTML show:none"><button class="quiet" aria-label="{{t "bookmarks.delete"}}" title="{{t "bookmarks.delete"}}">{{icon "close"}}</button></form>
+</li>{{end}}</ul>
+{{else if $d.Query}}<section class="empty"><p>{{t "bookmarks.no_match"}}</p></section>
+{{else}}<section class="empty"><h2>{{t "bookmarks.empty"}}</h2><p>{{t "bookmarks.empty.help"}}</p></section>{{end}}
+{{end}}

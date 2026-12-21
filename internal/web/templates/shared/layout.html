@@ -64,6 +64,7 @@
 {{define "play"}}<button type="button" class="play" {{player .}} aria-label="{{t "row.play" .Episode.Title}}">{{icon "play"}}</button>{{end}}
 
 {{define "row"}}{{$e := .E}}<li class="row{{if $e.Played}} is-played{{end}}">
+  {{if .Selectable}}<input type="checkbox" class="batch-check" form="batch-form" name="episode_id" value="{{$e.Episode.ID}}" data-batch-check aria-label="{{t "batch.select" $e.Episode.Title}}">{{end}}
   <a class="row-cover" href="/episodes/{{$e.Episode.ID}}" tabindex="-1" aria-hidden="true">{{template "episode-cover" $e}}</a>
   <div class="row-text">
     <a class="row-title" href="/episodes/{{$e.Episode.ID}}">{{$e.Episode.Title}}</a>
@@ -91,7 +92,7 @@
   {{if $e.Playable}}{{template "play" $e}}{{end}}
 </li>{{end}}
 
-{{define "episodes"}}{{$where := .Where}}{{$matches := .Matches}}<ul class="rows" id="episodes">
-{{range .Episodes}}{{$ep := .}}{{if $matches}}{{with index $matches $ep.Episode.ID}}{{template "row" dict "E" $ep "Where" $where "Match" .}}{{else}}{{template "row" dict "E" $ep "Where" $where}}{{end}}{{else}}{{template "row" dict "E" $ep "Where" $where}}{{end}}
+{{define "episodes"}}{{$where := .Where}}{{$sel := .Selectable}}{{$matches := .Matches}}<ul class="rows" id="episodes">
+{{range .Episodes}}{{$ep := .}}{{if $matches}}{{with index $matches $ep.Episode.ID}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Match" .}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel}}{{end}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel}}{{end}}
 {{end}}{{if .More}}<li class="more"><a class="button" href="{{.More}}" hx-get="{{.More}}" hx-target="closest li" hx-select="#episodes > li" hx-swap="outerHTML" hx-push-url="false">{{t "episodes.more"}}</a></li>{{end}}
 </ul>{{end}}

@@ -65,12 +65,15 @@ func (a *api) routes() map[string]handlerFunc {
 		"POST /podcasts/{id}/activate":                 a.subscribe,   // the old name of subscribe
 		"POST /podcasts/{id}/pause":                    a.unsubscribe, // the old name of unsubscribe
 		"PATCH /podcasts/{id}/settings":                a.settings,
+		"PATCH /podcasts/{id}/preferences":             a.podcastPreferences,
+		"POST /podcasts/{id}/mark-older-played":        a.markOlderPlayed,
 		"POST /podcasts/{id}/download-all":             a.downloadAll,
 		"GET /podcasts/{id}/groups":                    a.listGroups,
 		"POST /podcasts/{id}/favorite":                 a.addFavorite,
 		"DELETE /podcasts/{id}/favorite":               a.removeFavorite,
 		"GET /podcasts/{id}/cover":                     a.cover,
 		"GET /episodes":                                a.listEpisodes,
+		"POST /episodes/batch":                         a.batchEpisodes,
 		"GET /episodes/{id}":                           a.getEpisode,
 		"GET /episodes/{id}/audio":                     a.audio,
 		"GET /episodes/{id}/image":                     a.image,
@@ -130,7 +133,7 @@ type Authenticator interface {
 func NewHandler(lib *library.Library, who Authenticator, find *directory.Client, log *slog.Logger, version string) http.Handler {
 	a := &api{lib, find, log, version}
 	mux := http.NewServeMux()
-	paths := map[string]bool{}
+	methods := map[string]map[string]bool{}
 	for route, h := range a.routes() {
 		var method, path string
 		fmt.Sscan(route, &method, &path)
@@ -138,13 +141,21 @@ func NewHandler(lib *library.Library, who Authenticator, find *directory.Client,
 			h = requireAdmin(h)
 		}
 		mux.HandleFunc(method+" "+prefix+path, a.handle(h))
-		paths[path] = true
+		if methods[path] == nil {
+			methods[path] = map[string]bool{}
+		}
+		methods[path][method] = true
 	}
 	// Without these, the answers of the mux for a wrong method or path are not JSON.
-	for path := range paths {
-		mux.HandleFunc(prefix+path, func(w http.ResponseWriter, r *http.Request) {
-			a.fail(w, r, httpError{http.StatusMethodNotAllowed, "method not allowed"})
-		})
+	notAllowed := func(w http.ResponseWriter, r *http.Request) {
+		a.fail(w, r, httpError{http.StatusMethodNotAllowed, "method not allowed"})
+	}
+	for path, registered := range methods {
+		for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
+			if !registered[m] {
+				mux.HandleFunc(m+" "+prefix+path, notAllowed)
+			}
+		}
 	}
 	mux.HandleFunc(prefix+"/", func(w http.ResponseWriter, r *http.Request) { a.fail(w, r, errNotFound) })
 	mux.HandleFunc("GET "+prefix+"/openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
@@ -229,7 +240,7 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrBookmarkNotFound), errors.Is(err, library.ErrNoFile),
 		errors.Is(err, library.ErrNoChapters), errors.Is(err, library.ErrNoTranscript):
 		known = httpError{http.StatusNotFound, err.Error()}
-	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName), errors.Is(err, store.ErrInvalidBookmark):
+	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName), errors.Is(err, store.ErrInvalidBookmark), errors.Is(err, store.ErrInvalidSkip), errors.Is(err, store.ErrInvalidBatch):
 		known = httpError{http.StatusBadRequest, err.Error()}
 	case errors.Is(err, library.ErrNotSubscribed), errors.Is(err, library.ErrStreamOnly):
 		known = httpError{http.StatusConflict, err.Error()}
@@ -403,8 +414,82 @@ func (a *api) setFavorite(r *http.Request, fav bool) (any, error) {
 	return a.podcast(r.Context(), id)
 }
 
+func (a *api) podcastPreferences(w http.ResponseWriter, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var body struct {
+		SkipIntro *int `json:"skip_intro_seconds"`
+		SkipOutro *int `json:"skip_outro_seconds"`
+	}
+	if err := readStrictJSON(r, &body); err != nil {
+		return nil, err
+	}
+	cur, err := a.Podcast(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	prefs := store.PodcastPrefs{SkipIntro: cur.SkipIntro, SkipOutro: cur.SkipOutro}
+	if body.SkipIntro != nil {
+		prefs.SkipIntro = *body.SkipIntro
+	}
+	if body.SkipOutro != nil {
+		prefs.SkipOutro = *body.SkipOutro
+	}
+	if err := a.DB.SetPodcastPrefs(r.Context(), id, prefs, time.Now()); err != nil {
+		return nil, err
+	}
+	return a.podcast(r.Context(), id)
+}
+
+func (a *api) markOlderPlayed(w http.ResponseWriter, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var body struct {
+		EpisodeID int64 `json:"episode_id"`
+	}
+	if err := readStrictJSON(r, &body); err != nil {
+		return nil, err
+	}
+	if body.EpisodeID < 1 {
+		return nil, badRequest("episode_id must be a positive integer")
+	}
+	marked, err := a.DB.MarkOlderPlayed(r.Context(), id, body.EpisodeID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"marked": marked}, nil
+}
+
+func (a *api) batchEpisodes(w http.ResponseWriter, r *http.Request) (any, error) {
+	var body struct {
+		EpisodeIDs []int64 `json:"episode_ids"`
+		Action     string  `json:"action"`
+	}
+	if err := readStrictJSON(r, &body); err != nil {
+		return nil, err
+	}
+	updated, err := a.DB.BatchEpisodes(r.Context(), body.EpisodeIDs, body.Action, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"updated": updated}, nil
+}
+
 func (a *api) listAllBookmarks(w http.ResponseWriter, r *http.Request) (any, error) {
-	return a.bookmarksResponse(r.Context(), 0)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	items, err := a.DB.ListBookmarksFiltered(r.Context(), q)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]bookmarkJSON, len(items))
+	for i, b := range items {
+		list[i] = bookmarkOf(b)
+	}
+	return map[string]any{"bookmarks": list}, nil
 }
 
 func (a *api) listEpisodeBookmarks(w http.ResponseWriter, r *http.Request) (any, error) {

@@ -58,6 +58,8 @@ type podcastJSON struct {
 	DeletePlayedOnly  bool               `json:"delete_played_only"` // beyond them, only the episodes that were played go
 	GroupsEnabled     bool               `json:"groups_enabled"`
 	IsFavorite        bool               `json:"is_favorite"`
+	SkipIntro         int                `json:"skip_intro_seconds"`
+	SkipOutro         int                `json:"skip_outro_seconds"`
 	counts
 	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
 	LastError     string     `json:"last_error,omitempty"`
@@ -70,7 +72,8 @@ func podcastOf(p library.Podcast) podcastJSON {
 		ID: p.ID, Title: p.Title, Description: p.Description, Author: p.Author, Link: p.Link, Language: p.Language,
 		FeedURL: p.FeedURL, CoverURL: fmt.Sprintf("%s/podcasts/%d/cover", prefix, p.ID), Paused: !p.Subscribed,
 		Subscribed: p.Subscribed, Discovery: p.Discovery, DownloadMode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEveryMinutes: int(p.CheckEvery / time.Minute),
-		KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly, GroupsEnabled: p.GroupsEnabled, IsFavorite: p.Favorite, counts: countsOf(p.Stats), LastError: p.LastError,
+		KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly, GroupsEnabled: p.GroupsEnabled, IsFavorite: p.Favorite,
+		SkipIntro: p.SkipIntro, SkipOutro: p.SkipOutro, counts: countsOf(p.Stats), LastError: p.LastError,
 	}
 	if p.Subscribed {
 		j.LastCheckedAt = timeOrNil(p.LastFetchedAt)
@@ -139,6 +142,8 @@ type episodeJSON struct {
 	Group         *groupRef            `json:"group,omitempty"` // when its podcast sorts its episodes in groups
 	HasChapters   bool                 `json:"has_chapters"`    // the feed announces chapters: GET /episodes/{id}/chapters
 	HasTranscript bool                 `json:"has_transcript"`  // the feed announces a transcript: GET /episodes/{id}/transcript
+	SkipIntro     int                  `json:"skip_intro_seconds"`
+	SkipOutro     int                  `json:"skip_outro_seconds"`
 }
 
 type chapterJSON struct {
@@ -205,6 +210,7 @@ func episodeOf(v store.EpisodeView) episodeJSON {
 		ImageURL: fmt.Sprintf("%s/episodes/%d/image", prefix, e.ID), State: v.State, LastError: v.LastError,
 		Listening: v.Listening(), Position: v.Position, ListenedAt: timeOrNil(v.ListenedAt), Queued: v.Queued,
 		HasChapters: v.HasChapters(), HasTranscript: e.TranscriptURL != "",
+		SkipIntro: v.SkipIntro, SkipOutro: v.SkipOutro,
 	}
 	if v.GroupID != 0 {
 		j.Group = &groupRef{ID: v.GroupID, Name: v.GroupName}

@@ -104,6 +104,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"GET /playlists":        w.playlistsPage,
 		"GET /playlists/{id}":   w.playlistPage,
 		"GET /historique":       w.historyPage,
+		"GET /signets":          w.bookmarksPage,
 		"GET /statistiques":     w.statsPage,
 		"GET /reglages":         w.settingsPage,
 		"POST /reglages/jetons": w.createToken,
@@ -113,7 +114,10 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	}
 	for route, h := range map[string]actionFunc{
 		"POST /episodes/{id}/ecoute":          w.markPlayed,
+		"POST /episodes/lot":                  w.batchEpisodes,
 		"POST /podcasts/{id}/favori":          w.toggleFavorite,
+		"POST /podcasts/{id}/preferences":     w.savePodcastPrefs,
+		"POST /podcasts/{id}/marquer-anciens": w.markOlderPlayed,
 		"POST /episodes/{id}/signets":         w.addBookmark,
 		"POST /signets/{id}/supprimer":        w.deleteBookmark,
 		"POST /file":                          w.changeQueue,
@@ -170,6 +174,8 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	}
 	mux.HandleFunc("POST /playlists", w.private(w.createPlaylist))
 	mux.HandleFunc("POST /playlists/{id}/supprimer", w.private(w.deletePlaylist))
+	mux.HandleFunc("GET /signets/export.md", w.private(w.exportBookmarksMD))
+	mux.HandleFunc("GET /episodes/{id}/signets/export.md", w.private(w.exportEpisodeBookmarksMD))
 	mux.HandleFunc("POST /podcasts/{id}/modifier/conservation", w.administrator(w.saveKeep))
 	mux.HandleFunc("POST /podcasts/ajouter", w.administrator(w.addPodcast))
 	mux.HandleFunc("POST /podcasts/ajouter/apercu", w.administrator(w.lookAtFeed))
@@ -244,6 +250,10 @@ func (w *web) explain(r *http.Request, err error) (status int, text string) {
 		return http.StatusNotFound, tr.T("err.not_found")
 	case errors.Is(err, store.ErrPlaylistName):
 		return http.StatusBadRequest, tr.T("err.playlist_name", store.MaxPlaylistName)
+	case errors.Is(err, store.ErrInvalidSkip):
+		return http.StatusBadRequest, tr.T("err.skip_range", store.MaxSkipSeconds)
+	case errors.Is(err, store.ErrInvalidBatch):
+		return http.StatusBadRequest, tr.T("err.batch_invalid")
 	case errors.Is(err, auth.ErrBadCredentials):
 		return http.StatusForbidden, tr.T("err.bad_credentials")
 	case errors.Is(err, auth.ErrDisabled):

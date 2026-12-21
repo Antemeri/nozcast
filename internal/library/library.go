@@ -93,11 +93,13 @@ func (l *Library) WithLocalClients() *Library {
 	return l
 }
 
-// Podcast is a podcast with its counts and per-user favorite flag.
+// Podcast is a podcast with its counts and per-user preferences.
 type Podcast struct {
 	store.Podcast
-	Stats    store.Stats
-	Favorite bool
+	Stats     store.Stats
+	Favorite  bool
+	SkipIntro int
+	SkipOutro int
 }
 
 // Podcasts returns all podcasts by title, the unsubscribed ones last.
@@ -114,9 +116,14 @@ func (l *Library) Podcasts(ctx context.Context) ([]Podcast, error) {
 	if err != nil {
 		return nil, err
 	}
+	prefs, err := l.DB.UserPodcastPrefs(ctx)
+	if err != nil {
+		return nil, err
+	}
 	podcasts := make([]Podcast, len(list))
 	for i, p := range list {
-		podcasts[i] = Podcast{Podcast: p, Stats: stats[p.ID], Favorite: favs[p.ID]}
+		pr := prefs[p.ID]
+		podcasts[i] = Podcast{Podcast: p, Stats: stats[p.ID], Favorite: favs[p.ID], SkipIntro: pr.SkipIntro, SkipOutro: pr.SkipOutro}
 	}
 	return podcasts, nil
 }
@@ -132,7 +139,12 @@ func (l *Library) Podcast(ctx context.Context, id int64) (Podcast, error) {
 		return Podcast{}, err
 	}
 	favs, err := l.DB.FavoritePodcastIDs(ctx)
-	return Podcast{Podcast: p, Stats: stats[id], Favorite: favs[id]}, err
+	if err != nil {
+		return Podcast{}, err
+	}
+	prefs, err := l.DB.UserPodcastPrefs(ctx)
+	pr := prefs[id]
+	return Podcast{Podcast: p, Stats: stats[id], Favorite: favs[id], SkipIntro: pr.SkipIntro, SkipOutro: pr.SkipOutro}, err
 }
 
 // Episodes returns the episodes chosen by f and their total number.

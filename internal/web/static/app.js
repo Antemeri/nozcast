@@ -8,10 +8,11 @@
   const audio = new Audio();
   audio.preload = "metadata";
 
-  let episode = null; // {id, title, podcast, podcastId, duration}
+  let episode = null; // {id, title, podcast, podcastId, duration, skipIntro, skipOutro}
   let startAt = 0; // where to start once the file is open
   let savedAt = 0; // position last sent
   let seeking = false;
+  let outroHandled = false;
   let timer = null; // {end: ms} or {atEnd: true}
   let volume = 1; // where the slider is, from 0 to 1
   let muted = false;
@@ -59,18 +60,22 @@
     id: Number(button.dataset.play), title: button.dataset.title, podcast: button.dataset.podcast,
     podcastId: Number(button.dataset.podcastId), position: Number(button.dataset.position), duration: Number(button.dataset.duration),
     downloaded: button.dataset.downloaded !== "false",
+    skipIntro: Number(button.dataset.skipIntro || 0), skipOutro: Number(button.dataset.skipOutro || 0),
   });
   const fromAPI = (e) => ({
     id: e.id, title: e.title, podcast: e.podcast_title, podcastId: e.podcast_id,
     position: e.listening === "played" ? 0 : e.position_seconds, duration: e.duration_seconds,
     downloaded: e.state === "downloaded",
+    skipIntro: Number(e.skip_intro_seconds || 0), skipOutro: Number(e.skip_outro_seconds || 0),
   });
 
   function load(e, play) {
     if (episode && episode.id !== e.id) save();
     episode = e;
+    outroHandled = false;
     startAt = heard.get(e.id) ?? e.position;
     if (e.duration && startAt > e.duration - 5) startAt = 0;
+    if (startAt <= 0 && e.skipIntro > 0 && (!e.duration || e.skipIntro < e.duration - 5)) startAt = e.skipIntro;
     savedAt = startAt;
     audio.src = `/api/v1/episodes/${e.id}/audio`;
     audio.playbackRate = audio.defaultPlaybackRate = speedFor(e);
@@ -299,6 +304,7 @@
   }
 
   audio.addEventListener("loadedmetadata", () => {
+    if (startAt <= 0 && episode?.skipIntro > 0 && length() > episode.skipIntro + 5) startAt = episode.skipIntro;
     if (startAt > 0) audio.currentTime = Math.min(startAt, Math.max(0, length() - 1));
     refresh();
   });
@@ -307,6 +313,18 @@
   audio.addEventListener("seeked", () => { if (audio.paused) save(); refresh(); });
   audio.addEventListener("error", () => { if (episode && audio.getAttribute("src")) fail(); });
   audio.addEventListener("timeupdate", () => {
+    if (!outroHandled && !audio.paused && episode?.skipOutro > 0) {
+      const total = length();
+      if (total > (episode.skipIntro || 0) + episode.skipOutro + 5 && audio.currentTime >= total - episode.skipOutro) {
+        outroHandled = true;
+        audio.pause();
+        save(true);
+        if (timer?.atEnd) setTimer("0");
+        else next();
+        refresh();
+        return;
+      }
+    }
     if (Math.abs(audio.currentTime - savedAt) >= 10) save();
     checkTimer();
     refresh();
@@ -427,12 +445,38 @@
   // An image that is missing leaves the initials behind it.
   document.addEventListener("error", (event) => { if (event.target.matches?.(".cover img")) event.target.remove(); }, true);
 
+  // Batch selection on episode lists
+  function syncBatch() {
+    const form = document.getElementById("batch-form");
+    if (!form) return;
+    const checks = Array.from(all("[data-batch-check]"));
+    const selected = checks.filter((c) => c.checked).length;
+    const count = form.querySelector("[data-batch-count]");
+    if (count) count.textContent = selected > 0 ? String(selected) : "";
+    const submit = form.querySelector('button[type="submit"], button:not([type])');
+    if (submit) submit.disabled = selected === 0;
+    const allBox = form.querySelector("[data-batch-all]");
+    if (allBox) {
+      allBox.checked = checks.length > 0 && selected === checks.length;
+      allBox.indeterminate = selected > 0 && selected < checks.length;
+    }
+  }
+  document.addEventListener("change", (event) => {
+    if ("batchAll" in event.target.dataset) {
+      all("[data-batch-check]").forEach((c) => { c.checked = event.target.checked; });
+      syncBatch();
+    } else if ("batchCheck" in event.target.dataset) {
+      syncBatch();
+    }
+  });
+
   function mark() {
     const section = document.getElementById("section")?.dataset.name; // inside the page, hence replaced with it
     all("#nav [data-section]").forEach((a) => {
       if (a.dataset.section === section) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    syncBatch();
     refresh();
   }
   document.addEventListener("htmx:afterSettle", () => {

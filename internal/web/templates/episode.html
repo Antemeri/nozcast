@@ -12,6 +12,7 @@
         {{if $e.Queued}}<button class="button" name="action" value="retirer">{{icon "check"}}{{t "episode.in_queue"}}</button>{{else}}<button class="button" name="action" value="ajouter">{{icon "queue-add"}}{{t "episode.add_queue"}}</button>{{end}}</form>
       {{with $d.Playlists}}<form class="to-playlist" method="post" action="/episodes/{{$e.Episode.ID}}/playlist" hx-swap="outerHTML show:none"><select name="playlist" aria-label="{{t "episode.playlist"}}">{{range .}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select><button class="button">{{icon "queue-add"}}{{t "episode.playlist.add"}}</button></form>{{end}}
       <form method="post" action="/episodes/{{$e.Episode.ID}}/ecoute" hx-swap="outerHTML show:none"><button class="button" name="ecoute" value="{{if $e.Played}}non{{else}}oui{{end}}">{{if $e.Played}}{{t "episode.mark_unplayed"}}{{else}}{{t "episode.mark_played"}}{{end}}</button></form>
+      <form method="post" action="/podcasts/{{$e.Episode.PodcastID}}/marquer-anciens" hx-swap="outerHTML show:none" hx-confirm="{{t "episode.mark_older.confirm"}}"><input type="hidden" name="episode_id" value="{{$e.Episode.ID}}"><button class="button">{{t "episode.mark_older"}}</button></form>
       {{end}}
       {{if and $e.CanDownload (or (eq $e.State "missing") (eq $e.State "failed"))}}<form method="post" action="/episodes/{{$e.Episode.ID}}/telecharger" hx-swap="outerHTML show:none"><button class="button{{if not $e.Playable}} primary{{end}}">{{icon "download"}}{{if eq $e.State "failed"}}{{t "episode.retry_download"}}{{else}}{{t "episode.download"}}{{end}}</button></form>{{end}}
     </div>
@@ -29,7 +30,7 @@
 </section>{{end}}{{end}}
 {{if $e.Episode.Description}}<section class="notes"><h2>{{t "episode.description"}}</h2>{{episodeNotes $e}}</section>{{end}}
 <section id="bookmarks" class="chapters" aria-labelledby="bookmarks-title">
-  <h2 id="bookmarks-title">{{icon "bookmark"}} {{t "bookmarks.title"}}</h2>
+  <header class="top"><h2 id="bookmarks-title">{{icon "bookmark"}} {{t "bookmarks.title"}}</h2>{{if $d.Bookmarks}}<a class="button small" href="/episodes/{{$e.Episode.ID}}/signets/export.md" hx-boost="false">{{t "bookmarks.export_md"}}</a>{{end}}</header>
   {{with $d.Bookmarks}}<ol class="stamps">{{range .}}<li>
     {{if $e.Playable}}<button type="button" class="stamp" {{player $e}} data-at="{{.Position}}" aria-label="{{t "bookmarks.listen" (clock .Position)}}">{{clock .Position}}</button>{{else}}<span class="stamp">{{clock .Position}}</span>{{end}}
     <span class="stamp-text">{{if .Note}}{{.Note}}{{else}}{{t "bookmarks.no_note"}}{{end}}</span>

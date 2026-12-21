@@ -133,11 +133,12 @@ func (w *web) podcastsPage(rw http.ResponseWriter, r *http.Request) (page, error
 
 // episodeList is a list of episodes shown part by part.
 type episodeList struct {
-	Episodes []store.EpisodeView
-	Total    int
-	More     string // address of the next part
-	Where    string // "podcast" when the name of the podcast goes without saying
-	Matches  map[int64]store.SearchMatch
+	Episodes   []store.EpisodeView
+	Total      int
+	More       string // address of the next part
+	Where      string // "podcast" when the name of the podcast goes without saying
+	Selectable bool   // show batch checkboxes bound to #batch-form
+	Matches    map[int64]store.SearchMatch
 }
 
 func (w *web) episodeList(r *http.Request, f store.EpisodeFilter) (episodeList, error) {
@@ -256,6 +257,7 @@ func (w *web) podcastPage(rw http.ResponseWriter, r *http.Request) (page, error)
 		return page{}, err
 	}
 	d.List.Where = "podcast"
+	d.List.Selectable = true
 
 	for _, listening := range []store.ListeningState{store.InProgress, store.Unplayed} {
 		f := store.EpisodeFilter{PodcastID: id, Listening: listening, ByListening: listening == store.InProgress, Limit: 1}

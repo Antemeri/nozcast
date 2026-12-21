@@ -443,6 +443,60 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Podcast" }
         default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/preferences:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    patch:
+      tags: [podcasts]
+      operationId: updatePodcastPreferences
+      summary: Set per-account intro and outro skip for a podcast
+      description: |
+        Available to every signed-in account (stored per account). Absent fields do not change.
+        Values must be between 0 and 600 seconds; 0 disables skipping.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                skip_intro_seconds: { type: integer, minimum: 0, maximum: 600 }
+                skip_outro_seconds: { type: integer, minimum: 0, maximum: 600 }
+      responses:
+        "200": { $ref: "#/components/responses/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/mark-older-played:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [listening]
+      operationId: markOlderEpisodesPlayed
+      summary: Mark all episodes of a podcast strictly older than a given episode as played
+      description: |
+        Marks older unplayed episodes as played for the signed-in account and removes them from
+        the play queue, without inflating listening time statistics.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [episode_id]
+              additionalProperties: false
+              properties:
+                episode_id: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: Number of episodes newly marked as played
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [marked]
+                properties:
+                  marked: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
   /podcasts/{id}/download-all:
     parameters:
       - $ref: "#/components/parameters/PodcastID"
@@ -561,6 +615,39 @@ paths:
         - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
         "200": { $ref: "#/components/responses/Episodes" }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/batch:
+    post:
+      tags: [listening]
+      operationId: batchEpisodes
+      summary: Apply a batch action to up to 200 episodes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [episode_ids, action]
+              additionalProperties: false
+              properties:
+                episode_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items: { type: integer, format: int64, minimum: 1 }
+                action:
+                  type: string
+                  enum: [mark_played, mark_unplayed, enqueue, dequeue]
+      responses:
+        "200":
+          description: Number of episodes updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated]
+                properties:
+                  updated: { type: integer }
         default: { $ref: "#/components/responses/Error" }
   /episodes/{id}:
     parameters:
@@ -724,6 +811,11 @@ paths:
       tags: [listening]
       operationId: listBookmarks
       summary: All timestamped bookmarks of the signed-in account
+      parameters:
+        - name: q
+          in: query
+          description: Optional search query matched against note, episode title, and podcast title (case and accent insensitive)
+          schema: { type: string }
       responses:
         "200":
           description: Bookmarks newest first
@@ -1172,6 +1264,8 @@ components:
             check_every_minutes: { type: integer, description: "Minutes between two checks of the feed; 0 for the interval of the server" }
             keep_last: { type: integer, description: "With the `auto` mode: how many of the most recent copies are kept, the oldest audio files being deleted beyond them; 0 keeps all of them. Only the audio file goes: the episode, its metadata and its cover stay, and it can be downloaded again while its host has it. Never an episode that is queued, in a playlist, in progress for anyone, or downloaded less than a week ago, nor while the feed fails. Applied only if `auto_delete` of `/status` is true." }
             is_favorite: { type: boolean, description: "True when the signed-in account has favorited this podcast" }
+            skip_intro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account intro skip in seconds for unplayed episodes of this podcast" }
+            skip_outro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account outro skip in seconds before the end of episodes of this podcast" }
             delete_played_only: { type: boolean, description: "With `keep_last`: beyond the copies kept, only the episodes that someone played are deleted" }
             groups_enabled: { type: boolean, description: "The episodes are sorted into groups, see `/podcasts/{id}/groups`" }
             last_checked_at: { type: string, format: date-time }
@@ -1207,6 +1301,8 @@ components:
         queued: { type: boolean }
         has_chapters: { type: boolean, description: "The feed announces chapters: see GET /episodes/{id}/chapters. Nothing to show when it is false." }
         has_transcript: { type: boolean, description: "The feed announces a transcript: see GET /episodes/{id}/transcript. Nothing to show when it is false." }
+        skip_intro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account intro skip inherited from the episode's podcast" }
+        skip_outro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account outro skip inherited from the episode's podcast" }
         group:
           type: object
           description: "The group of the episode, only if its podcast sorts its episodes into groups. A group set to streaming is not downloaded: the download request answers 409."

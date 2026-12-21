@@ -45,6 +45,8 @@ type EpisodeView struct {
 	GroupID          int64 // 0 when it is in no group
 	GroupName        string
 	EmbeddedChapters bool // cached chapters extracted from the downloaded audio file
+	SkipIntro        int  // per-user podcast skip intro seconds
+	SkipOutro        int  // per-user podcast skip outro seconds
 }
 
 // HasChapters reports whether the episode has chapters from its feed or embedded in its audio file.
@@ -128,10 +130,12 @@ func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []
        pq.episode_id IS NOT NULL,
        count(*) OVER (), ` + canDownloadExpr + `, coalesce(e.group_id, 0), coalesce(g.name, ''),
        EXISTS (SELECT 1 FROM episode_chapters ec WHERE ec.episode_id = e.id AND ec.url LIKE 'embedded:%'
-               AND ec.body <> '{"version":"1.2.0","chapters":[]}' AND ec.body <> '{"chapters":[]}')
+               AND ec.body <> '{"version":"1.2.0","chapters":[]}' AND ec.body <> '{"chapters":[]}'),
+       coalesce(upp.skip_intro_seconds, 0), coalesce(upp.skip_outro_seconds, 0)
 FROM episodes e
 JOIN podcasts p ON p.id = e.podcast_id
-LEFT JOIN podcast_groups g ON g.id = e.group_id`)
+LEFT JOIN podcast_groups g ON g.id = e.group_id
+LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.podcast_id = e.podcast_id`)
 
 	switch f.State {
 	case StateDownloaded:
@@ -237,7 +241,8 @@ LEFT JOIN podcast_groups g ON g.id = e.group_id`)
 	for rows.Next() {
 		var v EpisodeView
 		fields := append(v.Download.fields(), &v.State, &v.PodcastTitle, &v.PodcastSlug, &v.Position, &v.Measured, &v.Played,
-			(*dbTime)(&v.ListenedAt), &v.Queued, &total, &v.CanDownload, &v.GroupID, &v.GroupName, &v.EmbeddedChapters)
+			(*dbTime)(&v.ListenedAt), &v.Queued, &total, &v.CanDownload, &v.GroupID, &v.GroupName, &v.EmbeddedChapters,
+			&v.SkipIntro, &v.SkipOutro)
 		if err := rows.Scan(fields...); err != nil {
 			return nil, 0, err
 		}

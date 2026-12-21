@@ -28,6 +28,14 @@
 </header>
 {{if $p.Description}}<details class="about"><summary>{{t "podcast.about"}}</summary><div class="notes">{{notes $p.Description}}</div>
   <p class="meta">{{if $p.Subscribed}}<span>{{t "podcast.feed_checked" (moment $p.LastFetchedAt)}}</span>{{end}}</p></details>{{end}}
+<details class="about"><summary>{{t "podcast.skip.title"}}{{if or $p.SkipIntro $p.SkipOutro}} <span class="meta">({{t "podcast.skip.active" $p.SkipIntro $p.SkipOutro}})</span>{{end}}</summary>
+  <p class="hint">{{t "podcast.skip.help"}}</p>
+  <form class="skip-form" method="post" action="/podcasts/{{$p.ID}}/preferences" hx-swap="outerHTML show:none">
+    <label>{{t "podcast.skip.intro"}}<input type="number" name="skip_intro" min="0" max="600" value="{{$p.SkipIntro}}"></label>
+    <label>{{t "podcast.skip.outro"}}<input type="number" name="skip_outro" min="0" max="600" value="{{$p.SkipOutro}}"></label>
+    <button class="button">{{t "podcast.skip.save"}}</button>
+  </form>
+</details>
 {{if $p.Stats.Episodes}}<section>
   <div class="toolbar"><nav class="chips" aria-label="{{t "podcast.filter"}}">{{range $p.Filters}}<a href="{{.URL}}" hx-swap="outerHTML show:none"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
   {{if or $p.Seasons $p.Groups}}<form class="season" method="get" action="/podcasts/{{$p.ID}}" hx-trigger="change" hx-swap="outerHTML show:none">
@@ -35,6 +43,18 @@
     {{if $p.Seasons}}<label><span class="hidden">{{t "podcast.season"}}</span><select name="saison" aria-label="{{t "podcast.season"}}"><option value="0">{{t "podcast.all_seasons"}}</option>{{range $p.Seasons}}<option value="{{.Season}}"{{if eq .Season $p.Season}} selected{{end}}>{{t "podcast.season_option" .Season .Episodes}}</option>{{end}}</select></label>{{end}}
     {{if $p.Groups}}<label><span class="hidden">{{t "podcast.group"}}</span><select name="groupe" aria-label="{{t "podcast.group"}}"><option value="0">{{t "podcast.all_groups"}}</option>{{range $p.Groups}}<option value="{{.ID}}"{{if eq .ID $p.Group}} selected{{end}}>{{.Name}} ({{.Episodes}})</option>{{end}}{{if $p.Ungrouped}}<option value="-1"{{if eq $p.Group -1}} selected{{end}}>{{t "podcast.no_group" $p.Ungrouped}}</option>{{end}}</select></label>{{end}}</form>{{end}}
   <form class="find" role="search" method="get" action="/podcasts/{{$p.ID}}" hx-swap="outerHTML show:none">{{if $p.Season}}<input type="hidden" name="saison" value="{{$p.Season}}">{{end}}{{if $p.Group}}<input type="hidden" name="groupe" value="{{$p.Group}}">{{end}}{{if $p.Filter}}<input type="hidden" name="filtre" value="{{$p.Filter}}">{{end}}{{icon "search"}}<input type="search" name="q" value="{{$p.Search}}" placeholder="{{t "podcast.search.placeholder"}}" aria-label="{{t "podcast.search.label"}}"></form></div>
-  {{if $p.List.Episodes}}{{template "episodes" $p.List}}{{else}}<p class="empty">{{t "podcast.no_match"}}</p>{{end}}
+  {{if $p.List.Episodes}}
+  <form id="batch-form" class="batch-bar" method="post" action="/episodes/lot" hx-swap="outerHTML show:none">
+    <label><input type="checkbox" class="batch-check" data-batch-all><span>{{t "batch.all"}}</span></label>
+    <span class="meta" data-batch-count></span>
+    <select name="action" aria-label="{{t "batch.action"}}">
+      <option value="mark_played">{{t "batch.mark_played"}}</option>
+      <option value="mark_unplayed">{{t "batch.mark_unplayed"}}</option>
+      <option value="enqueue">{{t "batch.enqueue"}}</option>
+      <option value="dequeue">{{t "batch.dequeue"}}</option>
+    </select>
+    <button class="button small" type="submit">{{t "batch.apply"}}</button>
+  </form>
+  {{template "episodes" $p.List}}{{else}}<p class="empty">{{t "podcast.no_match"}}</p>{{end}}
 </section>{{else}}<section class="empty"><h2>{{t "podcast.no_episodes"}}</h2><p>{{t "podcast.no_episodes.help"}}</p></section>{{end}}
 {{end}}
