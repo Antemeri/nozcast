@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +60,9 @@ fun LibraryScreen(
     onOpenPodcast: (Long) -> Unit,
     copies: List<PhoneCopy>,
     onOpenPhone: () -> Unit,
+    playlistCount: Int = 0,
+    onOpenPlaylists: (() -> Unit)? = null,
+    onOpenStats: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     RefreshBox(catalog.loading && catalog.data != null, onRefresh) {
@@ -92,6 +97,32 @@ fun LibraryScreen(
                     LibraryRow(
                         stringResource(R.string.phone_title), phoneFacts(copies), PhoneCover,
                         PinchedCorner.BottomEnd, onOpenPhone,
+                    )
+                }
+            }
+            if (onOpenPlaylists != null) {
+                item {
+                    LibraryRow(
+                        title = stringResource(R.string.playlists_title),
+                        facts = if (playlistCount > 0) {
+                            pluralStringResource(R.plurals.playlists_count, playlistCount, playlistCount)
+                        } else {
+                            stringResource(R.string.playlists_subtitle)
+                        },
+                        cover = PlaylistsCover,
+                        corner = PinchedCorner.TopStart,
+                        onClick = onOpenPlaylists,
+                    )
+                }
+            }
+            if (onOpenStats != null) {
+                item {
+                    LibraryRow(
+                        title = stringResource(R.string.stats_title),
+                        facts = stringResource(R.string.stats_subtitle),
+                        cover = StatsCover,
+                        corner = PinchedCorner.TopEnd,
+                        onClick = onOpenStats,
                     )
                 }
             }
@@ -140,6 +171,9 @@ private fun LibraryRow(title: String, facts: String, cover: CoverStyle, corner: 
         }
     }
 }
+
+private val PlaylistsCover = CoverStyle("Pl", Color(0xFF4A5530), Color(0xFFD7E2A8))
+private val StatsCover = CoverStyle("St", Color(0xFF2F4148), Color(0xFFAFCFD8))
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable

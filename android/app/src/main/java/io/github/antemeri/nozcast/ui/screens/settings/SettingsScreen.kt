@@ -98,6 +98,7 @@ class SettingsActions(
     val onTimerFrom: (Int) -> Unit = {},
     val onTimerTo: (Int) -> Unit = {},
     val onOpenPhone: () -> Unit = {},
+    val onOpenStats: () -> Unit = {},
 )
 
 /** Les réglages à choix multiples : celui dont le panneau est ouvert. */
@@ -143,6 +144,16 @@ fun SettingsScreen(
             ServerSection(state, token, actions)
             val details = (state.check as? ServerCheck.Ok)?.details
             if (details != null && !state.showForm) ServerStatusSection(details)
+            if (state.host != null && !state.showForm) {
+                Section(R.string.stats_title) {
+                    ChoiceRow(
+                        title = R.string.stats_open,
+                        value = "",
+                        subtitle = R.string.stats_subtitle,
+                        onClick = actions.onOpenStats,
+                    )
+                }
+            }
             PlaybackSection(app, actions, onChoose = { choice = it })
             TimerSection(timer, actions, onChoose = { choice = it })
             DownloadsSection(app, phoneEpisodes, phoneBytes, actions)

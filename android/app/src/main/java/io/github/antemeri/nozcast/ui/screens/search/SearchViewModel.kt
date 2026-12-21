@@ -40,8 +40,11 @@ data class SearchUiState(
     val total: Int = 0,
     val loading: Boolean = false,
     val error: LoadError? = null,
-    /** Podcasts de l'annuaire Apple, suivis ou non. */
+    /** Podcasts de l'annuaire, suivis ou non. */
     val directory: List<DirectoryUi> = emptyList(),
+    /** Annuaire choisi (`apple`, `fyyd`, `podcastindex`) et liste des annuaires disponibles sur le serveur. */
+    val directorySource: String = "apple",
+    val directorySources: List<String> = emptyList(),
     val directoryLoading: Boolean = false,
     val directoryFailed: Boolean = false,
     /** Flux dont l'ajout est en cours. */
@@ -107,6 +110,12 @@ class SearchViewModel(
         loadDirectory(Duration.ZERO)
     }
 
+    fun chooseDirectorySource(source: String) {
+        if (source == _state.value.directorySource) return
+        _state.update { it.copy(directorySource = source, directory = emptyList()) }
+        loadDirectory(Duration.ZERO)
+    }
+
     /** S'abonne, ou reprend un podcast en pause. Continue même si l'on quitte la page. */
     fun follow(podcast: DirectoryUi) = subscribe(podcast.feedUrl) { added ->
         copy(
@@ -144,7 +153,12 @@ class SearchViewModel(
     private fun load(pause: Duration) {
         job?.cancel()
         if (!_state.value.active) {
-            _state.update { SearchUiState(query = it.query, adding = it.adding, added = it.added, canAdd = it.canAdd) }
+            _state.update {
+                SearchUiState(
+                    query = it.query, adding = it.adding, added = it.added, canAdd = it.canAdd,
+                    directorySource = it.directorySource, directorySources = it.directorySources,
+                )
+            }
             return
         }
         _state.update { it.copy(loading = true, error = null) }
@@ -168,12 +182,14 @@ class SearchViewModel(
         directoryJob = viewModelScope.launch {
             delay(pause)
             val text = _state.value.query.trim().take(MAX_QUERY)
-            val (server, results) = loading(onError = {
+            val source = _state.value.directorySource
+            val (server, list) = loading(onError = {
                 _state.update { it.copy(directory = emptyList(), directoryLoading = false, directoryFailed = true) }
-            }) { repository.directory(text) } ?: return@launch
+            }) { repository.directory(text, source) } ?: return@launch
             _state.update { state ->
                 state.copy(
-                    directory = results.map { it.toUi(server) }.distinctBy { it.feedUrl },
+                    directory = list.results.map { it.toUi(server) }.distinctBy { it.feedUrl },
+                    directorySources = list.sources.ifEmpty { state.directorySources },
                     directoryLoading = false,
                 )
             }

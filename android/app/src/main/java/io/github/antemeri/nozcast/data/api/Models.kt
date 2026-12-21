@@ -67,7 +67,11 @@ data class Podcast(
 data class NewPodcast(@SerialName("feed_url") val feedUrl: String)
 
 @Serializable
-data class DirectoryList(val results: List<DirectoryResult>)
+data class DirectoryList(
+    val results: List<DirectoryResult>,
+    /** Annuaires configurés sur le serveur (ex. `apple`, `fyyd`, `podcastindex`). */
+    val sources: List<String> = emptyList(),
+)
 
 /** Podcast trouvé dans l'annuaire, suivi ou non. */
 @Serializable
@@ -177,6 +181,108 @@ data class QueuedEpisode(@SerialName("episode_id") val episodeId: Long, val firs
 
 @Serializable
 data class QueueOrder(@SerialName("episode_ids") val episodeIds: List<Long>)
+
+@Serializable
+data class Playlist(
+    val id: Long,
+    val name: String,
+    @SerialName("episode_count") val episodeCount: Int = 0,
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class PlaylistList(val playlists: List<Playlist>)
+
+@Serializable
+data class PlaylistDetail(
+    val id: Long,
+    val name: String,
+    @SerialName("episode_count") val episodeCount: Int = 0,
+    @SerialName("created_at") val createdAt: String = "",
+    val episodes: List<Episode> = emptyList(),
+)
+
+@Serializable
+data class PlaylistName(val name: String)
+
+@Serializable
+data class PlaylistEpisode(@SerialName("episode_id") val episodeId: Long)
+
+@Serializable
+data class ExploreCategory(val id: String, val name: String)
+
+@Serializable
+data class ExplorePodcast(
+    val rank: Int = 0,
+    val genres: List<String> = emptyList(),
+    val title: String,
+    val author: String? = null,
+    @SerialName("feed_url") val feedUrl: String,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("podcast_id") val podcastId: Long? = null,
+    val paused: Boolean = false,
+    val subscribed: Boolean? = null,
+)
+
+val ExplorePodcast.isSubscribed get() = subscribed ?: !paused
+
+@Serializable
+data class ExploreResponse(
+    val country: String,
+    val countries: List<String> = emptyList(),
+    val category: String = "",
+    val categories: List<ExploreCategory> = emptyList(),
+    val podcasts: List<ExplorePodcast> = emptyList(),
+)
+
+@Serializable
+data class ExploreEpisode(
+    val rank: Int = 0,
+    val title: String,
+    val show: String,
+    @SerialName("page_url") val pageUrl: String? = null,
+    @SerialName("feed_url") val feedUrl: String,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("podcast_id") val podcastId: Long? = null,
+    val paused: Boolean = false,
+    val subscribed: Boolean? = null,
+)
+
+val ExploreEpisode.isSubscribed get() = subscribed ?: !paused
+
+@Serializable
+data class ExploreEpisodesResponse(
+    val country: String,
+    val episodes: List<ExploreEpisode> = emptyList(),
+)
+
+@Serializable
+data class StatsPodcast(
+    @SerialName("podcast_id") val podcastId: Long,
+    val title: String,
+    @SerialName("listened_seconds") val listenedSeconds: Double = 0.0,
+    val sessions: Int = 0,
+    val completed: Int = 0,
+)
+
+@Serializable
+data class ListeningStats(
+    val period: String = "30d",
+    @SerialName("listened_seconds") val listenedSeconds: Double = 0.0,
+    val sessions: Int = 0,
+    @SerialName("episodes_started") val episodesStarted: Int = 0,
+    @SerialName("episodes_finished") val episodesFinished: Int = 0,
+    @SerialName("all_time_finished") val allTimeFinished: Int = 0,
+    @SerialName("active_days") val activeDays: Int = 0,
+    @SerialName("current_streak_days") val currentStreakDays: Int = 0,
+    @SerialName("longest_streak_days") val longestStreakDays: Int = 0,
+    @SerialName("avg_active_day_seconds") val avgActiveDaySeconds: Double = 0.0,
+    @SerialName("web_seconds") val webSeconds: Double = 0.0,
+    @SerialName("api_seconds") val apiSeconds: Double = 0.0,
+    @SerialName("top_podcasts") val topPodcasts: List<StatsPodcast> = emptyList(),
+    @SerialName("by_hour_seconds") val byHourSeconds: List<Double> = emptyList(),
+    @SerialName("by_weekday_seconds") val byWeekdaySeconds: List<Double> = emptyList(),
+)
 
 /** Positions de lecture, envoyées puis renvoyées par le serveur. */
 @Serializable

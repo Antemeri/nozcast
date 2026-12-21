@@ -75,11 +75,18 @@ import io.github.antemeri.nozcast.ui.screens.episode.EpisodeScreen
 import io.github.antemeri.nozcast.ui.screens.episode.EpisodeSheet
 import io.github.antemeri.nozcast.ui.screens.episode.EpisodeViewModel
 import io.github.antemeri.nozcast.ui.screens.episode.RemoveCopyDialog
+import io.github.antemeri.nozcast.ui.screens.explore.ExploreScreen
+import io.github.antemeri.nozcast.ui.screens.explore.ExploreViewModel
 import io.github.antemeri.nozcast.ui.screens.home.HomeScreen
 import io.github.antemeri.nozcast.ui.screens.library.LibraryScreen
 import io.github.antemeri.nozcast.ui.screens.phone.PhoneScreen
 import io.github.antemeri.nozcast.ui.screens.player.ChaptersSheet
 import io.github.antemeri.nozcast.ui.screens.player.PlayerScreen
+import io.github.antemeri.nozcast.ui.screens.playlists.AddToPlaylistSheet
+import io.github.antemeri.nozcast.ui.screens.playlists.PlaylistDetailScreen
+import io.github.antemeri.nozcast.ui.screens.playlists.PlaylistDetailViewModel
+import io.github.antemeri.nozcast.ui.screens.playlists.PlaylistsScreen
+import io.github.antemeri.nozcast.ui.screens.playlists.PlaylistsViewModel
 import io.github.antemeri.nozcast.ui.screens.podcast.PodcastActions
 import io.github.antemeri.nozcast.ui.screens.podcast.PodcastScreen
 import io.github.antemeri.nozcast.ui.screens.podcast.PodcastViewModel
@@ -89,6 +96,8 @@ import io.github.antemeri.nozcast.ui.screens.search.SearchViewModel
 import io.github.antemeri.nozcast.ui.screens.settings.SettingsActions
 import io.github.antemeri.nozcast.ui.screens.settings.SettingsScreen
 import io.github.antemeri.nozcast.ui.screens.settings.SettingsViewModel
+import io.github.antemeri.nozcast.ui.screens.stats.StatsScreen
+import io.github.antemeri.nozcast.ui.screens.stats.StatsViewModel
 import io.github.antemeri.nozcast.ui.screens.timer.SleepTimerSheet
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 
@@ -120,12 +129,14 @@ fun NozcastApp(
     playerViewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory),
     catalogViewModel: CatalogViewModel = viewModel(factory = CatalogViewModel.Factory),
     shelfViewModel: ShelfViewModel = viewModel(factory = ShelfViewModel.Factory),
+    playlistsViewModel: PlaylistsViewModel = viewModel(factory = PlaylistsViewModel.Factory),
 ) {
     val timer by timerViewModel.state.collectAsStateWithLifecycle()
     val serverCatalog by catalogViewModel.state.collectAsStateWithLifecycle()
     val localProgress by playerViewModel.localProgress.collectAsStateWithLifecycle()
     val player by playerViewModel.state.collectAsStateWithLifecycle()
     val chapters by playerViewModel.chapters.collectAsStateWithLifecycle()
+    val playlistsState by playlistsViewModel.state.collectAsStateWithLifecycle()
     // Pas de « by » : lire la position ici redessinerait toute l'appli quatre fois par seconde.
     val position = playerViewModel.positionMs.collectAsStateWithLifecycle()
     val positionMs = { position.value }
@@ -140,8 +151,9 @@ fun NozcastApp(
     var timerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var chaptersOpen by rememberSaveable { mutableStateOf(false) }
-    // Épisode dont le menu « ⋯ » est ouvert, et celui dont on s'apprête à retirer la copie.
+    // Épisode dont le menu « ⋯ » est ouvert, celui qu'on ajoute à une playlist, et celui dont on retire la copie.
     var menuFor by remember { mutableStateOf<EpisodeUi?>(null) }
+    var playlistPickerFor by remember { mutableStateOf<EpisodeUi?>(null) }
     var removing by remember { mutableStateOf<EpisodeUi?>(null) }
 
     // Petit message qui confirme un geste, puis s'efface tout seul.
@@ -223,6 +235,16 @@ fun NozcastApp(
         val played = shelfViewModel.togglePlayed(it)
         say(if (played) R.string.notice_marked_played else R.string.notice_marked_unplayed)
     }
+    val playPlaylist: (List<EpisodeUi>) -> Unit = { episodes ->
+        if (episodes.isNotEmpty()) {
+            play(episodes.first())
+            episodes.drop(1).forEach { ep -> shelfViewModel.enqueue(ep) }
+        }
+    }
+    LaunchedEffect(playlistsViewModel) {
+        playlistsViewModel.load()
+        playlistsViewModel.messages.collect { say(it) }
+    }
 
     // Une liste gardée peut dater d'avant la dernière écoute : elle ne choisit pas l'épisode proposé.
     LaunchedEffect(serverCatalog.data, serverCatalog.stale) {
@@ -286,6 +308,10 @@ fun NozcastApp(
             onToggleQueue = toggleQueue,
             onToggleDownload = toggleDownload,
             onTogglePlayed = togglePlayed,
+            playlistsState = playlistsState,
+            onRefreshPlaylists = { playlistsViewModel.load(refreshing = true) },
+            onCreatePlaylist = { name -> playlistsViewModel.create(name) },
+            onPlayPlaylist = playPlaylist,
             onOpenTimer = { timerOpen = true },
             timer = timer,
             onTimerDuration = timerViewModel::setDuration,
@@ -386,8 +412,22 @@ fun NozcastApp(
         }
         menuFor?.let {
             EpisodeSheet(
-                it, shelf, { menuFor = null }, toggleQueue, toggleDownload, togglePlayed, openEpisode, openPodcast,
+                it, shelf, { menuFor = null }, toggleQueue, toggleDownload, togglePlayed,
+                onAddToPlaylist = { ep ->
+                    playlistsViewModel.load(refreshing = playlistsState.playlists.isNotEmpty())
+                    playlistPickerFor = ep
+                },
+                openEpisode, openPodcast,
                 onShare = if (isWebLink(it.link)) share else null,
+            )
+        }
+        playlistPickerFor?.let { ep ->
+            AddToPlaylistSheet(
+                playlists = playlistsState.playlists,
+                loading = playlistsState.loading,
+                onDismiss = { playlistPickerFor = null },
+                onSelect = { playlistId -> playlistsViewModel.addEpisode(playlistId, ep.id) },
+                onCreateAndAdd = { name -> playlistsViewModel.create(name, addEpisodeId = ep.id) },
             )
         }
         removing?.let {
@@ -457,6 +497,10 @@ private fun MainLayer(
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
     onTogglePlayed: (EpisodeUi) -> Unit,
+    playlistsState: io.github.antemeri.nozcast.ui.screens.playlists.PlaylistsUiState,
+    onRefreshPlaylists: () -> Unit,
+    onCreatePlaylist: (String) -> Unit,
+    onPlayPlaylist: (List<EpisodeUi>) -> Unit,
     onOpenTimer: () -> Unit,
     timer: TimerUiState,
     onTimerDuration: (TimerDuration) -> Unit,
@@ -474,6 +518,10 @@ private fun MainLayer(
         Tab.entries.firstOrNull { it.route == route } ?: Tab.Home
     }
     val openPhone = { detailStack.open(DetailPage.Phone) }
+    val openExplore = { detailStack.open(DetailPage.Explore) }
+    val openPlaylists = { detailStack.open(DetailPage.Playlists) }
+    val openPlaylist: (Long) -> Unit = { id -> detailStack.open(DetailPage.PlaylistDetail(id)) }
+    val openStats = { detailStack.open(DetailPage.Stats) }
 
     // Scaffold place la barre du bas et donne aux écrans la marge à laisser sous leur contenu.
     Scaffold(
@@ -531,6 +579,8 @@ private fun MainLayer(
                         onOpenMenu = onOpenMenu,
                         onFollow = search::follow,
                         onAddAddress = search::addAddress,
+                        onChooseSource = search::chooseDirectorySource,
+                        onOpenExplore = if (isAdmin) openExplore else null,
                         onToggleQueue = onToggleQueue,
                         onTogglePlayed = onTogglePlayed,
                     )
@@ -538,6 +588,9 @@ private fun MainLayer(
                 tab(Tab.Library.route) {
                     LibraryScreen(
                         catalog, padding, onRefresh, { openTab(Tab.Settings) }, onOpenPodcast, shelf.copies, openPhone,
+                        playlistCount = playlistsState.playlists.size,
+                        onOpenPlaylists = openPlaylists,
+                        onOpenStats = openStats,
                     )
                 }
                 tab(Tab.Settings.route) {
@@ -566,6 +619,7 @@ private fun MainLayer(
                             onTimerFrom = onTimerFrom,
                             onTimerTo = onTimerTo,
                             onOpenPhone = openPhone,
+                            onOpenStats = openStats,
                         ),
                     )
                 }
@@ -576,6 +630,76 @@ private fun MainLayer(
                     DetailPage.Phone -> PhoneScreen(
                         shelf, padding, { detailStack.pop() }, onPlay, onOpenEpisode, onOpenMenu,
                     )
+                    DetailPage.Explore -> {
+                        val explore = viewModel<ExploreViewModel>(factory = ExploreViewModel.Factory)
+                        val state by explore.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(explore) { explore.messages.collect { onSay(it) } }
+                        ExploreScreen(
+                            state = state,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onRefresh = explore::refresh,
+                            onChooseCountry = explore::chooseCountry,
+                            onChooseCategory = explore::chooseCategory,
+                            onPreview = { url -> explore.preview(url, onOpenPodcast) },
+                            onFollow = explore::follow,
+                            onOpenPodcast = onOpenPodcast,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
+                    DetailPage.Playlists -> {
+                        LaunchedEffect(Unit) { onRefreshPlaylists() }
+                        PlaylistsScreen(
+                            state = playlistsState,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onRefresh = onRefreshPlaylists,
+                            onCreate = onCreatePlaylist,
+                            onOpenPlaylist = openPlaylist,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
+                    is DetailPage.PlaylistDetail -> {
+                        val detail = viewModel<PlaylistDetailViewModel>(factory = PlaylistDetailViewModel.factory(page.id))
+                        val state by detail.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(detail) { detail.messages.collect { onSay(it) } }
+                        PlaylistDetailScreen(
+                            state = remember(state, localProgress) {
+                                state.copy(episodes = state.episodes.withLocal(localProgress))
+                            },
+                            shelf = shelf,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onRefresh = { detail.load(refreshing = true) },
+                            onPlayAll = onPlayPlaylist,
+                            onPlay = onPlay,
+                            onOpenEpisode = onOpenEpisode,
+                            onOpenMenu = onOpenMenu,
+                            onMove = detail::move,
+                            onRemoveEpisode = detail::removeEpisode,
+                            onRename = { name -> detail.rename(name); onRefreshPlaylists() },
+                            onDelete = {
+                                detail.delete {
+                                    onRefreshPlaylists()
+                                    detailStack.pop()
+                                }
+                            },
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
+                    DetailPage.Stats -> {
+                        val stats = viewModel<StatsViewModel>(factory = StatsViewModel.Factory)
+                        val state by stats.state.collectAsStateWithLifecycle()
+                        StatsScreen(
+                            state = state,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onChoosePeriod = stats::choose,
+                            onRefresh = stats::refresh,
+                            onOpenPodcast = onOpenPodcast,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
                     is DetailPage.Podcast -> {
                         val podcast = viewModel<PodcastViewModel>(factory = PodcastViewModel.factory(page.id))
                         val state by podcast.state.collectAsStateWithLifecycle()

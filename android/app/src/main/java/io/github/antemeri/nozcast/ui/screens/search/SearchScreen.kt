@@ -1,6 +1,7 @@
 package io.github.antemeri.nozcast.ui.screens.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -53,6 +55,7 @@ import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverEpisodeRow
 import io.github.antemeri.nozcast.ui.components.ErrorPanel
 import io.github.antemeri.nozcast.ui.components.LoadingPanel
+import io.github.antemeri.nozcast.ui.components.NozcastChip
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.SwipeableEpisodeRow
@@ -87,6 +90,8 @@ fun SearchScreen(
     onOpenMenu: (EpisodeUi) -> Unit,
     onFollow: (DirectoryUi) -> Unit,
     onAddAddress: (String) -> Unit,
+    onChooseSource: (String) -> Unit = {},
+    onOpenExplore: (() -> Unit)? = null,
     onToggleQueue: (EpisodeUi) -> Unit = {},
     onTogglePlayed: (EpisodeUi) -> Unit = {},
 ) {
@@ -123,6 +128,16 @@ fun SearchScreen(
             }
             if (!state.active) {
                 item { Note(stringResource(if (state.canAdd) R.string.search_hint else R.string.search_hint_member)) }
+                if (state.canAdd && onOpenExplore != null) {
+                    item {
+                        Button(
+                            onClick = onOpenExplore,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        ) {
+                            Text(stringResource(R.string.explore_open))
+                        }
+                    }
+                }
                 return@LazyColumn
             }
             if (found.isNotEmpty()) {
@@ -179,12 +194,32 @@ fun SearchScreen(
             }
             // Serveur injoignable : le message ci-dessus suffit.
             if (state.error != null) return@LazyColumn
-            if (state.directory.isNotEmpty() || state.directoryFailed) {
-                item { SectionTitle(stringResource(R.string.search_directory)) }
+            if (state.canAdd && (state.directory.isNotEmpty() || state.directoryFailed || state.directorySources.size > 1)) {
+                item {
+                    SectionTitle(stringResource(R.string.search_directory_in, directorySourceLabel(state.directorySource)))
+                }
+                if (state.directorySources.size > 1) {
+                    item {
+                        Row(
+                            Modifier
+                                .padding(horizontal = 18.dp, vertical = 6.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            state.directorySources.forEach { src ->
+                                NozcastChip(
+                                    label = directorySourceLabel(src),
+                                    selected = src == state.directorySource,
+                                    onClick = { onChooseSource(src) },
+                                )
+                            }
+                        }
+                    }
+                }
             }
             if (state.directoryFailed) {
                 item {
-                    Note(stringResource(R.string.search_directory_failed))
+                    Note(stringResource(R.string.search_directory_source_failed, directorySourceLabel(state.directorySource)))
                     TextButton(onRetry, Modifier.padding(horizontal = 6.dp)) { Text(stringResource(R.string.action_retry)) }
                 }
             }
@@ -198,6 +233,13 @@ fun SearchScreen(
         }
     }
     StatusBarScrim(visible = listState.canScrollBackward)
+}
+
+@Composable
+private fun directorySourceLabel(source: String): String = when (source) {
+    "fyyd" -> "fyyd"
+    "podcastindex" -> "Podcast Index"
+    else -> "Apple Podcasts"
 }
 
 @Composable

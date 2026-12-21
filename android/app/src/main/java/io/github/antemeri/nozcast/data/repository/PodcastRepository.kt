@@ -6,11 +6,20 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.Serializable
 import io.github.antemeri.nozcast.data.api.ApiValues
+import io.github.antemeri.nozcast.data.api.DirectoryList
 import io.github.antemeri.nozcast.data.api.DirectoryResult
 import io.github.antemeri.nozcast.data.api.ChapterList
 import io.github.antemeri.nozcast.data.api.Episode
+import io.github.antemeri.nozcast.data.api.ExploreEpisodesResponse
+import io.github.antemeri.nozcast.data.api.ExploreResponse
 import io.github.antemeri.nozcast.data.api.GroupList
+import io.github.antemeri.nozcast.data.api.ListeningStats
+import io.github.antemeri.nozcast.data.api.Playlist
+import io.github.antemeri.nozcast.data.api.PlaylistDetail
+import io.github.antemeri.nozcast.data.api.PlaylistEpisode
+import io.github.antemeri.nozcast.data.api.PlaylistName
 import io.github.antemeri.nozcast.data.api.PodcastSettings
+import io.github.antemeri.nozcast.data.api.QueueOrder
 import io.github.antemeri.nozcast.data.api.TranscriptList
 import io.github.antemeri.nozcast.data.api.isSubscribed
 import io.github.antemeri.nozcast.data.api.EpisodeList
@@ -152,9 +161,42 @@ class PodcastRepository(
             server to api.episodes(search = text, order = ApiValues.NEWEST, limit = limit)
         }
 
-    /** Cherche de nouveaux podcasts dans l'annuaire Apple Podcasts, par le serveur. */
-    suspend fun directory(text: String): Pair<ServerConnection, List<DirectoryResult>> =
-        server.use { server, api -> server to api.directory(text).results }
+    /** Cherche de nouveaux podcasts dans l'annuaire choisi, par le serveur. */
+    suspend fun directory(text: String, source: String? = null): Pair<ServerConnection, DirectoryList> =
+        server.use { server, api -> server to api.directory(text, source?.takeIf { it.isNotBlank() }) }
+
+    suspend fun explore(country: String? = null, category: String? = null): Pair<ServerConnection, ExploreResponse> =
+        server.use { server, api ->
+            server to api.explore(country?.takeIf { it.isNotBlank() }, category?.takeIf { it.isNotBlank() })
+        }
+
+    suspend fun exploreEpisodes(country: String? = null): Pair<ServerConnection, ExploreEpisodesResponse> =
+        server.use { server, api -> server to api.exploreEpisodes(country?.takeIf { it.isNotBlank() }) }
+
+    suspend fun preview(feedUrl: String): Podcast = server.use { _, api -> api.previewPodcast(NewPodcast(feedUrl)) }
+
+    suspend fun stats(period: String): ListeningStats = server.use { _, api -> api.stats(period) }
+
+    suspend fun playlists(): List<Playlist> = server.use { _, api -> api.playlists().playlists }
+
+    suspend fun createPlaylist(name: String): Playlist = server.use { _, api -> api.createPlaylist(PlaylistName(name)) }
+
+    suspend fun playlist(id: Long): Pair<ServerConnection, PlaylistDetail> =
+        server.use { server, api -> server to api.playlist(id) }
+
+    suspend fun renamePlaylist(id: Long, name: String): Playlist =
+        server.use { _, api -> api.renamePlaylist(id, PlaylistName(name)) }
+
+    suspend fun deletePlaylist(id: Long) = server.use { _, api -> api.deletePlaylist(id) }
+
+    suspend fun addToPlaylist(playlistId: Long, episodeId: Long) =
+        server.use { _, api -> api.addToPlaylist(playlistId, PlaylistEpisode(episodeId)) }
+
+    suspend fun removeFromPlaylist(playlistId: Long, episodeId: Long) =
+        server.use { _, api -> api.removeFromPlaylist(playlistId, episodeId) }
+
+    suspend fun replacePlaylist(playlistId: Long, episodeIds: List<Long>) =
+        server.use { _, api -> api.replacePlaylist(playlistId, QueueOrder(episodeIds)) }
 
     /** S'abonne à ce flux. Un podcast connu mais sans abonnement l'est aussi : le serveur s'en charge. */
     suspend fun follow(feedUrl: String): Podcast = server.use { _, api ->

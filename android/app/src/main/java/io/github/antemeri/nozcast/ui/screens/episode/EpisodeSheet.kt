@@ -50,6 +50,7 @@ fun EpisodeSheet(
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
     onTogglePlayed: ((EpisodeUi) -> Unit)? = null,
+    onAddToPlaylist: ((EpisodeUi) -> Unit)? = null,
     onOpenEpisode: (EpisodeUi) -> Unit,
     onOpenPodcast: (Long) -> Unit,
     onShare: ((EpisodeUi) -> Unit)? = null,
@@ -60,6 +61,7 @@ fun EpisodeSheet(
             onToggleQueue = { onToggleQueue(episode); close() },
             onToggleDownload = { onToggleDownload(episode); close() },
             onTogglePlayed = onTogglePlayed?.let { toggle -> { toggle(episode); close() } },
+            onAddToPlaylist = onAddToPlaylist?.let { add -> { add(episode); close() } },
             onOpenEpisode = { onOpenEpisode(episode); close() },
             onOpenPodcast = { onOpenPodcast(episode.podcastId); close() },
             onShare = onShare?.let { share -> { share(episode); close() } },
@@ -74,6 +76,7 @@ private fun Content(
     onToggleQueue: () -> Unit,
     onToggleDownload: () -> Unit,
     onTogglePlayed: (() -> Unit)? = null,
+    onAddToPlaylist: (() -> Unit)? = null,
     onOpenEpisode: () -> Unit,
     onOpenPodcast: () -> Unit,
     onShare: (() -> Unit)? = null,
@@ -125,6 +128,9 @@ private fun Content(
                 onTogglePlayed,
             )
         }
+        if (onAddToPlaylist != null) {
+            Line(R.drawable.ic_queue, stringResource(R.string.playlist_add_to), onAddToPlaylist)
+        }
         Line(R.drawable.ic_chevron_right, stringResource(R.string.action_open_episode), onOpenEpisode)
         Line(R.drawable.ic_library, stringResource(R.string.action_open_podcast), onOpenPodcast)
         if (onShare != null) {
@@ -165,5 +171,5 @@ fun RemoveCopyDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 @Preview(widthDp = 390)
 @Composable
 private fun EpisodeSheetPreview() {
-    NozcastTheme { Surface { Content(SampleData.resume[1], SampleData.shelf, {}, {}, {}, {}, {}) } }
+    NozcastTheme { Surface { Content(SampleData.resume[1], SampleData.shelf, {}, {}, {}, {}, {}, {}) } }
 }

@@ -61,6 +61,10 @@ import kotlin.math.max
 /** Pages empilées au-dessus des onglets (sans dépendre des transitions figées de NavHost). */
 sealed interface DetailPage {
     data object Phone : DetailPage
+    data object Explore : DetailPage
+    data object Playlists : DetailPage
+    data class PlaylistDetail(val id: Long) : DetailPage
+    data object Stats : DetailPage
     data class Podcast(val id: Long) : DetailPage
     data class Episode(val id: Long) : DetailPage
 }
@@ -126,6 +130,10 @@ class DetailStackState internal constructor(
 
         private fun encode(entry: DetailEntry): String = when (val page = entry.page) {
             DetailPage.Phone -> "${entry.uid}:phone"
+            DetailPage.Explore -> "${entry.uid}:explore"
+            DetailPage.Playlists -> "${entry.uid}:playlists"
+            is DetailPage.PlaylistDetail -> "${entry.uid}:playlist:${page.id}"
+            DetailPage.Stats -> "${entry.uid}:stats"
             is DetailPage.Podcast -> "${entry.uid}:podcast:${page.id}"
             is DetailPage.Episode -> "${entry.uid}:episode:${page.id}"
         }
@@ -135,6 +143,10 @@ class DetailStackState internal constructor(
             val uid = parts.getOrNull(0)?.toIntOrNull() ?: return null
             val page = when (parts.getOrNull(1)) {
                 "phone" -> DetailPage.Phone
+                "explore" -> DetailPage.Explore
+                "playlists" -> DetailPage.Playlists
+                "playlist" -> DetailPage.PlaylistDetail(parts.getOrNull(2)?.toLongOrNull() ?: return null)
+                "stats" -> DetailPage.Stats
                 "podcast" -> DetailPage.Podcast(parts.getOrNull(2)?.toLongOrNull() ?: return null)
                 "episode" -> DetailPage.Episode(parts.getOrNull(2)?.toLongOrNull() ?: return null)
                 else -> return null

@@ -49,9 +49,28 @@ interface NozcastApi {
     @GET("api/v1/podcasts/{id}/groups")
     suspend fun groups(@Path("id") id: Long): GroupList
 
-    /** Annuaire Apple Podcasts, interrogé par le serveur : l'appli ne parle jamais à Apple. */
+    /** Annuaire de podcasts (Apple, fyyd, Podcast Index), interrogé par le serveur. */
     @GET("api/v1/directory")
-    suspend fun directory(@Query("q") words: String): DirectoryList
+    suspend fun directory(
+        @Query("q") words: String,
+        @Query("source") source: String? = null,
+    ): DirectoryList
+
+    @GET("api/v1/explore")
+    suspend fun explore(
+        @Query("country") country: String? = null,
+        @Query("category") category: String? = null,
+    ): ExploreResponse
+
+    @GET("api/v1/explore/episodes")
+    suspend fun exploreEpisodes(@Query("country") country: String? = null): ExploreEpisodesResponse
+
+    /** Charge un podcast pour l'explorer et l'écouter sans s'y abonner. */
+    @POST("api/v1/explore/preview")
+    suspend fun previewPodcast(@Body podcast: NewPodcast): Podcast
+
+    @GET("api/v1/stats")
+    suspend fun stats(@Query("period") period: String = "30d"): ListeningStats
 
     /** Un paramètre null n'est pas envoyé. */
     @GET("api/v1/episodes")
@@ -96,4 +115,30 @@ interface NozcastApi {
     /** Remplace toute la file. */
     @PUT("api/v1/queue")
     suspend fun replaceQueue(@Body order: QueueOrder)
+
+    // --- Playlists ---
+
+    @GET("api/v1/playlists")
+    suspend fun playlists(): PlaylistList
+
+    @POST("api/v1/playlists")
+    suspend fun createPlaylist(@Body name: PlaylistName): Playlist
+
+    @GET("api/v1/playlists/{id}")
+    suspend fun playlist(@Path("id") id: Long): PlaylistDetail
+
+    @PATCH("api/v1/playlists/{id}")
+    suspend fun renamePlaylist(@Path("id") id: Long, @Body name: PlaylistName): Playlist
+
+    @DELETE("api/v1/playlists/{id}")
+    suspend fun deletePlaylist(@Path("id") id: Long)
+
+    @POST("api/v1/playlists/{id}/episodes")
+    suspend fun addToPlaylist(@Path("id") id: Long, @Body episode: PlaylistEpisode)
+
+    @DELETE("api/v1/playlists/{id}/episodes/{episodeId}")
+    suspend fun removeFromPlaylist(@Path("id") id: Long, @Path("episodeId") episodeId: Long)
+
+    @PUT("api/v1/playlists/{id}/episodes")
+    suspend fun replacePlaylist(@Path("id") id: Long, @Body order: QueueOrder)
 }
