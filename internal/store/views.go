@@ -96,58 +96,140 @@ type EpisodeFilter struct {
 	Offset      int
 }
 
-// The state follows the same rule as the download queue, see selectQueue and downloadable.
-var episodeViews = `
-WITH views AS (
-    SELECT *, ` + downloadable("episodes") + ` AS can_download, CASE
-        WHEN coalesce(audio_path, '') <> '' THEN 'downloaded'
-        WHEN status = 'failed' THEN 'failed'
-        WHEN status = 'pending' AND ` + downloadable("episodes") + ` THEN 'pending'
-        ELSE 'missing' END AS state,
-      CASE WHEN played THEN 'played' WHEN heard > 0 THEN 'in_progress' ELSE 'unplayed' END AS listening_state
-    FROM episodes
-    JOIN (SELECT id AS pid, coalesce(nullif(custom_title, ''), title) AS podcast_title, coalesce(slug, '') AS podcast_slug, discovery AS pdiscovery, subscribed AS psubscribed FROM podcasts) ON pid = podcast_id
-    LEFT JOIN (SELECT id AS gid, name AS group_name FROM podcast_groups) ON gid = group_id
-    LEFT JOIN downloads ON episode_id = id
-    LEFT JOIN (SELECT episode_id AS lid, position_seconds AS heard, duration_seconds AS measured, played, updated_at AS listened_at FROM listening WHERE user_id = ?11) ON lid = id
-    LEFT JOIN (SELECT episode_id AS qid, place FROM play_queue WHERE user_id = ?11) ON qid = id
-    LEFT JOIN (SELECT episode_id AS iid, place AS item_place FROM playlist_items
-               WHERE playlist_id = ?13 AND playlist_id IN (SELECT id FROM playlists WHERE user_id = ?11)) ON iid = id
-)
-SELECT ` + episodeColumns + `, ` + downloadColumns + `,
-       state, podcast_title, podcast_slug, coalesce(heard, 0), coalesce(measured, 0), coalesce(played, 0), listened_at, qid IS NOT NULL,
-       count(*) OVER (), can_download, coalesce(group_id, 0), coalesce(group_name, ''),
-       EXISTS (SELECT 1 FROM episode_chapters ec WHERE ec.episode_id = views.id AND ec.url LIKE 'embedded:%'
-               AND ec.body <> '{"version":"1.2.0","chapters":[]}' AND ec.body <> '{"chapters":[]}')
-FROM views
-WHERE (?1 = 0 OR id = ?1) AND (?2 = 0 OR podcast_id = ?2) AND (?3 = '' OR state = ?3) AND (?4 = '' OR listening_state = ?4)
-  AND (?5 = '' OR instr(fold(title), fold(?5)) > 0 OR (?14 <> '' AND id IN (SELECT rowid FROM episodes_fts WHERE episodes_fts MATCH ?14)))
-  AND (NOT ?6 OR qid IS NOT NULL) AND (?9 = 0 OR season = ?9)
-  AND (?10 = 0 OR (?10 = -1 AND group_id IS NULL) OR group_id = ?10) AND (NOT ?12 OR psubscribed) AND (?13 = 0 OR iid IS NOT NULL)
-  AND (NOT ?15 OR EXISTS (SELECT 1 FROM user_favorites uf WHERE uf.user_id = ?11 AND uf.podcast_id = views.podcast_id))
-  AND (NOT pdiscovery OR ?1 <> 0 OR ?2 <> 0 OR coalesce(heard, 0) > 0 OR coalesce(played, 0) OR qid IS NOT NULL)`
+const episodeViewColumns = `e.id, e.podcast_id, e.identity, e.guid, e.title, e.description, e.link, e.published_at,
+       e.duration_seconds, e.episode_type, e.season, e.number, e.image_url,
+       e.enclosure_url, e.enclosure_type, e.enclosure_length, e.chapters_url, e.transcript_url, e.transcript_type, e.created_at, e.updated_at`
+
+const downloadViewColumns = `coalesce(d.status, 'pending'), coalesce(d.attempts, 0), d.next_attempt_at, coalesce(d.last_error, ''),
+       coalesce(d.base_path, ''), coalesce(d.audio_path, ''), coalesce(d.size, 0), coalesce(d.sha256, ''), d.completed_at`
+
+// canDownloadExpr matches downloadable("e") using the already-joined podcasts (p) and podcast_groups (g) rows.
+const canDownloadExpr = `(p.subscribed AND coalesce(g.download_mode, p.download_mode) <> 'stream')`
 
 // ListEpisodeViews returns the episodes chosen by a filter, and how many there
 // are without its Limit and Offset.
 func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []EpisodeView, total int, err error) {
-	order := " ORDER BY published_at DESC NULLS LAST, id DESC"
+	uid := UserID(ctx)
+	var b strings.Builder
+	args := make([]any, 0, 12)
+	addArg := func(v any) string {
+		args = append(args, v)
+		return "?"
+	}
+
+	b.WriteString(`SELECT ` + episodeViewColumns + `, ` + downloadViewColumns + `,
+       CASE
+           WHEN coalesce(d.audio_path, '') <> '' THEN 'downloaded'
+           WHEN d.status = 'failed' THEN 'failed'
+           WHEN d.status = 'pending' AND ` + canDownloadExpr + ` THEN 'pending'
+           ELSE 'missing' END,
+       coalesce(nullif(p.custom_title, ''), p.title), coalesce(p.slug, ''),
+       coalesce(l.position_seconds, 0), coalesce(l.duration_seconds, 0), coalesce(l.played, 0), l.updated_at,
+       pq.episode_id IS NOT NULL,
+       count(*) OVER (), ` + canDownloadExpr + `, coalesce(e.group_id, 0), coalesce(g.name, ''),
+       EXISTS (SELECT 1 FROM episode_chapters ec WHERE ec.episode_id = e.id AND ec.url LIKE 'embedded:%'
+               AND ec.body <> '{"version":"1.2.0","chapters":[]}' AND ec.body <> '{"chapters":[]}')
+FROM episodes e
+JOIN podcasts p ON p.id = e.podcast_id
+LEFT JOIN podcast_groups g ON g.id = e.group_id`)
+
+	switch f.State {
+	case StateDownloaded:
+		b.WriteString("\nJOIN downloads d ON d.episode_id = e.id AND coalesce(d.audio_path, '') <> ''")
+	case StateFailed:
+		b.WriteString("\nJOIN downloads d ON d.episode_id = e.id AND coalesce(d.audio_path, '') = '' AND d.status = 'failed'")
+	case StatePending:
+		b.WriteString("\nJOIN downloads d ON d.episode_id = e.id AND coalesce(d.audio_path, '') = '' AND d.status = 'pending'")
+	default:
+		b.WriteString("\nLEFT JOIN downloads d ON d.episode_id = e.id")
+	}
+
+	switch f.Listening {
+	case Played:
+		b.WriteString("\nJOIN listening l ON l.episode_id = e.id AND l.user_id = " + addArg(uid) + " AND l.played = 1")
+	case InProgress:
+		b.WriteString("\nJOIN listening l ON l.episode_id = e.id AND l.user_id = " + addArg(uid) + " AND l.played = 0 AND l.position_seconds > 0")
+	default:
+		b.WriteString("\nLEFT JOIN listening l ON l.episode_id = e.id AND l.user_id = " + addArg(uid))
+	}
+
+	if f.Queued {
+		b.WriteString("\nJOIN play_queue pq ON pq.episode_id = e.id AND pq.user_id = " + addArg(uid))
+	} else {
+		b.WriteString("\nLEFT JOIN play_queue pq ON pq.episode_id = e.id AND pq.user_id = " + addArg(uid))
+	}
+
+	if f.Playlist != 0 {
+		b.WriteString("\nJOIN playlist_items pi ON pi.episode_id = e.id AND pi.playlist_id = " + addArg(f.Playlist) +
+			" AND pi.playlist_id IN (SELECT id FROM playlists WHERE user_id = " + addArg(uid) + ")")
+	}
+
+	if f.Favorite {
+		b.WriteString("\nJOIN user_favorites uf ON uf.user_id = " + addArg(uid) + " AND uf.podcast_id = e.podcast_id")
+	}
+
+	var conds []string
+	if f.EpisodeID != 0 {
+		conds = append(conds, "e.id = "+addArg(f.EpisodeID))
+	}
+	if f.PodcastID != 0 {
+		conds = append(conds, "e.podcast_id = "+addArg(f.PodcastID))
+	}
+	switch f.State {
+	case StatePending:
+		conds = append(conds, canDownloadExpr)
+	case StateMissing:
+		conds = append(conds, "coalesce(d.audio_path, '') = '' AND coalesce(d.status, '') <> 'failed' AND NOT (coalesce(d.status, '') = 'pending' AND "+canDownloadExpr+")")
+	}
+	if f.Listening == Unplayed {
+		conds = append(conds, "(l.episode_id IS NULL OR (NOT l.played AND l.position_seconds <= 0))")
+	}
+	if search := strings.TrimSpace(f.Search); search != "" {
+		if fts := ftsQuery(search); fts != "" {
+			conds = append(conds, "e.id IN (SELECT rowid FROM episodes_fts WHERE episodes_fts MATCH "+addArg(fts)+")")
+		} else {
+			conds = append(conds, "instr(fold(e.title), fold("+addArg(search)+")) > 0")
+		}
+	}
+	if f.Season != 0 {
+		conds = append(conds, "e.season = "+addArg(f.Season))
+	}
+	switch {
+	case f.Group == NoGroup:
+		conds = append(conds, "e.group_id IS NULL")
+	case f.Group > 0:
+		conds = append(conds, "e.group_id = "+addArg(f.Group))
+	}
+	if f.Subscribed {
+		conds = append(conds, "p.subscribed = 1")
+	}
+	if f.EpisodeID == 0 && f.PodcastID == 0 {
+		conds = append(conds, "(NOT p.discovery OR coalesce(l.position_seconds, 0) > 0 OR coalesce(l.played, 0) OR pq.episode_id IS NOT NULL)")
+	}
+	if len(conds) > 0 {
+		b.WriteString("\nWHERE ")
+		b.WriteString(strings.Join(conds, " AND "))
+	}
+
 	switch {
 	case f.Queued:
-		order = " ORDER BY place"
+		b.WriteString(" ORDER BY pq.place")
 	case f.Playlist != 0:
-		order = " ORDER BY item_place"
+		b.WriteString(" ORDER BY pi.place")
 	case f.ByListening:
-		order = " ORDER BY listened_at DESC NULLS LAST, id DESC"
+		b.WriteString(" ORDER BY l.updated_at DESC NULLS LAST, e.id DESC")
 	case f.OldestFirst:
-		order = " ORDER BY published_at ASC NULLS LAST, id ASC"
+		b.WriteString(" ORDER BY e.published_at ASC NULLS LAST, e.id ASC")
+	default:
+		b.WriteString(" ORDER BY e.published_at DESC NULLS LAST, e.id DESC")
 	}
 	limit := f.Limit
 	if limit == 0 {
 		limit = -1
 	}
-	search := strings.TrimSpace(f.Search)
-	rows, err := s.db.QueryContext(ctx, episodeViews+order+" LIMIT ?7 OFFSET ?8",
-		f.EpisodeID, f.PodcastID, f.State, f.Listening, search, f.Queued, limit, f.Offset, f.Season, f.Group, UserID(ctx), f.Subscribed, f.Playlist, ftsQuery(search), f.Favorite)
+	b.WriteString(" LIMIT " + addArg(limit) + " OFFSET " + addArg(f.Offset))
+
+	rows, err := s.db.QueryContext(ctx, b.String(), args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -209,15 +291,15 @@ type Stats struct {
 // PodcastStats returns the counts by podcast ID.
 func (s *Store) PodcastStats(ctx context.Context) (map[int64]Stats, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT podcast_id, count(*),
-       count(*) FILTER (WHERE coalesce(audio_path, '') <> ''),
-       count(*) FILTER (WHERE coalesce(audio_path, '') = '' AND status = 'pending' AND `+downloadable("e")+`),
-       count(*) FILTER (WHERE coalesce(audio_path, '') = '' AND status = 'failed'),
-       coalesce(sum(size) FILTER (WHERE audio_path <> ''), 0),
-       count(*) FILTER (WHERE coalesce(audio_path, '') <> '' AND NOT coalesce(played, 0))
+SELECT e.podcast_id, count(*),
+       count(*) FILTER (WHERE coalesce(d.audio_path, '') <> ''),
+       count(*) FILTER (WHERE coalesce(d.audio_path, '') = '' AND d.status = 'pending' AND `+downloadable("e")+`),
+       count(*) FILTER (WHERE coalesce(d.audio_path, '') = '' AND d.status = 'failed'),
+       coalesce(sum(d.size) FILTER (WHERE d.audio_path <> ''), 0),
+       count(*) FILTER (WHERE coalesce(d.audio_path, '') <> '' AND NOT coalesce(l.played, 0))
 FROM episodes AS e
-LEFT JOIN downloads ON downloads.episode_id = e.id
-LEFT JOIN listening ON listening.episode_id = e.id AND listening.user_id = ?1
+LEFT JOIN downloads AS d ON d.episode_id = e.id
+LEFT JOIN listening AS l ON l.episode_id = e.id AND l.user_id = ?1
 GROUP BY e.podcast_id`, UserID(ctx))
 	if err != nil {
 		return nil, err

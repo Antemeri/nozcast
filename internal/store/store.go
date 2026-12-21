@@ -117,6 +117,9 @@ func openDB(path string) (*sql.DB, error) {
 		"_pragma": {
 			"busy_timeout(15000)", // wait for another writer instead of failing at once
 			"foreign_keys(1)",     // off by default in SQLite
+			"synchronous(NORMAL)", // safe and faster with WAL
+			"cache_size(-16000)",  // 16 MiB page cache for large libraries
+			"temp_store(MEMORY)",  // keep temp sort/CTE tables in RAM
 		},
 		"_txlock": {"immediate"}, // take the write lock when the transaction starts
 	}
