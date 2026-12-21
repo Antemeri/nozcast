@@ -53,7 +53,7 @@ The podcasts in these screenshots are made up.
 
 Nozcast runs in Docker behind the reverse proxy of your choice.
 
-**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64 (`ghcr.io/antemeri/nozcast:0.10.0`, or `latest`). You only need the compose file and the settings, no source and no build:
+**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64 (`ghcr.io/antemeri/nozcast:0.11.0`, or `latest`). You only need the compose file and the settings, no source and no build:
 
 ```bash
 mkdir nozcast && cd nozcast
