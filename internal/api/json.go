@@ -57,6 +57,7 @@ type podcastJSON struct {
 	KeepLast          int                `json:"keep_last"`          // copies kept in the automatic mode, the most recent; 0: all
 	DeletePlayedOnly  bool               `json:"delete_played_only"` // beyond them, only the episodes that were played go
 	GroupsEnabled     bool               `json:"groups_enabled"`
+	IsFavorite        bool               `json:"is_favorite"`
 	counts
 	LastCheckedAt *time.Time `json:"last_checked_at,omitempty"`
 	LastError     string     `json:"last_error,omitempty"`
@@ -69,7 +70,7 @@ func podcastOf(p library.Podcast) podcastJSON {
 		ID: p.ID, Title: p.Title, Description: p.Description, Author: p.Author, Link: p.Link, Language: p.Language,
 		FeedURL: p.FeedURL, CoverURL: fmt.Sprintf("%s/podcasts/%d/cover", prefix, p.ID), Paused: !p.Subscribed,
 		Subscribed: p.Subscribed, Discovery: p.Discovery, DownloadMode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEveryMinutes: int(p.CheckEvery / time.Minute),
-		KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly, GroupsEnabled: p.GroupsEnabled, counts: countsOf(p.Stats), LastError: p.LastError,
+		KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly, GroupsEnabled: p.GroupsEnabled, IsFavorite: p.Favorite, counts: countsOf(p.Stats), LastError: p.LastError,
 	}
 	if p.Subscribed {
 		j.LastCheckedAt = timeOrNil(p.LastFetchedAt)
@@ -244,6 +245,25 @@ func progressList(all []store.Listening) []progressJSON {
 		list[i] = progressOf(l)
 	}
 	return list
+}
+
+type bookmarkJSON struct {
+	ID           int64     `json:"id"`
+	EpisodeID    int64     `json:"episode_id"`
+	PodcastID    int64     `json:"podcast_id"`
+	EpisodeTitle string    `json:"episode_title"`
+	PodcastTitle string    `json:"podcast_title"`
+	Position     float64   `json:"position_seconds"`
+	Note         string    `json:"note"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+func bookmarkOf(b store.Bookmark) bookmarkJSON {
+	return bookmarkJSON{
+		ID: b.ID, EpisodeID: b.EpisodeID, PodcastID: b.PodcastID,
+		EpisodeTitle: b.EpisodeTitle, PodcastTitle: b.PodcastTitle,
+		Position: b.Position, Note: b.Note, CreatedAt: b.CreatedAt,
+	}
 }
 
 // meJSON is the account that makes the request.

@@ -93,10 +93,11 @@ func (l *Library) WithLocalClients() *Library {
 	return l
 }
 
-// Podcast is a podcast with its counts.
+// Podcast is a podcast with its counts and per-user favorite flag.
 type Podcast struct {
 	store.Podcast
-	Stats store.Stats
+	Stats    store.Stats
+	Favorite bool
 }
 
 // Podcasts returns all podcasts by title, the unsubscribed ones last.
@@ -109,9 +110,13 @@ func (l *Library) Podcasts(ctx context.Context) ([]Podcast, error) {
 	if err != nil {
 		return nil, err
 	}
+	favs, err := l.DB.FavoritePodcastIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
 	podcasts := make([]Podcast, len(list))
 	for i, p := range list {
-		podcasts[i] = Podcast{p, stats[p.ID]}
+		podcasts[i] = Podcast{Podcast: p, Stats: stats[p.ID], Favorite: favs[p.ID]}
 	}
 	return podcasts, nil
 }
@@ -123,7 +128,11 @@ func (l *Library) Podcast(ctx context.Context, id int64) (Podcast, error) {
 		return Podcast{}, err
 	}
 	stats, err := l.DB.PodcastStats(ctx)
-	return Podcast{p, stats[id]}, err
+	if err != nil {
+		return Podcast{}, err
+	}
+	favs, err := l.DB.FavoritePodcastIDs(ctx)
+	return Podcast{Podcast: p, Stats: stats[id], Favorite: favs[id]}, err
 }
 
 // Episodes returns the episodes chosen by f and their total number.

@@ -14,6 +14,7 @@
     {{if $p.LastError}}<p class="form-error">{{t "podcast.last_error" $p.LastError (moment $p.NextFetchAt)}}</p>{{end}}
     <div class="actions">
       {{with $p.Next}}<button type="button" class="button primary big" {{player .}}>{{icon "play"}}<span>{{if eq .Listening "in_progress"}}{{t "episode.resume"}}{{else}}{{t "episode.listen"}}{{end}}</span></button>{{end}}
+      <form method="post" action="/podcasts/{{$p.ID}}/favori" hx-swap="outerHTML show:none"><button class="button{{if $p.Favorite}} primary{{end}}" name="favori" value="{{if $p.Favorite}}non{{else}}oui{{end}}">{{icon "star"}}{{if $p.Favorite}}{{t "podcast.favorite.remove"}}{{else}}{{t "podcast.favorite.add"}}{{end}}</button></form>
       {{if $.Admin}}
       {{if $p.Subscribed}}<form method="post" action="/podcasts/{{$p.ID}}/verifier" hx-swap="outerHTML show:none" hx-disabled-elt="find button"><button class="button">{{icon "refresh"}}{{t "podcast.check"}}</button></form>
       {{if and $p.Stats.Missing (or (ne $p.DownloadMode "stream") $p.Groups)}}<form method="post" action="/podcasts/{{$p.ID}}/tout-telecharger" hx-swap="outerHTML show:none" hx-disabled-elt="find button" hx-confirm="{{t "podcast.download_all.confirm" $p.Stats.Missing}}"><button class="button">{{icon "download"}}{{t "podcast.download_all"}}</button></form>{{end}}

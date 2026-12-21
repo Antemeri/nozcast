@@ -67,6 +67,8 @@ func (a *api) routes() map[string]handlerFunc {
 		"PATCH /podcasts/{id}/settings":                a.settings,
 		"POST /podcasts/{id}/download-all":             a.downloadAll,
 		"GET /podcasts/{id}/groups":                    a.listGroups,
+		"POST /podcasts/{id}/favorite":                 a.addFavorite,
+		"DELETE /podcasts/{id}/favorite":               a.removeFavorite,
 		"GET /podcasts/{id}/cover":                     a.cover,
 		"GET /episodes":                                a.listEpisodes,
 		"GET /episodes/{id}":                           a.getEpisode,
@@ -74,8 +76,12 @@ func (a *api) routes() map[string]handlerFunc {
 		"GET /episodes/{id}/image":                     a.image,
 		"GET /episodes/{id}/chapters":                  a.chapters,
 		"GET /episodes/{id}/transcript":                a.transcript,
+		"GET /episodes/{id}/bookmarks":                 a.listEpisodeBookmarks,
+		"POST /episodes/{id}/bookmarks":                a.createBookmark,
 		"POST /episodes/{id}/download":                 a.download,
 		"PUT /episodes/{id}/progress":                  a.saveProgress,
+		"GET /bookmarks":                               a.listAllBookmarks,
+		"DELETE /bookmarks/{id}":                       a.deleteBookmark,
 		"GET /progress":                                a.listProgress,
 		"POST /progress":                               a.sendProgress,
 		"GET /queue":                                   a.listQueue,
@@ -220,10 +226,10 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var feed scheduler.FeedError
 	switch {
 	case errors.As(err, &known):
-	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, library.ErrNoFile),
+	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrBookmarkNotFound), errors.Is(err, library.ErrNoFile),
 		errors.Is(err, library.ErrNoChapters), errors.Is(err, library.ErrNoTranscript):
 		known = httpError{http.StatusNotFound, err.Error()}
-	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName):
+	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName), errors.Is(err, store.ErrInvalidBookmark):
 		known = httpError{http.StatusBadRequest, err.Error()}
 	case errors.Is(err, library.ErrNotSubscribed), errors.Is(err, library.ErrStreamOnly):
 		known = httpError{http.StatusConflict, err.Error()}
@@ -376,6 +382,79 @@ func (a *api) listGroups(w http.ResponseWriter, r *http.Request) (any, error) {
 func (a *api) podcast(ctx context.Context, id int64) (any, error) {
 	p, err := a.Podcast(ctx, id)
 	return podcastOf(p), err
+}
+
+func (a *api) addFavorite(w http.ResponseWriter, r *http.Request) (any, error) {
+	return a.setFavorite(r, true)
+}
+
+func (a *api) removeFavorite(w http.ResponseWriter, r *http.Request) (any, error) {
+	return a.setFavorite(r, false)
+}
+
+func (a *api) setFavorite(r *http.Request, fav bool) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.DB.SetFavorite(r.Context(), id, fav, time.Now()); err != nil {
+		return nil, err
+	}
+	return a.podcast(r.Context(), id)
+}
+
+func (a *api) listAllBookmarks(w http.ResponseWriter, r *http.Request) (any, error) {
+	return a.bookmarksResponse(r.Context(), 0)
+}
+
+func (a *api) listEpisodeBookmarks(w http.ResponseWriter, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := a.DB.EpisodeView(r.Context(), id); err != nil {
+		return nil, err
+	}
+	return a.bookmarksResponse(r.Context(), id)
+}
+
+func (a *api) bookmarksResponse(ctx context.Context, episodeID int64) (any, error) {
+	items, err := a.DB.ListBookmarks(ctx, episodeID)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]bookmarkJSON, len(items))
+	for i, b := range items {
+		list[i] = bookmarkOf(b)
+	}
+	return map[string]any{"bookmarks": list}, nil
+}
+
+func (a *api) createBookmark(w http.ResponseWriter, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var body struct {
+		Position float64 `json:"position_seconds"`
+		Note     string  `json:"note"`
+	}
+	if err := readStrictJSON(r, &body); err != nil {
+		return nil, err
+	}
+	b, err := a.DB.AddBookmark(r.Context(), id, body.Position, body.Note, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return created{bookmarkOf(b)}, nil
+}
+
+func (a *api) deleteBookmark(w http.ResponseWriter, r *http.Request) (any, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	return nil, a.DB.DeleteBookmark(r.Context(), id)
 }
 
 func (a *api) addPodcast(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -714,6 +793,13 @@ func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) 
 		f.Subscribed = true
 	default:
 		return nil, badRequest("subscribed must be true or false")
+	}
+	switch q.Get("favorite") {
+	case "", "false", "0":
+	case "true", "1":
+		f.Favorite = true
+	default:
+		return nil, badRequest("favorite must be true or false")
 	}
 	podcast, err1 := queryNumber(r, "podcast_id", 0, 1, 1<<62)
 	limit, err2 := queryNumber(r, "limit", defaultLimit, 1, maxLimit)

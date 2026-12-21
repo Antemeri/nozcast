@@ -28,6 +28,19 @@
     <span class="stamp-text">{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</span></li>{{end}}</ol>{{end}}
 </section>{{end}}{{end}}
 {{if $e.Episode.Description}}<section class="notes"><h2>{{t "episode.description"}}</h2>{{episodeNotes $e}}</section>{{end}}
+<section id="bookmarks" class="chapters" aria-labelledby="bookmarks-title">
+  <h2 id="bookmarks-title">{{icon "bookmark"}} {{t "bookmarks.title"}}</h2>
+  {{with $d.Bookmarks}}<ol class="stamps">{{range .}}<li>
+    {{if $e.Playable}}<button type="button" class="stamp" {{player $e}} data-at="{{.Position}}" aria-label="{{t "bookmarks.listen" (clock .Position)}}">{{clock .Position}}</button>{{else}}<span class="stamp">{{clock .Position}}</span>{{end}}
+    <span class="stamp-text">{{if .Note}}{{.Note}}{{else}}{{t "bookmarks.no_note"}}{{end}}</span>
+    <form method="post" action="/signets/{{.ID}}/supprimer" hx-swap="outerHTML show:none"><button class="quiet" aria-label="{{t "bookmarks.delete"}}" title="{{t "bookmarks.delete"}}">{{icon "close"}}</button></form>
+  </li>{{end}}</ol>{{end}}
+  <form class="inline" method="post" action="/episodes/{{$e.Episode.ID}}/signets" hx-swap="outerHTML show:none">
+    <label>{{t "bookmarks.position"}}<input name="position" placeholder="04:12" value="{{if gt $e.Position 0.0}}{{clock $e.Position}}{{end}}" required></label>
+    <label>{{t "bookmarks.note"}}<input name="note" maxlength="280" placeholder="{{t "bookmarks.note_placeholder"}}"></label>
+    <button class="button">{{icon "bookmark"}}{{t "bookmarks.add"}}</button>
+  </form>
+</section>
 {{if $d.Transcript.Announced}}{{if or (not $d.Transcript.Asked) $d.Transcript.Failed $d.Transcript.List}}<section id="transcript" class="transcript" aria-labelledby="transcript-title">
   <h2 id="transcript-title">{{t "episode.transcript"}}</h2>
   {{if not $d.Transcript.Asked}}<p class="hint">{{t "episode.transcript.hint"}}</p>

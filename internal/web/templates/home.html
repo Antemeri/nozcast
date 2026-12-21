@@ -13,9 +13,10 @@
     <span class="card-title">{{.Episode.Title}}</span><span class="meta">{{t "row.left" (remaining .)}}</span></button></li>{{end}}
 </ul></section>{{end}}
 {{if or .Data.Fresh .Data.Podcasts}}<section><h2>{{t "home.fresh"}}</h2>
-<nav class="chips" aria-label="{{t "home.lists"}}"><a href="/?liste=telecharges"{{if eq .Data.List "telecharges"}} aria-current="true"{{end}}>{{t "home.list.downloaded"}}</a><a href="/?liste=tous"{{if eq .Data.List "tous"}} aria-current="true"{{end}}>{{t "home.list.all"}}</a></nav>
+<nav class="chips" aria-label="{{t "home.lists"}}"><a href="/?liste=favoris"{{if eq .Data.List "favoris"}} aria-current="true"{{end}}>{{t "home.list.favorites"}}</a><a href="/?liste=telecharges"{{if eq .Data.List "telecharges"}} aria-current="true"{{end}}>{{t "home.list.downloaded"}}</a><a href="/?liste=tous"{{if eq .Data.List "tous"}} aria-current="true"{{end}}>{{t "home.list.all"}}</a></nav>
 {{if .Data.Fresh}}<ul class="rows">{{range .Data.Fresh}}{{template "row" dict "E" . "Where" ""}}
 {{end}}</ul>
+{{else if eq .Data.List "favoris"}}<p class="hint">{{t "home.list.favorites.empty"}}</p>
 {{else if eq .Data.List "tous"}}<p class="hint">{{t "home.list.all.empty"}}</p>
 {{else}}<p class="hint">{{t "home.empty.downloaded"}}</p>{{end}}</section>
 {{else if not .Data.Resume}}<section class="empty"><h2>{{t "home.empty.title"}}</h2>

@@ -12,10 +12,12 @@ var ErrNotAbandoned = errors.New("the podcast is not an abandoned preview")
 // abandoned selects the previews that nobody went on with: opened before ?1, never subscribed to, and no
 // episode of them listened to, queued or downloaded by anyone.
 const abandoned = `discovery AND NOT subscribed AND created_at <= ?1
+  AND NOT EXISTS (SELECT 1 FROM user_favorites f WHERE f.podcast_id = podcasts.id)
   AND NOT EXISTS (SELECT 1 FROM episodes e WHERE e.podcast_id = podcasts.id AND (
         EXISTS (SELECT 1 FROM listening l WHERE l.episode_id = e.id)
      OR EXISTS (SELECT 1 FROM play_queue q WHERE q.episode_id = e.id)
      OR EXISTS (SELECT 1 FROM playlist_items i WHERE i.episode_id = e.id)
+     OR EXISTS (SELECT 1 FROM bookmarks b WHERE b.episode_id = e.id)
      OR EXISTS (SELECT 1 FROM downloads d WHERE d.episode_id = e.id)))`
 
 // AbandonedPreviews returns the previews opened before the time that nobody went on with, oldest first.

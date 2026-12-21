@@ -1,4 +1,8 @@
 {{define "content"}}<header class="top"><h1>{{t "nav.library"}}</h1><a class="button" href="/historique">{{t "history.title"}}</a><a class="button" href="/playlists">{{t "playlists.title"}}</a>{{if .Admin}}<a class="button primary" href="/podcasts/ajouter">{{icon "plus"}}{{t "library.add"}}</a>{{end}}</header>
+{{with .Data.Favorites}}<section><h2>{{icon "star"}} {{t "library.favorites"}}</h2><ul class="covers">{{range .}}
+  <li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span class="card-title">{{.Title}}</span></a>
+  <p class="meta">{{if .LastError}}<span class="state state-error">{{icon "alert"}}{{t "library.feed_error"}}</span>{{else}}<span>{{n "library.to_hear" .Stats.ToHear}}</span>{{end}}</p></li>{{end}}
+</ul></section>{{end}}
 {{if .Data.Subscribed}}<ul class="covers">{{range .Data.Subscribed}}
   <li><a href="/podcasts/{{.ID}}">{{template "podcast-cover" .}}<span class="card-title">{{.Title}}</span></a>
   <p class="meta">{{if .LastError}}<span class="state state-error">{{icon "alert"}}{{t "library.feed_error"}}</span>{{else}}<span>{{n "library.to_hear" .Stats.ToHear}}</span>{{end}}</p></li>{{end}}

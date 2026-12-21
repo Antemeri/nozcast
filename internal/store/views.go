@@ -88,6 +88,7 @@ type EpisodeFilter struct {
 	Group       int64  // the ID of a group, NoGroup for the episodes in none, 0 for any
 	Queued      bool   // only the play queue, in its order
 	Subscribed  bool   // only the podcasts that are followed
+	Favorite    bool   // only the podcasts favorited by the user
 	Playlist    int64  // only the episodes of this playlist of the user, in its order
 	OldestFirst bool
 	ByListening bool // last listened to first
@@ -123,6 +124,7 @@ WHERE (?1 = 0 OR id = ?1) AND (?2 = 0 OR podcast_id = ?2) AND (?3 = '' OR state 
   AND (?5 = '' OR instr(fold(title), fold(?5)) > 0 OR (?14 <> '' AND id IN (SELECT rowid FROM episodes_fts WHERE episodes_fts MATCH ?14)))
   AND (NOT ?6 OR qid IS NOT NULL) AND (?9 = 0 OR season = ?9)
   AND (?10 = 0 OR (?10 = -1 AND group_id IS NULL) OR group_id = ?10) AND (NOT ?12 OR psubscribed) AND (?13 = 0 OR iid IS NOT NULL)
+  AND (NOT ?15 OR EXISTS (SELECT 1 FROM user_favorites uf WHERE uf.user_id = ?11 AND uf.podcast_id = views.podcast_id))
   AND (NOT pdiscovery OR ?1 <> 0 OR ?2 <> 0 OR coalesce(heard, 0) > 0 OR coalesce(played, 0) OR qid IS NOT NULL)`
 
 // ListEpisodeViews returns the episodes chosen by a filter, and how many there
@@ -145,7 +147,7 @@ func (s *Store) ListEpisodeViews(ctx context.Context, f EpisodeFilter) (views []
 	}
 	search := strings.TrimSpace(f.Search)
 	rows, err := s.db.QueryContext(ctx, episodeViews+order+" LIMIT ?7 OFFSET ?8",
-		f.EpisodeID, f.PodcastID, f.State, f.Listening, search, f.Queued, limit, f.Offset, f.Season, f.Group, UserID(ctx), f.Subscribed, f.Playlist, ftsQuery(search))
+		f.EpisodeID, f.PodcastID, f.State, f.Listening, search, f.Queued, limit, f.Offset, f.Season, f.Group, UserID(ctx), f.Subscribed, f.Playlist, ftsQuery(search), f.Favorite)
 	if err != nil {
 		return nil, 0, err
 	}

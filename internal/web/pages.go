@@ -32,10 +32,11 @@ type homeData struct {
 }
 
 // trouble is a feed that has failed for days.
-// The two lists of new episodes on the home page.
+// The three lists of new episodes on the home page.
 const (
 	listDownloaded = "telecharges" // what the server already has
 	listAll        = "tous"        // every recent episode of the podcasts that are followed
+	listFavorites  = "favoris"     // recent episodes of the user's favorite podcasts
 )
 
 const listCookie = "nozcast_home"
@@ -44,12 +45,15 @@ const listCookie = "nozcast_home"
 // the next visits, or else the one kept, or else the downloaded episodes.
 func homeList(rw http.ResponseWriter, r *http.Request) string {
 	asked := r.URL.Query().Get("liste")
-	if asked == listDownloaded || asked == listAll {
-		http.SetCookie(rw, &http.Cookie{Name: listCookie, Value: asked, Path: "/", MaxAge: 365 * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	if asked == listDownloaded || asked == listAll || asked == listFavorites {
+		http.SetCookie(rw, &http.Cookie{
+			Name: listCookie, Value: asked, Path: "/", MaxAge: 365 * 24 * 3600,
+			HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode,
+		})
 		return asked
 	}
-	if c, err := r.Cookie(listCookie); err == nil && c.Value == listAll {
-		return listAll
+	if c, err := r.Cookie(listCookie); err == nil && (c.Value == listAll || c.Value == listFavorites) {
+		return c.Value
 	}
 	return listDownloaded
 }
@@ -75,8 +79,11 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 	d.Resume, _ = list(store.EpisodeFilter{Listening: store.InProgress, ByListening: true, Limit: 8})
 	d.List = homeList(rw, r)
 	fresh := store.EpisodeFilter{Listening: store.Unplayed, State: store.StateDownloaded, Limit: 8}
-	if d.List == listAll {
+	switch d.List {
+	case listAll:
 		fresh = store.EpisodeFilter{Listening: store.Unplayed, Subscribed: true, Limit: 8}
+	case listFavorites:
+		fresh = store.EpisodeFilter{Listening: store.Unplayed, Favorite: true, Limit: 8}
 	}
 	d.Fresh, _ = list(fresh)
 	_, d.Queued = list(store.EpisodeFilter{Queued: true, Limit: 1})
@@ -85,7 +92,12 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 	}
 	podcasts, err := w.Podcasts(r.Context())
 	for _, p := range podcasts {
-		if p.Subscribed && len(d.Podcasts) < 6 {
+		if p.Subscribed && p.Favorite && len(d.Podcasts) < 6 {
+			d.Podcasts = append(d.Podcasts, p)
+		}
+	}
+	for _, p := range podcasts {
+		if p.Subscribed && !p.Favorite && len(d.Podcasts) < 6 {
 			d.Podcasts = append(d.Podcasts, p)
 		}
 	}
@@ -100,13 +112,16 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 }
 
 type podcastsData struct {
-	Subscribed, Others []library.Podcast
+	Favorites, Subscribed, Others []library.Podcast
 }
 
 func (w *web) podcastsPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	podcasts, err := w.Podcasts(r.Context())
 	var d podcastsData
 	for _, p := range podcasts {
+		if p.Favorite {
+			d.Favorites = append(d.Favorites, p)
+		}
 		if p.Subscribed {
 			d.Subscribed = append(d.Subscribed, p)
 		} else {
@@ -291,6 +306,10 @@ func (w *web) episodePage(rw http.ResponseWriter, r *http.Request) (page, error)
 			d.Transcript.Timed = len(d.Transcript.List) > 0 && d.Transcript.List[0].Start >= 0
 		}
 	}
+	d.Bookmarks, err = w.DB.ListBookmarks(r.Context(), id)
+	if err != nil {
+		return page{}, err
+	}
 	return page{template: "episode", Title: e.Episode.Title, Section: "library", Data: d}, nil
 }
 
@@ -298,6 +317,7 @@ func (w *web) episodePage(rw http.ResponseWriter, r *http.Request) (page, error)
 type episodeData struct {
 	View       store.EpisodeView
 	Playlists  []store.Playlist // those of the person, to add the episode to one
+	Bookmarks  []store.Bookmark // timestamped notes of the person on this episode
 	Chapters   extra[extras.Chapter]
 	Transcript extra[extras.Segment]
 }

@@ -489,6 +489,31 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/Group" }
         default: { $ref: "#/components/responses/Error" }
+  /podcasts/{id}/favorite:
+    parameters:
+      - $ref: "#/components/parameters/PodcastID"
+    post:
+      tags: [podcasts]
+      operationId: favoritePodcast
+      summary: Add a podcast to the signed-in account's favorites
+      responses:
+        "200":
+          description: Updated podcast
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [podcasts]
+      operationId: unfavoritePodcast
+      summary: Remove a podcast from the signed-in account's favorites
+      responses:
+        "200":
+          description: Updated podcast
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Podcast" }
+        default: { $ref: "#/components/responses/Error" }
   /podcasts/{id}/cover:
     parameters:
       - $ref: "#/components/parameters/PodcastID"
@@ -523,6 +548,10 @@ paths:
         - name: subscribed
           in: query
           description: When true, only episodes from subscribed podcasts
+          schema: { type: boolean }
+        - name: favorite
+          in: query
+          description: When true, only episodes from podcasts favorited by the signed-in account
           schema: { type: boolean }
         - name: order
           in: query
@@ -647,6 +676,79 @@ paths:
                         end_seconds: { type: number }
                         speaker: { type: string }
                         text: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/bookmarks:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    get:
+      tags: [listening]
+      operationId: listEpisodeBookmarks
+      summary: Timestamped bookmarks of the signed-in account on an episode
+      responses:
+        "200":
+          description: Bookmarks ordered by timestamp
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookmarks]
+                properties:
+                  bookmarks:
+                    type: array
+                    items: { $ref: "#/components/schemas/Bookmark" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [listening]
+      operationId: createBookmark
+      summary: Save a timestamped bookmark on an episode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [position_seconds]
+              additionalProperties: false
+              properties:
+                position_seconds: { type: number, minimum: 0 }
+                note: { type: string, maxLength: 280 }
+      responses:
+        "201":
+          description: Created bookmark
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bookmark" }
+        default: { $ref: "#/components/responses/Error" }
+  /bookmarks:
+    get:
+      tags: [listening]
+      operationId: listBookmarks
+      summary: All timestamped bookmarks of the signed-in account
+      responses:
+        "200":
+          description: Bookmarks newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookmarks]
+                properties:
+                  bookmarks:
+                    type: array
+                    items: { $ref: "#/components/schemas/Bookmark" }
+        default: { $ref: "#/components/responses/Error" }
+  /bookmarks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+    delete:
+      tags: [listening]
+      operationId: deleteBookmark
+      summary: Delete a bookmark of the signed-in account
+      responses:
+        "204": { description: Deleted }
         default: { $ref: "#/components/responses/Error" }
   /episodes/{id}/download:
     parameters:
@@ -1069,6 +1171,7 @@ components:
             max_new_per_check: { type: integer, minimum: 1, maximum: 50, description: "With the `auto` mode: number of new episodes downloaded per check, the most recent ones; the others wait for a request" }
             check_every_minutes: { type: integer, description: "Minutes between two checks of the feed; 0 for the interval of the server" }
             keep_last: { type: integer, description: "With the `auto` mode: how many of the most recent copies are kept, the oldest audio files being deleted beyond them; 0 keeps all of them. Only the audio file goes: the episode, its metadata and its cover stay, and it can be downloaded again while its host has it. Never an episode that is queued, in a playlist, in progress for anyone, or downloaded less than a week ago, nor while the feed fails. Applied only if `auto_delete` of `/status` is true." }
+            is_favorite: { type: boolean, description: "True when the signed-in account has favorited this podcast" }
             delete_played_only: { type: boolean, description: "With `keep_last`: beyond the copies kept, only the episodes that someone played are deleted" }
             groups_enabled: { type: boolean, description: "The episodes are sorted into groups, see `/podcasts/{id}/groups`" }
             last_checked_at: { type: string, format: date-time }
@@ -1188,3 +1291,15 @@ components:
         duration_seconds: { type: number }
         played: { type: boolean }
         updated_at: { type: string, format: date-time }
+    Bookmark:
+      type: object
+      required: [id, episode_id, podcast_id, episode_title, podcast_title, position_seconds, note, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        episode_id: { type: integer, format: int64 }
+        podcast_id: { type: integer, format: int64 }
+        episode_title: { type: string }
+        podcast_title: { type: string }
+        position_seconds: { type: number }
+        note: { type: string }
+        created_at: { type: string, format: date-time }

@@ -328,6 +328,22 @@
     next: () => { next(); },
     open: () => { full.showModal(); showNext(); },
     timer: () => timerDialog.showModal(),
+    bookmark: async () => {
+      if (!episode) return;
+      const at = Math.floor(position());
+      const note = window.prompt(say("bookmark_prompt", clock(at)), "");
+      if (note === null) return;
+      try {
+        const r = await fetch(`/api/v1/episodes/${episode.id}/bookmarks`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ position_seconds: at, note: note.trim() }),
+        });
+        if (!r.ok) show("error", say("bookmark_failed"));
+      } catch {
+        show("error", say("offline"));
+      }
+    },
     close: (button) => button.closest("dialog").close(),
     mute,
   };
