@@ -129,6 +129,15 @@ Built with Go and its standard library, SQLite (pure Go, no CGO), `html/template
 
 The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. A signed APK is attached to each Android [release](https://github.com/Antemeri/nozcast/releases) (`android-v*`, compatible with [Obtainium](https://github.com/ImranR98/Obtainium)): download it, allow installation, then scan the QR code from **Settings → API tokens** on your server (or enter the address and token manually). It is a young app, still a work in progress.
 
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/android-home.png" alt="Android home screen with favourites, continue listening and latest episodes feed"></td>
+    <td width="25%"><img src="docs/screenshots/android-player.png" alt="Android full-screen player with chapters, wavy progress bar, bookmarks and queue"></td>
+    <td width="25%"><img src="docs/screenshots/android-podcast.png" alt="Android podcast page with favourite star, filters and episode groups"></td>
+    <td width="25%"><img src="docs/screenshots/android-episode.png" alt="Android episode page with chapters, timestamped bookmarks and show notes"></td>
+  </tr>
+</table>
+
 ## How it's made
 
 Nozcast is vibe-coded: written almost entirely by Claude, directed by a sysadmin who isn't a developer. It has a real test suite and documented design choices, but no experienced developer has reviewed it line by line. Keep backups, read the code before exposing it to the internet, and feel free to open an issue or a pull request.

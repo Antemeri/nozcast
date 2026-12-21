@@ -78,6 +78,11 @@ android {
         compose = true
         buildConfig = true
     }
+    // Exigé par F-Droid et IzzyOnDroid : retire le bloc de métadonnées chiffré destiné au Play Store.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 // Garde une trace du format de la base, utile le jour où il changera.
