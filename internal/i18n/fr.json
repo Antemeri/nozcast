@@ -523,6 +523,8 @@
   "settings.tokens.never_used": "Jamais utilisé",
   "settings.tokens.new": "<strong>Jeton pour %s.</strong> Copie-le maintenant, il ne sera plus affiché.",
   "settings.tokens.new_label": "Nouveau jeton",
+  "settings.tokens.qr_help": "Scanne ce QR code depuis l'application Android pour remplir automatiquement l'adresse du serveur et le jeton.",
+  "settings.tokens.qr_label": "QR code de connexion",
   "settings.tokens.revoke": "Révoquer",
   "settings.tokens.revoke_confirm": "L'appli qui utilise ce jeton n'aura plus accès au serveur. Le révoquer ?",
   "settings.tokens.revoke_label": "Révoquer %s",

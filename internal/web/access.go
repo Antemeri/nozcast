@@ -2,7 +2,9 @@ package web
 
 import (
 	"errors"
+	"html/template"
 	"net/http"
+	"strings"
 
 	"github.com/Antemeri/nozcast/internal/auth"
 	"github.com/Antemeri/nozcast/internal/i18n"
@@ -114,6 +116,7 @@ type settings struct {
 	Tokens   []store.APIToken
 	NewToken string // shown once
 	NewName  string
+	NewQR    template.HTML // inline SVG QR code shown once alongside NewToken
 	Overview any
 	Previews int // previews that nobody went on with, for the administrator
 }
@@ -141,7 +144,19 @@ func (w *web) createToken(rw http.ResponseWriter, r *http.Request) (page, error)
 		return page{}, nil
 	}
 	rw.Header().Set("HX-Push-Url", "/reglages")
-	return w.settings(r, settings{NewToken: token, NewName: name})
+	serverURL := strings.TrimRight(w.PublicURL, "/")
+	if serverURL == "" && r.Host != "" {
+		scheme := "http"
+		if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+			scheme = "https"
+		}
+		serverURL = scheme + "://" + r.Host
+	}
+	var qr template.HTML
+	if serverURL != "" {
+		qr, _ = qrSVG(connectionQRURI(serverURL, token), translator(r).T("settings.tokens.qr_label"))
+	}
+	return w.settings(r, settings{NewToken: token, NewName: name, NewQR: qr})
 }
 
 func (w *web) revokeToken(r *http.Request) (string, error) {

@@ -6,7 +6,8 @@
 <section class="panel"><h2>{{t "settings.tokens"}}</h2>
 <p>{{t "settings.tokens.help"}}</p>
 {{with .Data.NewToken}}<div class="fresh-token" role="status"><p>{{h "settings.tokens.new" $.Data.NewName}}</p>
-  <div class="copy"><input readonly value="{{.}}" aria-label="{{t "settings.tokens.new_label"}}"><button type="button" class="button" data-copy>{{t "js.copy"}}</button></div></div>{{end}}
+  <div class="copy"><input readonly value="{{.}}" aria-label="{{t "settings.tokens.new_label"}}"><button type="button" class="button" data-copy>{{t "js.copy"}}</button></div>
+  {{with $.Data.NewQR}}<div class="token-qr-box">{{.}}<p class="hint">{{t "settings.tokens.qr_help"}}</p></div>{{end}}</div>{{end}}
 {{with .Data.Tokens}}<ul class="tokens">{{range .}}<li><div><strong>{{.Name}}</strong><p class="meta"><span>{{t "settings.tokens.created" (moment .CreatedAt)}}</span><span>{{if .LastUsedAt.IsZero}}{{t "settings.tokens.never_used"}}{{else}}{{t "settings.tokens.used" (moment .LastUsedAt)}}{{end}}</span></p></div>
   <form method="post" action="/reglages/jetons/{{.ID}}/revoquer" hx-swap="outerHTML show:none" hx-confirm="{{t "settings.tokens.revoke_confirm"}}"><button class="button small" aria-label="{{t "settings.tokens.revoke_label" .Name}}">{{t "settings.tokens.revoke"}}</button></form></li>{{end}}</ul>{{end}}
 <form class="inline" method="post" action="/reglages/jetons" hx-swap="outerHTML show:none"><label>{{t "settings.tokens.device"}}<input name="nom" placeholder="Pixel" maxlength="60" required></label><button class="button">{{t "settings.tokens.create"}}</button></form>

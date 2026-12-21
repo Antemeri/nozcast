@@ -251,6 +251,8 @@ label{display:flex;flex-direction:column;gap:6px;font-weight:600}
 .tokens li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-strong)}
 .panel .tokens form{display:block}
 .fresh-token{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:20px 20px 20px 7px;background:var(--ok-ground);color:var(--ok-text)}
+.token-qr-box{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.token-qr{width:184px;height:184px;border-radius:14px;flex:none;background:#fff}
 
 /* Téléchargements */
 .sum{padding:22px 20px;border-radius:32px 32px 32px 11px;background:var(--surface)}

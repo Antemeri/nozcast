@@ -44,4 +44,17 @@
     <string name="settings_language_system">System language</string>
     <string name="settings_language_french">Français</string>
     <string name="settings_language_english">English</string>
+
+    <!-- QR code & updates -->
+    <string name="settings_scan_qr">Scan a QR code</string>
+    <string name="settings_qr_prompt">Scan the QR code shown in Nozcast web settings</string>
+    <string name="error_qr_title">Unrecognised QR code</string>
+    <string name="error_qr_hint">Create an API token in the Nozcast web interface and scan the QR code shown there.</string>
+    <string name="settings_section_about">App</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_checking">Checking for updates…</string>
+    <string name="settings_update_latest">You already have the latest version.</string>
+    <string name="settings_update_available">Version %1$s available on GitHub</string>
+    <string name="settings_update_download">Open download page</string>
+    <string name="settings_update_failed">Could not check for updates right now.</string>
 </resources>

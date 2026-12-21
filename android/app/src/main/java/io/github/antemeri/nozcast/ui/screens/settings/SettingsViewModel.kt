@@ -2,6 +2,7 @@ package io.github.antemeri.nozcast.ui.screens.settings
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.BuildConfig
 import io.github.antemeri.nozcast.data.LoadError
 import io.github.antemeri.nozcast.data.LoadFailure
 import io.github.antemeri.nozcast.data.api.ServerStatus
@@ -28,7 +30,10 @@ import io.github.antemeri.nozcast.settings.ConnectionStore
 import io.github.antemeri.nozcast.settings.DEFAULT_SERVER_URL
 import io.github.antemeri.nozcast.settings.ServerConnection
 import io.github.antemeri.nozcast.settings.TokenEncryptionException
+import io.github.antemeri.nozcast.settings.UpdateChecker
+import io.github.antemeri.nozcast.settings.UpdateStatus
 import io.github.antemeri.nozcast.settings.display
+import io.github.antemeri.nozcast.settings.parseConnectionQr
 import io.github.antemeri.nozcast.settings.parseServerUrl
 import io.github.antemeri.nozcast.ui.container
 import okhttp3.HttpUrl
@@ -63,6 +68,7 @@ sealed interface TestResult {
     data class Failure(val error: LoadError, val detail: String? = null) : TestResult
     data object BadAddress : TestResult
     data object MissingToken : TestResult
+    data object BadQr : TestResult
 }
 
 /** Vérification discrète de la connexion enregistrée, faite à l'ouverture de l'écran. */
@@ -85,6 +91,7 @@ data class SettingsUiState(
     val tokenSaved: Boolean = false,
     val testing: Boolean = false,
     val result: TestResult? = null,
+    val update: UpdateStatus = UpdateStatus.Idle,
 ) {
     val showForm get() = host == null || editing
 }
@@ -137,6 +144,27 @@ class SettingsViewModel(
     }
 
     fun setAddress(text: String) = _state.update { it.copy(address = text, result = null) }
+
+    /** Remplit l'adresse et le jeton depuis un QR code Nozcast, puis teste la connexion. */
+    fun applyQr(raw: String) {
+        val parsed = parseConnectionQr(raw)
+        if (parsed == null) {
+            _state.update { it.copy(result = TestResult.BadQr) }
+            return
+        }
+        token.setTextAndPlaceCursorAtEnd(parsed.token)
+        _state.update { it.copy(address = parsed.url.display(), result = null) }
+        connect()
+    }
+
+    fun checkForUpdate() {
+        if (_state.value.update == UpdateStatus.Checking) return
+        _state.update { it.copy(update = UpdateStatus.Checking) }
+        viewModelScope.launch {
+            val status = UpdateChecker.check(BuildConfig.VERSION_NAME)
+            _state.update { it.copy(update = status) }
+        }
+    }
 
     fun edit() = _state.update { it.copy(editing = true, result = null) }
 

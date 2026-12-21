@@ -523,6 +523,8 @@
   "settings.tokens.never_used": "Never used",
   "settings.tokens.new": "<strong>Token for %s.</strong> Copy it now, it will not be shown again.",
   "settings.tokens.new_label": "New token",
+  "settings.tokens.qr_help": "Scan this QR code from the Android app to fill in the server address and token automatically.",
+  "settings.tokens.qr_label": "Connection QR code",
   "settings.tokens.revoke": "Revoke",
   "settings.tokens.revoke_confirm": "The app that uses this token will no longer reach the server. Revoke it?",
   "settings.tokens.revoke_label": "Revoke %s",

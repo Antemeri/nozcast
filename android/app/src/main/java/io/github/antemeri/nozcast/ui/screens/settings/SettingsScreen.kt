@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +59,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import io.github.antemeri.nozcast.BuildConfig
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.LoadError
 import io.github.antemeri.nozcast.ui.components.LocalNetworkHint
@@ -63,6 +69,7 @@ import io.github.antemeri.nozcast.ui.components.TechnicalDetail
 import io.github.antemeri.nozcast.settings.AppLanguage
 import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.AppTheme
+import io.github.antemeri.nozcast.settings.UpdateStatus
 import io.github.antemeri.nozcast.ui.components.ActionButton
 import io.github.antemeri.nozcast.ui.components.ChoiceOption
 import io.github.antemeri.nozcast.ui.components.ChoiceRow
@@ -99,6 +106,8 @@ class SettingsActions(
     val onTimerTo: (Int) -> Unit = {},
     val onOpenPhone: () -> Unit = {},
     val onOpenStats: () -> Unit = {},
+    val onScanQr: (String) -> Unit = {},
+    val onCheckUpdate: () -> Unit = {},
 )
 
 /** Les réglages à choix multiples : celui dont le panneau est ouvert. */
@@ -158,6 +167,7 @@ fun SettingsScreen(
             TimerSection(timer, actions, onChoose = { choice = it })
             DownloadsSection(app, phoneEpisodes, phoneBytes, actions)
             AppearanceSection(app, actions, onChoose = { choice = it })
+            AboutSection(state.update, actions.onCheckUpdate)
         }
         StatusBarScrim(visible = scroll.canScrollBackward)
     }
@@ -306,11 +316,31 @@ private fun StatusLine(icon: Int, tint: androidx.compose.ui.graphics.Color, text
 @Composable
 private fun ServerForm(state: SettingsUiState, token: TextFieldState, actions: SettingsActions) {
     val focus = LocalFocusManager.current
+    val qrPrompt = stringResource(R.string.settings_qr_prompt)
+    val qrScanner = rememberLauncherForActivityResult(ScanContract()) { scanned ->
+        scanned.contents?.let { actions.onScanQr(it) }
+    }
     val connect = {
         focus.clearFocus() // ferme le clavier
         actions.onConnect()
     }
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(
+            onClick = {
+                focus.clearFocus()
+                qrScanner.launch(
+                    ScanOptions()
+                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        .setBeepEnabled(false)
+                        .setOrientationLocked(false)
+                        .setPrompt(qrPrompt)
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.testing,
+        ) {
+            Text(stringResource(R.string.settings_scan_qr))
+        }
         val colors = OutlinedTextFieldDefaults.colors(
             unfocusedBorderColor = NozcastColors.TextTertiary,
             disabledBorderColor = NozcastColors.Handle,
@@ -397,6 +427,10 @@ private fun ResultPanel(result: TestResult, onGranted: () -> Unit) {
         TestResult.MissingToken -> {
             title = stringResource(R.string.error_token_title)
             text = stringResource(R.string.settings_token_hint)
+        }
+        TestResult.BadQr -> {
+            title = stringResource(R.string.error_qr_title)
+            text = stringResource(R.string.error_qr_hint)
         }
     }
     Surface(
@@ -628,6 +662,60 @@ private fun themeHint(theme: AppTheme): String = stringResource(
         AppTheme.Brown -> R.string.settings_theme_brown_hint
     }
 )
+
+// --- À propos & mises à jour ---
+
+@Composable
+private fun AboutSection(update: UpdateStatus, onCheckUpdate: () -> Unit) {
+    val browser = LocalUriHandler.current
+    Section(R.string.settings_section_about) {
+        FactRow(R.string.server_version, BuildConfig.VERSION_NAME)
+        when (update) {
+            UpdateStatus.Idle -> Unit
+            UpdateStatus.Checking -> Text(
+                stringResource(R.string.settings_update_checking),
+                Modifier.padding(vertical = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NozcastColors.TextSecondary,
+            )
+            UpdateStatus.UpToDate -> StatusLine(
+                R.drawable.ic_check, NozcastColors.Sage, stringResource(R.string.settings_update_latest),
+            )
+            is UpdateStatus.Available -> Column(
+                Modifier.padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    stringResource(R.string.settings_update_available, update.version),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = NozcastColors.TerracottaLight,
+                )
+                ActionButton(
+                    text = stringResource(R.string.settings_update_download),
+                    onClick = {
+                        try {
+                            browser.openUri(update.url)
+                        } catch (_: Exception) {
+                        }
+                    },
+                )
+            }
+            UpdateStatus.Failed -> Text(
+                stringResource(R.string.settings_update_failed),
+                Modifier.padding(vertical = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NozcastColors.TerracottaLight,
+            )
+        }
+        TextButton(
+            onClick = onCheckUpdate,
+            enabled = update != UpdateStatus.Checking,
+        ) {
+            Text(stringResource(R.string.settings_update_check))
+        }
+    }
+}
 
 // --- Aperçus ---
 

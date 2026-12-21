@@ -620,6 +620,8 @@ private fun MainLayer(
                             onTimerTo = onTimerTo,
                             onOpenPhone = openPhone,
                             onOpenStats = openStats,
+                            onScanQr = settings::applyQr,
+                            onCheckUpdate = settings::checkForUpdate,
                         ),
                     )
                 }
