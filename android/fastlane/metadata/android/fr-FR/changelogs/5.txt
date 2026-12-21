@@ -1,0 +1,5 @@
+- Boîte de réception façon cartes glissables (destination file ou playlist, Tout ignorer)
+- Dossiers personnels de podcasts et page Signets recherchable avec export Markdown
+- Saut intro/outro par podcast et « Marquer les plus anciens comme écoutés »
+- Modules de la bibliothèque activables / désactivables dans Réglages
+- Lecteur repensé : barre droite avec bulle de chapitre, morphisme continu vers le mini-lecteur, pochette vivante et feuille de vitesse précise

@@ -8,6 +8,17 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [server-v0.12.0] — 2026-12-21
+
+#### Added
+- **Per-podcast intro & outro skip (`0022_skip_preferences.sql`):** configure per-account intro and outro skip durations (`0–600s`) per podcast (`PATCH /api/v1/podcasts/{id}/preferences`, exposed on `Podcast` and `Episode`), applied automatically in the web player and Android app.
+- **Bulk episode actions & Mark older as played:** mark all older episodes of a podcast as played in one click (`POST /api/v1/podcasts/{id}/mark-older-played`) and run batch episode actions (`POST /api/v1/episodes/batch` for `mark_played`, `mark_unplayed`, `enqueue`, `dequeue`, `dismiss`, `restore`).
+- **Inbox triage & Dismissed state (`0023_dismissed_episodes.sql`):** dedicated `/boite` triage inbox for incoming unplayed episodes not yet queued or in a playlist, with `POST/DELETE /api/v1/episodes/{id}/dismiss`, `POST /api/v1/episodes/inbox/dismiss-all` (*Dismiss all*), and `?inbox=true` / `?dismissed=true` filters. Dismissing never deletes audio files and never pollutes listening history or statistics.
+- **Personal podcast folders (`0024_podcast_folders.sql`):** organize subscriptions into per-account thematic folders (`/dossiers`, `/dossiers/{id}`, full `/api/v1/folders` CRUD, `folder_ids` on `Podcast`, `?folder_id=` episode filter, and folder filter chips in the Library).
+- **Searchable Bookmarks page & Obsidian Markdown export (`/signets`):** search across all timestamped bookmarks (`GET /api/v1/bookmarks?q=`) and export them as clean Markdown grouped by podcast and episode (`/signets/export.md`).
+
+---
+
 ### [server-v0.11.0] — 2026-12-21
 
 #### Added
@@ -64,6 +75,23 @@ The server and the Android app are versioned independently in this repository (`
 ---
 
 ## Android App
+
+### [android-v0.4.0] — 2026-12-21
+
+#### Added
+- **Tinder-style Inbox triage (`InboxScreen`):** stacked swipeable episode cards (swipe right to keep, swipe left to pass, plus quick Dismiss / Play / Keep buttons), toggleable Cards / List view, **Dismiss all** confirmation action, and a configurable **Keep destination** (Play queue or any personal playlist, with one-tap creation of a dedicated *Listen later* playlist).
+- **Personal podcast folders (`FoldersScreen` & `FolderDetailScreen`):** create, rename, and delete folders, assign podcasts from the podcast menu, filter the Library with folder chips, and browse each folder's dedicated episode feed.
+- **Centralized Bookmarks screen (`BookmarksScreen`):** full-text search across all timestamped notes, one-tap jump to the exact timestamp, and Markdown export via the Android share sheet (Obsidian-ready).
+- **Per-podcast intro & outro skip:** configurable from the podcast options menu and applied automatically in ExoPlayer (`PlaybackService` & `ProgressRecorder`), plus **Mark older episodes as played** and **Dismiss / Restore** in the episode sheet.
+- **Toggleable Library modules:** enable or disable *Inbox*, *Folders*, *Bookmarks*, *Playlists*, and *History* individually in *Settings → Library modules* to hide unused features across the app.
+- **Playback speed bottom sheet (`SpeedSheet`):** precision `0.5×–3.0×` slider in `0.1×` increments, `−` / `+` stepper buttons, quick presets (`0.8×`, `1×`, `1.2×`, `1.5×`, `1.8×`, `2×`), and one-tap reset to `1×` (saved per podcast).
+
+#### Improved
+- **Sleek player scrubber & mini-player bar:** replaced the wavy indicator with a crisp Apple Music / Spotify-inspired straight pill scrubber featuring chapter markers, tactile expansion and glow while dragging, a floating live timestamp + chapter preview pill, and haptic ticks on chapter boundaries.
+- **Continuous morphing player transition (`MorphingPlayerOverlay`):** opening, closing, or dragging down the full-screen player morphs smoothly in real time into the mini-player pill with a shared flying cover art, subtle background depth scaling, and rising bottom navigation bar.
+- **Living cover art & expressive controls:** cover artwork gently settles (`88%` scale with light desaturation) when paused and pops to full vibrancy (`100%` with tinted elevation) on play; Play/Pause morphs between circle and rounded squircle, and `−10s` / `+30s` buttons kick-rotate with crisp haptics.
+
+---
 
 ### [android-v0.3.1] — 2026-12-21
 

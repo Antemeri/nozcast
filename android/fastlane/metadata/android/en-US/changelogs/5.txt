@@ -1,0 +1,5 @@
+- Tinder-style Inbox triage (swipe cards, configurable playlist/queue target, Dismiss all)
+- Personal podcast folders and searchable Bookmarks with Obsidian Markdown export
+- Per-podcast intro/outro skip & Mark older episodes as played
+- Toggleable Library modules in Settings
+- Redesigned player: sleek straight scrubber with chapter preview pill, continuous morphing mini-player transition, living cover art, and precision speed sheet

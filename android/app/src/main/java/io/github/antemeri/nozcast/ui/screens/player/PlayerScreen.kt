@@ -56,8 +56,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -183,7 +181,7 @@ fun PlayerScreen(
                 )
                 TopBar(timerSeconds, timerAuto, onCollapse, onOpenTimer, onOpenMenu)
                 // Pochette vivante façon Apple Music : en lecture 100 % nette & lumineuse avec relief ;
-                // en pause, repliée à 88 %, légèrement désaturée et adoucie d'un léger flou.
+                // en pause, repliée à 88 % avec une désaturation légère et reposée.
                 val coverScale by animateFloatAsState(
                     targetValue = if (state.playing) 1f else 0.88f,
                     animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
@@ -195,18 +193,13 @@ fun PlayerScreen(
                     label = "livingCoverElevation",
                 )
                 val coverSaturation by animateFloatAsState(
-                    targetValue = if (state.playing) 1f else 0.42f,
-                    animationSpec = tween(durationMillis = 320),
+                    targetValue = if (state.playing) 1f else 0.72f,
+                    animationSpec = tween(durationMillis = 300),
                     label = "livingCoverSaturation",
                 )
-                val coverBlur by animateDpAsState(
-                    targetValue = if (state.playing) 0.dp else 1.8.dp,
-                    animationSpec = tween(durationMillis = 320),
-                    label = "livingCoverBlur",
-                )
                 val coverDimAlpha by animateFloatAsState(
-                    targetValue = if (state.playing) 0f else 0.14f,
-                    animationSpec = tween(durationMillis = 320),
+                    targetValue = if (state.playing) 0f else 0.06f,
+                    animationSpec = tween(durationMillis = 300),
                     label = "livingCoverDim",
                 )
                 Box(
@@ -247,11 +240,6 @@ fun PlayerScreen(
                             episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
                             Modifier
                                 .fillMaxSize()
-                                .then(
-                                    if (coverBlur > 0.1.dp) {
-                                        Modifier.blur(coverBlur, BlurredEdgeTreatment.Rectangle)
-                                    } else Modifier
-                                )
                                 .drawWithContent {
                                     if (coverSaturation < 0.99f) {
                                         val paint = Paint().apply {
