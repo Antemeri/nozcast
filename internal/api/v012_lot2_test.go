@@ -96,4 +96,14 @@ func TestInboxTriageAndDismissedState(t *testing.T) {
 	if ep["dismissed"] != false {
 		t.Fatalf("playing a dismissed episode should auto-undismiss it: %+v", ep)
 	}
+
+	// Dismiss-all empties inbox without affecting played history or stats.
+	res := f.call("POST", "/episodes/inbox/dismiss-all", "", 200)
+	if res["dismissed"].(float64) < 1 {
+		t.Fatalf("dismiss-all dismissed = %v, want >= 1", res["dismissed"])
+	}
+	inbox = f.call("GET", "/episodes?inbox=true", "", 200)
+	if inbox["total"].(float64) != 0 {
+		t.Fatalf("inbox after dismiss-all = %v, want 0", inbox["total"])
+	}
 }

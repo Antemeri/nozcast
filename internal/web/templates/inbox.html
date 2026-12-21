@@ -1,4 +1,4 @@
-{{define "content"}}<header class="top"><h1>{{t "inbox.title"}}</h1><a class="button" href="/file">{{icon "queue"}}{{t "nav.queue"}}</a></header>
+{{define "content"}}<header class="top"><h1>{{t "inbox.title"}}</h1>{{if and (eq .Data.Tab "a-trier") .Data.InboxCount}}<form method="post" action="/boite/tout-ignorer" hx-swap="outerHTML show:none" hx-confirm="{{t "inbox.dismiss_all.confirm" .Data.InboxCount}}"><button class="button">{{t "inbox.dismiss_all"}}</button></form>{{end}}<a class="button" href="/file">{{icon "queue"}}{{t "nav.queue"}}</a></header>
 <p class="lead">{{t "inbox.lead"}}</p>
 <nav class="chips" aria-label="{{t "inbox.tabs"}}"><a href="/boite?onglet=a-trier"{{if eq .Data.Tab "a-trier"}} aria-current="true"{{end}}>{{t "inbox.to_triage"}} ({{.Data.InboxCount}})</a><a href="/boite?onglet=ignores"{{if eq .Data.Tab "ignores"}} aria-current="true"{{end}}>{{t "inbox.dismissed"}} ({{.Data.DismissedCount}})</a></nav>
 {{if .Data.List.Episodes}}{{template "episodes" .Data.List}}

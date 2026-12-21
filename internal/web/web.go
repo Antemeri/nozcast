@@ -118,6 +118,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 	for route, h := range map[string]actionFunc{
 		"POST /episodes/{id}/ecoute":          w.markPlayed,
 		"POST /episodes/{id}/ignorer":         w.toggleDismiss,
+		"POST /boite/tout-ignorer":            w.dismissAllInbox,
 		"POST /episodes/lot":                  w.batchEpisodes,
 		"POST /podcasts/{id}/favori":          w.toggleFavorite,
 		"POST /podcasts/{id}/preferences":     w.savePodcastPrefs,

@@ -74,6 +74,7 @@ func (a *api) routes() map[string]handlerFunc {
 		"GET /podcasts/{id}/cover":                     a.cover,
 		"GET /episodes":                                a.listEpisodes,
 		"POST /episodes/batch":                         a.batchEpisodes,
+		"POST /episodes/inbox/dismiss-all":             a.dismissAllInbox,
 		"GET /episodes/{id}":                           a.getEpisode,
 		"GET /episodes/{id}/audio":                     a.audio,
 		"GET /episodes/{id}/image":                     a.image,
@@ -994,6 +995,14 @@ func (a *api) dismissEpisode(w http.ResponseWriter, r *http.Request) (any, error
 
 func (a *api) undismissEpisode(w http.ResponseWriter, r *http.Request) (any, error) {
 	return a.setDismissed(r, false)
+}
+
+func (a *api) dismissAllInbox(w http.ResponseWriter, r *http.Request) (any, error) {
+	n, err := a.DB.DismissAllInbox(r.Context(), time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]int{"dismissed": n}, nil
 }
 
 func (a *api) setDismissed(r *http.Request, dismissed bool) (any, error) {

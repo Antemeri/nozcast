@@ -42,5 +42,10 @@ func TestWebInboxTriageDismissAndRestore(t *testing.T) {
 	// English check on /boite (no French leaks).
 	v.headers["Accept-Language"] = "en"
 	enInbox := v.get("/boite", 200)
-	has(t, enInbox, "Inbox", "To triage (3)", "Dismissed (0)")
+	has(t, enInbox, "Inbox", "To triage (3)", "Dismissed (0)", "Dismiss all")
+
+	// Dismiss all clears inbox cleanly.
+	v.post("/boite/tout-ignorer", url.Values{}, "/boite")
+	enInbox = v.get("/boite", 200)
+	has(t, enInbox, "To triage (0)", "Dismissed (3)", "Inbox zero")
 }

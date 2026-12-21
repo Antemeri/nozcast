@@ -228,6 +228,7 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 		conds = append(conds, "(l.episode_id IS NULL OR (NOT l.played AND l.position_seconds <= 0))")
 		conds = append(conds, "pq.episode_id IS NULL")
 		conds = append(conds, "dm.episode_id IS NULL")
+		conds = append(conds, "NOT EXISTS (SELECT 1 FROM playlist_items pi2 JOIN playlists pl2 ON pl2.id = pi2.playlist_id WHERE pl2.user_id = "+addArg(uid)+" AND pi2.episode_id = e.id)")
 	} else if f.ExcludeDismissed && !f.Dismissed {
 		conds = append(conds, "dm.episode_id IS NULL")
 	}

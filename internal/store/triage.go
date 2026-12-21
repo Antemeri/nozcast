@@ -45,3 +45,34 @@ ON CONFLICT (user_id, episode_id) DO UPDATE SET dismissed_at = excluded.dismisse
 	}
 	return tx.Commit()
 }
+
+// DismissAllInbox marks every episode currently in the signed-in user's inbox
+// (unplayed, non-queued, non-dismissed episodes from subscribed podcasts) as dismissed.
+// Never touches listening history, listening_sessions, play_queue, or downloaded files.
+func (s *Store) DismissAllInbox(ctx context.Context, now time.Time) (int, error) {
+	user := UserID(ctx)
+	if user == 0 {
+		return 0, ErrNoUser
+	}
+	if now.IsZero() {
+		now = time.Now()
+	}
+	res, err := s.db.ExecContext(ctx, `
+INSERT OR IGNORE INTO dismissed_episodes (user_id, episode_id, dismissed_at)
+SELECT ?1, e.id, ?2
+FROM episodes e
+JOIN podcasts p ON p.id = e.podcast_id
+LEFT JOIN listening l ON l.episode_id = e.id AND l.user_id = ?1
+LEFT JOIN play_queue pq ON pq.episode_id = e.id AND pq.user_id = ?1
+LEFT JOIN dismissed_episodes dm ON dm.episode_id = e.id AND dm.user_id = ?1
+WHERE p.subscribed = 1
+  AND (l.episode_id IS NULL OR (NOT l.played AND l.position_seconds <= 0))
+  AND pq.episode_id IS NULL
+  AND dm.episode_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM playlist_items pi JOIN playlists pl ON pl.id = pi.playlist_id WHERE pl.user_id = ?1 AND pi.episode_id = e.id)`, user, formatTime(now))
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}

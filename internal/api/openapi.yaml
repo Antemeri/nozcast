@@ -661,6 +661,25 @@ paths:
                 properties:
                   updated: { type: integer }
         default: { $ref: "#/components/responses/Error" }
+  /episodes/inbox/dismiss-all:
+    post:
+      tags: [listening]
+      operationId: dismissAllInbox
+      summary: Dismiss all episodes currently waiting in the signed-in account's inbox
+      description: |
+        Marks every unplayed, non-queued, non-dismissed episode from subscribed podcasts as dismissed.
+        Never affects listening history, listening statistics, or downloaded audio files.
+      responses:
+        "200":
+          description: Number of episodes dismissed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dismissed]
+                properties:
+                  dismissed: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
   /episodes/{id}:
     parameters:
       - $ref: "#/components/parameters/EpisodeID"

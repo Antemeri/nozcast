@@ -65,3 +65,14 @@ func (w *web) toggleDismiss(r *http.Request) (string, error) {
 	}
 	return translator(r).T("msg.episode_restored"), nil
 }
+
+func (w *web) dismissAllInbox(r *http.Request) (string, error) {
+	n, err := w.DB.DismissAllInbox(r.Context(), time.Now())
+	if err != nil {
+		return "", err
+	}
+	if n == 0 {
+		return translator(r).T("msg.inbox_dismissed_all.none"), nil
+	}
+	return translator(r).N("msg.inbox_dismissed_all", n), nil
+}
