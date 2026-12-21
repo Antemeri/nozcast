@@ -282,6 +282,22 @@ class PodcastViewModel(
         }
     }
 
+    /** Ajoute ou retire ce podcast des favoris personnels (accessible à tous les comptes). */
+    fun toggleFavorite() = viewModelScope.launch {
+        val current = _state.value.podcast?.isFavorite ?: return@launch
+        val next = !current
+        _state.update { it.copy(podcast = it.podcast?.copy(isFavorite = next)) }
+        val updated = act { repository.setFavorite(podcastId, next) }
+        if (updated != null) {
+            _notices.tryEmit(
+                PodcastNotice(if (updated.isFavorite) R.string.notice_favorite_added else R.string.notice_favorite_removed)
+            )
+            loadHeader()
+        } else {
+            _state.update { it.copy(podcast = it.podcast?.copy(isFavorite = current)) }
+        }
+    }
+
     /** Lance une action du serveur ; un échec devient un court message au lieu d'un écran d'erreur. */
     private suspend fun <T> act(block: suspend () -> T): T? =
         loading(onError = { _notices.tryEmit(PodcastNotice(it.title)) }, block)

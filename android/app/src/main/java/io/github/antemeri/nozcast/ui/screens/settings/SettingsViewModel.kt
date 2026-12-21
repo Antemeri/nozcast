@@ -22,6 +22,7 @@ import io.github.antemeri.nozcast.data.LoadFailure
 import io.github.antemeri.nozcast.data.api.ServerStatus
 import io.github.antemeri.nozcast.data.loadingDetailed
 import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.data.repository.AccountRepository
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.AppSettingsStore
@@ -100,9 +101,12 @@ class SettingsViewModel(
     private val connections: ConnectionStore,
     private val repository: PodcastRepository,
     private val appSettings: AppSettingsStore,
+    private val account: AccountRepository,
 ) : ViewModel() {
     /** Jeton en cours de saisie, gardé seulement en mémoire. Celui enregistré n'est jamais réaffiché. */
     val token = TextFieldState()
+
+    val autoCompletePercent: StateFlow<Int> = account.autoCompletePercent
 
     private val _state = MutableStateFlow(SettingsUiState())
     val state = _state.asStateFlow()
@@ -254,9 +258,13 @@ class SettingsViewModel(
         viewModelScope.launch { appSettings.update(transform) }
     }
 
+    fun setAutoCompletePercent(percent: Int) {
+        viewModelScope.launch { account.setAutoCompletePercent(percent) }
+    }
+
     companion object {
         val Factory = viewModelFactory {
-            initializer { container().run { SettingsViewModel(connections, podcasts, appSettings) } }
+            initializer { container().run { SettingsViewModel(connections, podcasts, appSettings, account) } }
         }
     }
 }

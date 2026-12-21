@@ -62,6 +62,7 @@ data class PodcastUi(
     /** Au-delà de [keepLast], ne supprimer que les épisodes écoutés. */
     val deletePlayedOnly: Boolean = false,
     val groupsEnabled: Boolean = false,
+    val isFavorite: Boolean = false,
 ) {
     val allDownloaded get() = episodeCount > 0 && downloadedCount >= episodeCount
 }

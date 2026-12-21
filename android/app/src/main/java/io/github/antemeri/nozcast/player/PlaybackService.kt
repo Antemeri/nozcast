@@ -98,6 +98,7 @@ class PlaybackService : MediaLibraryService() {
                 // LocalAudio ne trouve plus le fichier et lit le serveur.
                 if (container.appSettings.current().removeAfterListening) container.downloads.remove(server, id)
             },
+            autoCompletePercent = { container.account.autoCompletePercent.value },
         )
         recorder = progressRecorder
         player.addListener(progressRecorder)

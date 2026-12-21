@@ -61,6 +61,7 @@ data class Podcast(
     /** Au-delà de [keepLast], ne supprimer que les épisodes écoutés. */
     @SerialName("delete_played_only") val deletePlayedOnly: Boolean = false,
     @SerialName("groups_enabled") val groupsEnabled: Boolean = false,
+    @SerialName("is_favorite") val isFavorite: Boolean = false,
 )
 
 @Serializable
@@ -125,7 +126,34 @@ data class GroupRef(val id: Long, val name: String)
 
 /** Qui fait la demande : le jeton est celui d'une personne du foyer. */
 @Serializable
-data class Me(val name: String, @SerialName("is_admin") val isAdmin: Boolean)
+data class Me(
+    val name: String,
+    @SerialName("is_admin") val isAdmin: Boolean,
+    @SerialName("auto_complete_percent") val autoCompletePercent: Int = 95,
+)
+
+@Serializable
+data class MeSettingsPatch(
+    @SerialName("auto_complete_percent") val autoCompletePercent: Int,
+)
+
+@Serializable
+data class Bookmark(
+    val id: Long,
+    @SerialName("episode_id") val episodeId: Long,
+    @SerialName("position_seconds") val positionSeconds: Double,
+    val note: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class BookmarkList(val bookmarks: List<Bookmark> = emptyList())
+
+@Serializable
+data class NewBookmark(
+    @SerialName("position_seconds") val positionSeconds: Double,
+    val note: String = "",
+)
 
 /** Réglages d'un podcast. Un champ null n'est pas envoyé, et le serveur ne le change pas. */
 @Serializable

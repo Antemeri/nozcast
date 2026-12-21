@@ -408,4 +408,37 @@
     <string name="widget_idle">Nothing playing</string>
     <string name="widget_skip_back">Skip back</string>
     <string name="widget_skip_forward">Skip forward</string>
+
+    <!-- Home feed, Favourites, History & Bookmarks -->
+    <string name="home_feed_title">Latest episodes</string>
+    <string name="feed_favorites">Favourites</string>
+    <string name="feed_downloaded">Downloaded</string>
+    <string name="feed_subscribed">Subscribed</string>
+    <string name="feed_empty_favorites">No recent episodes from your favourites yet. Tap the star on a podcast to favourite it.</string>
+    <string name="feed_empty_downloaded">No unplayed downloaded episodes right now.</string>
+    <string name="feed_empty_subscribed">No unplayed episodes in your subscriptions.</string>
+    <string name="action_favorite">Add to favourites</string>
+    <string name="action_unfavorite">Remove from favourites</string>
+    <string name="notice_favorite_added">Added to favourites</string>
+    <string name="notice_favorite_removed">Removed from favourites</string>
+    <string name="library_favorites">Favourites</string>
+    <string name="library_all_podcasts">All podcasts</string>
+    <string name="history_title">History</string>
+    <string name="history_subtitle">In-progress and finished episodes</string>
+    <string name="history_tab_in_progress">In progress</string>
+    <string name="history_tab_played">Finished</string>
+    <string name="history_empty_in_progress">No episodes in progress.</string>
+    <string name="history_empty_played">No finished episodes yet.</string>
+    <string name="episode_bookmarks">Bookmarks</string>
+    <string name="bookmarks_empty">No bookmarks on this episode.</string>
+    <string name="bookmark_add_action">Add</string>
+    <string name="bookmark_add_title">Add a bookmark</string>
+    <string name="bookmark_at_position">Position: %1$s</string>
+    <string name="bookmark_note_hint">Optional note…</string>
+    <string name="bookmark_no_note">Bookmark without note</string>
+    <string name="bookmark_save">Save</string>
+    <string name="bookmark_saved">Bookmark saved</string>
+    <string name="bookmark_deleted">Bookmark deleted</string>
+    <string name="bookmark_error">Could not save bookmark</string>
+    <string name="action_delete_bookmark">Delete bookmark</string>
 </resources>

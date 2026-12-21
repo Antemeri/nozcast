@@ -13,6 +13,11 @@
     <string name="settings_speed_hint">Pour les podcasts dont tu n\'as pas choisi la vitesse</string>
     <string name="settings_auto_advance">Enchaîner la file</string>
     <string name="settings_auto_advance_hint">Passe à l\'épisode suivant à la fin de chaque épisode</string>
+    <string name="settings_auto_complete">Marquer terminé automatiquement</string>
+    <string name="settings_auto_complete_hint">Plafonné aux 2 dernières minutes pour ne pas couper un épisode long</string>
+    <string name="settings_auto_complete_off">Désactivé</string>
+    <string name="settings_auto_complete_pct">%1$d %%</string>
+    <string name="settings_auto_complete_recommended">%1$d %% (recommandé)</string>
 
     <!-- Minuteur de sommeil -->
     <string name="settings_section_timer">Minuteur de sommeil</string>

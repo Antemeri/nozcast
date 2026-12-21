@@ -1,0 +1,5 @@
+- New chronological episode feed on Home (Favourites, Downloaded, Subscribed)
+- Favourite podcasts (star toggle, dedicated Library section and Favourites feed)
+- Timestamped bookmarks & notes in the full-screen player and episode page
+- Listening History screen (In progress and Finished)
+- Per-account auto-completion threshold in Settings (95% default, capped to the last 2 minutes)

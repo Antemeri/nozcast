@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,9 +42,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.api.Bookmark
 import io.github.antemeri.nozcast.data.api.Chapter
 import io.github.antemeri.nozcast.ui.components.ActionButton
 import io.github.antemeri.nozcast.ui.components.ActionIcon
+import io.github.antemeri.nozcast.ui.components.AddBookmarkDialog
 import io.github.antemeri.nozcast.ui.components.ChapterRow
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
@@ -90,10 +93,13 @@ fun EpisodeScreen(
     /** Lit l'épisode à ce moment (en secondes) : un chapitre, un passage de la transcription. */
     onPlayAt: (EpisodeUi, Int) -> Unit,
     onShowTranscript: () -> Unit,
+    onAddBookmark: ((Double, String) -> Unit)? = null,
+    onDeleteBookmark: ((Long) -> Unit)? = null,
 ) {
     val episode = state.episode
     val scroll = rememberScrollState()
     val tint = episode?.let { rememberCoverTint(it.cover) } ?: NozcastColors.Tint
+    var addingBookmark by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -129,6 +135,15 @@ fun EpisodeScreen(
             if (episode != null && state.chapters.isNotEmpty()) {
                 Chapters(state.chapters, enabled = episode.playable) { onPlayAt(episode, it) }
             }
+            if (episode != null && (state.bookmarks.isNotEmpty() || onAddBookmark != null)) {
+                BookmarksSection(
+                    bookmarks = state.bookmarks,
+                    enabled = episode.playable,
+                    onPlayAt = { onPlayAt(episode, it) },
+                    onRequestAdd = if (onAddBookmark != null) { { addingBookmark = true } } else null,
+                    onDelete = onDeleteBookmark,
+                )
+            }
             when {
                 state.description != null -> Description(
                     html = state.description,
@@ -144,6 +159,17 @@ fun EpisodeScreen(
             }
         }
         StatusBarScrim(visible = scroll.canScrollBackward)
+    }
+    if (addingBookmark && episode != null && onAddBookmark != null) {
+        val pos = episode.positionSeconds.coerceAtLeast(0)
+        AddBookmarkDialog(
+            positionSeconds = pos,
+            onConfirm = { note ->
+                addingBookmark = false
+                onAddBookmark(pos.toDouble(), note)
+            },
+            onDismiss = { addingBookmark = false },
+        )
     }
 }
 
@@ -259,6 +285,74 @@ private fun SideActions(
             actionLabel = stringResource(if (queued) R.string.action_queue_remove else R.string.action_queue_add),
             onToggleQueue,
         )
+    }
+}
+
+@Composable
+private fun BookmarksSection(
+    bookmarks: List<Bookmark>,
+    enabled: Boolean,
+    onPlayAt: (Int) -> Unit,
+    onRequestAdd: (() -> Unit)?,
+    onDelete: ((Long) -> Unit)?,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            stringResource(R.string.episode_bookmarks),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        if (onRequestAdd != null) {
+            TextButton(onClick = onRequestAdd) {
+                Text(stringResource(R.string.bookmark_add_action))
+            }
+        }
+    }
+    if (bookmarks.isEmpty()) {
+        Text(
+            stringResource(R.string.bookmarks_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    bookmarks.forEach { bm ->
+        val secs = bm.positionSeconds.toInt().coerceAtLeast(0)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(enabled = enabled) { onPlayAt(secs) }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                formatClock(secs),
+                style = MaterialTheme.typography.labelLarge,
+                color = NozcastColors.TerracottaLight,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                bm.note.ifBlank { stringResource(R.string.bookmark_no_note) },
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (bm.note.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else NozcastColors.Text,
+            )
+            if (onDelete != null) {
+                ActionIcon(
+                    R.drawable.ic_delete,
+                    stringResource(R.string.action_delete_bookmark),
+                    onClick = { onDelete(bm.id) },
+                    iconSize = 18.dp,
+                    tint = NozcastColors.TextSecondary,
+                )
+            }
+        }
     }
 }
 

@@ -56,6 +56,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.db.LocalProgress
+import io.github.antemeri.nozcast.ui.components.AddBookmarkDialog
 import io.github.antemeri.nozcast.ui.components.BottomBar
 import io.github.antemeri.nozcast.ui.components.MiniPlayer
 import io.github.antemeri.nozcast.ui.components.dragToCollapse
@@ -77,6 +78,9 @@ import io.github.antemeri.nozcast.ui.screens.episode.EpisodeViewModel
 import io.github.antemeri.nozcast.ui.screens.episode.RemoveCopyDialog
 import io.github.antemeri.nozcast.ui.screens.explore.ExploreScreen
 import io.github.antemeri.nozcast.ui.screens.explore.ExploreViewModel
+import io.github.antemeri.nozcast.ui.screens.history.HistoryScreen
+import io.github.antemeri.nozcast.ui.screens.history.HistoryViewModel
+import io.github.antemeri.nozcast.ui.screens.home.HomeFeedViewModel
 import io.github.antemeri.nozcast.ui.screens.home.HomeScreen
 import io.github.antemeri.nozcast.ui.screens.library.LibraryScreen
 import io.github.antemeri.nozcast.ui.screens.phone.PhoneScreen
@@ -151,6 +155,8 @@ fun NozcastApp(
     var timerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var chaptersOpen by rememberSaveable { mutableStateOf(false) }
+    // Signet en cours d'ajout depuis le lecteur plein écran : (episodeId, positionSeconds).
+    var bookmarkingPlayer by remember { mutableStateOf<Pair<Long, Int>?>(null) }
     // Épisode dont le menu « ⋯ » est ouvert, celui qu'on ajoute à une playlist, et celui dont on retire la copie.
     var menuFor by remember { mutableStateOf<EpisodeUi?>(null) }
     var playlistPickerFor by remember { mutableStateOf<EpisodeUi?>(null) }
@@ -374,6 +380,9 @@ fun NozcastApp(
                     chapters = chapters,
                     onOpenChapters = if (chapters.isNotEmpty()) { { chaptersOpen = true } } else null,
                     onShare = current.episode.link.takeIf(::isWebLink)?.let { { share(current.episode) } },
+                    onAddBookmark = {
+                        bookmarkingPlayer = current.episode.id to (positionMs() / 1000L).toInt().coerceAtLeast(0)
+                    },
                 )
             }
         }
@@ -408,6 +417,18 @@ fun NozcastApp(
                 positionSeconds = (positionMs() / 1000L).toInt(),
                 onDismiss = { chaptersOpen = false },
                 onSeek = { secs -> playerViewModel.seekTo(secs * 1000L) },
+            )
+        }
+        bookmarkingPlayer?.let { (episodeId, posSec) ->
+            AddBookmarkDialog(
+                positionSeconds = posSec,
+                onConfirm = { note ->
+                    bookmarkingPlayer = null
+                    playerViewModel.addBookmark(episodeId, posSec.toDouble(), note) { ok ->
+                        say(if (ok) R.string.bookmark_saved else R.string.bookmark_error)
+                    }
+                },
+                onDismiss = { bookmarkingPlayer = null },
             )
         }
         menuFor?.let {
@@ -519,6 +540,7 @@ private fun MainLayer(
         else -> Tab.Library
     }
     val openPhone = { detailStack.open(DetailPage.Phone) }
+    val openHistory = { detailStack.open(DetailPage.History) }
     val openExplore = { detailStack.open(DetailPage.Explore) }
     val openPlaylists = { detailStack.open(DetailPage.Playlists) }
     val openPlaylist: (Long) -> Unit = { id -> detailStack.open(DetailPage.PlaylistDetail(id)) }
@@ -547,17 +569,36 @@ private fun MainLayer(
                 exitTransition = { fadeOut(tween(MOTION_MS)) },
             ) {
                 tab(Tab.Home.route) {
+                    val feedVm = viewModel<HomeFeedViewModel>(factory = HomeFeedViewModel.Factory)
+                    val feedState by feedVm.state.collectAsStateWithLifecycle()
+                    val hasFavorites = catalog.data?.podcasts?.any { it.isFavorite } == true
+                    LaunchedEffect(catalog.data != null, hasFavorites) {
+                        if (catalog.data != null) feedVm.syncDefaultFilter(hasFavorites)
+                    }
                     HomeScreen(
                         userName = userName,
                         catalog = catalog,
+                        feed = remember(feedState, localProgress) {
+                            feedState.copy(episodes = feedState.episodes.withLocal(localProgress))
+                        },
+                        shelf = shelf,
                         contentPadding = padding,
-                        onRefresh = onRefresh,
-                        onOpenSettings = { openTab(Tab.Settings) },
+                        onRefresh = {
+                            onRefresh()
+                            feedVm.refresh()
+                        },
+                        onChooseFeedFilter = feedVm::choose,
+                        onLoadMoreFeed = feedVm::loadMore,
                         onOpenPodcast = onOpenPodcast,
+                        onOpenEpisode = onOpenEpisode,
                         onOpenPhone = openPhone,
+                        onOpenHistory = openHistory,
+                        onOpenSettings = { openTab(Tab.Settings) },
                         onOpenTimer = onOpenTimer,
                         onPlay = onPlay,
                         onOpenMenu = onOpenMenu,
+                        onToggleQueue = onToggleQueue,
+                        onTogglePlayed = onTogglePlayed,
                     )
                 }
                 tab(Tab.Search.route) {
@@ -591,12 +632,14 @@ private fun MainLayer(
                         catalog, padding, onRefresh, { openTab(Tab.Settings) }, onOpenPodcast, shelf.copies, openPhone,
                         playlistCount = playlistsState.playlists.size,
                         onOpenPlaylists = openPlaylists,
+                        onOpenHistory = openHistory,
                     )
                 }
                 tab(Tab.Settings.route) {
                     val settings = viewModel<SettingsViewModel>(factory = SettingsViewModel.Factory)
                     val state by settings.state.collectAsStateWithLifecycle()
                     val app by settings.app.collectAsStateWithLifecycle()
+                    val autoCompletePercent by settings.autoCompletePercent.collectAsStateWithLifecycle()
                     // Épisodes réellement sur le téléphone, et la place qu'ils prennent.
                     val onPhone = remember(shelf.copies) { shelf.copies.filter { copy -> copy.done } }
                     SettingsScreen(
@@ -622,7 +665,9 @@ private fun MainLayer(
                             onOpenStats = openStats,
                             onScanQr = settings::applyQr,
                             onCheckUpdate = settings::checkForUpdate,
+                            onAutoComplete = settings::setAutoCompletePercent,
                         ),
+                        autoCompletePercent = autoCompletePercent,
                     )
                 }
             }
@@ -632,6 +677,27 @@ private fun MainLayer(
                     DetailPage.Phone -> PhoneScreen(
                         shelf, padding, { detailStack.pop() }, onPlay, onOpenEpisode, onOpenMenu,
                     )
+                    DetailPage.History -> {
+                        val history = viewModel<HistoryViewModel>(factory = HistoryViewModel.Factory)
+                        val state by history.state.collectAsStateWithLifecycle()
+                        HistoryScreen(
+                            state = remember(state, localProgress) {
+                                state.copy(episodes = state.episodes.withLocal(localProgress))
+                            },
+                            shelf = shelf,
+                            contentPadding = padding,
+                            onBack = { detailStack.pop() },
+                            onChooseTab = history::choose,
+                            onRefresh = history::refresh,
+                            onLoadMore = history::loadMore,
+                            onPlay = onPlay,
+                            onOpenEpisode = onOpenEpisode,
+                            onOpenMenu = onOpenMenu,
+                            onToggleQueue = onToggleQueue,
+                            onTogglePlayed = onTogglePlayed,
+                            onOpenSettings = { openTab(Tab.Settings) },
+                        )
+                    }
                     DetailPage.Explore -> {
                         val explore = viewModel<ExploreViewModel>(factory = ExploreViewModel.Factory)
                         val state by explore.state.collectAsStateWithLifecycle()
@@ -747,11 +813,13 @@ private fun MainLayer(
                             onEnqueue = onEnqueue,
                             onToggleQueue = onToggleQueue,
                             onTogglePlayed = onTogglePlayed,
+                            onToggleFavorite = podcast::toggleFavorite,
                         )
                     }
                     is DetailPage.Episode -> {
                         val episodePage = viewModel<EpisodeViewModel>(factory = EpisodeViewModel.factory(page.id))
                         val state by episodePage.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(episodePage) { episodePage.messages.collect { onSay(it) } }
                         EpisodeScreen(
                             state = remember(state, openedEpisode, localProgress) {
                                 val episode = state.episode ?: openedEpisode?.takeIf { known -> known.id == page.id }
@@ -770,6 +838,8 @@ private fun MainLayer(
                             onOpenSettings = { openTab(Tab.Settings) },
                             onPlayAt = onPlayAt,
                             onShowTranscript = episodePage::showTranscript,
+                            onAddBookmark = episodePage::addBookmark,
+                            onDeleteBookmark = episodePage::deleteBookmark,
                         )
                     }
                 }

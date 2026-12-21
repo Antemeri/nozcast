@@ -13,6 +13,11 @@
     <string name="settings_speed_hint">For podcasts where you have not chosen a speed</string>
     <string name="settings_auto_advance">Play through the queue</string>
     <string name="settings_auto_advance_hint">Moves on to the next episode when one ends</string>
+    <string name="settings_auto_complete">Auto-mark as played</string>
+    <string name="settings_auto_complete_hint">Capped to the last 2 minutes so long episodes are never cut short</string>
+    <string name="settings_auto_complete_off">Disabled</string>
+    <string name="settings_auto_complete_pct">%1$d%%</string>
+    <string name="settings_auto_complete_recommended">%1$d%% (recommended)</string>
 
     <!-- Sleep timer -->
     <string name="settings_section_timer">Sleep timer</string>

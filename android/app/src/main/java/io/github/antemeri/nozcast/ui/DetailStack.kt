@@ -61,6 +61,7 @@ import kotlin.math.max
 /** Pages empilées au-dessus des onglets (sans dépendre des transitions figées de NavHost). */
 sealed interface DetailPage {
     data object Phone : DetailPage
+    data object History : DetailPage
     data object Explore : DetailPage
     data object Playlists : DetailPage
     data class PlaylistDetail(val id: Long) : DetailPage
@@ -130,6 +131,7 @@ class DetailStackState internal constructor(
 
         private fun encode(entry: DetailEntry): String = when (val page = entry.page) {
             DetailPage.Phone -> "${entry.uid}:phone"
+            DetailPage.History -> "${entry.uid}:history"
             DetailPage.Explore -> "${entry.uid}:explore"
             DetailPage.Playlists -> "${entry.uid}:playlists"
             is DetailPage.PlaylistDetail -> "${entry.uid}:playlist:${page.id}"
@@ -143,6 +145,7 @@ class DetailStackState internal constructor(
             val uid = parts.getOrNull(0)?.toIntOrNull() ?: return null
             val page = when (parts.getOrNull(1)) {
                 "phone" -> DetailPage.Phone
+                "history" -> DetailPage.History
                 "explore" -> DetailPage.Explore
                 "playlists" -> DetailPage.Playlists
                 "playlist" -> DetailPage.PlaylistDetail(parts.getOrNull(2)?.toLongOrNull() ?: return null)

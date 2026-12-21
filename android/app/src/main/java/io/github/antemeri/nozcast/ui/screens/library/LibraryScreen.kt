@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -62,6 +64,7 @@ fun LibraryScreen(
     onOpenPhone: () -> Unit,
     playlistCount: Int = 0,
     onOpenPlaylists: (() -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     RefreshBox(catalog.loading && catalog.data != null, onRefresh) {
@@ -114,8 +117,49 @@ fun LibraryScreen(
                     )
                 }
             }
+            if (onOpenHistory != null) {
+                item {
+                    LibraryRow(
+                        title = stringResource(R.string.history_title),
+                        facts = stringResource(R.string.history_subtitle),
+                        cover = HistoryCover,
+                        corner = PinchedCorner.BottomStart,
+                        onClick = onOpenHistory,
+                    )
+                }
+            }
             if (data == null && catalog.loading) item { LoadingPanel() }
-            itemsIndexed(data?.podcasts.orEmpty(), key = { _, podcast -> podcast.id }) { index, podcast ->
+            val allPodcasts = data?.podcasts.orEmpty()
+            val favPodcasts = allPodcasts.filter { it.isFavorite }
+            val otherPodcasts = allPodcasts.filterNot { it.isFavorite }
+            if (favPodcasts.isNotEmpty()) {
+                item(key = "section-favorites") {
+                    Text(
+                        stringResource(R.string.library_favorites),
+                        Modifier
+                            .padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 4.dp)
+                            .semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NozcastColors.TerracottaLight,
+                    )
+                }
+                itemsIndexed(favPodcasts, key = { _, podcast -> "fav-${podcast.id}" }) { index, podcast ->
+                    PodcastRow(podcast, index, onClick = { onOpenPodcast(podcast.id) })
+                }
+                if (otherPodcasts.isNotEmpty()) {
+                    item(key = "section-others") {
+                        Text(
+                            stringResource(R.string.library_all_podcasts),
+                            Modifier
+                                .padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 4.dp)
+                                .semantics { heading() },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            itemsIndexed(if (favPodcasts.isNotEmpty()) otherPodcasts else allPodcasts, key = { _, podcast -> podcast.id }) { index, podcast ->
                 PodcastRow(podcast, index, onClick = { onOpenPodcast(podcast.id) })
             }
         }
@@ -129,12 +173,19 @@ fun PodcastRow(podcast: PodcastUi, index: Int, onClick: () -> Unit) {
     val corners = PinchedCorner.entries
     LibraryRow(
         podcast.title, podcastFacts(podcast).replaceFirstChar { it.uppercase() }, podcast.cover,
-        corners[index % corners.size], onClick,
+        corners[index % corners.size], onClick, favorite = podcast.isFavorite,
     )
 }
 
 @Composable
-private fun LibraryRow(title: String, facts: String, cover: CoverStyle, corner: PinchedCorner, onClick: () -> Unit) {
+private fun LibraryRow(
+    title: String,
+    facts: String,
+    cover: CoverStyle,
+    corner: PinchedCorner,
+    onClick: () -> Unit,
+    favorite: Boolean = false,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -157,10 +208,19 @@ private fun LibraryRow(title: String, facts: String, cover: CoverStyle, corner: 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (favorite) {
+            Icon(
+                painterResource(R.drawable.ic_star),
+                contentDescription = null,
+                Modifier.size(18.dp),
+                tint = NozcastColors.TerracottaLight,
+            )
+        }
     }
 }
 
 private val PlaylistsCover = CoverStyle("Pl", Color(0xFF4A5530), Color(0xFFD7E2A8))
+private val HistoryCover = CoverStyle("Hi", Color(0xFF2F4148), Color(0xFFAFCFD8))
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable

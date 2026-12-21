@@ -64,6 +64,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 import io.github.antemeri.nozcast.BuildConfig
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.LoadError
+import io.github.antemeri.nozcast.data.repository.AccountRepository
 import io.github.antemeri.nozcast.ui.components.LocalNetworkHint
 import io.github.antemeri.nozcast.ui.components.TechnicalDetail
 import io.github.antemeri.nozcast.settings.AppLanguage
@@ -108,10 +109,11 @@ class SettingsActions(
     val onOpenStats: () -> Unit = {},
     val onScanQr: (String) -> Unit = {},
     val onCheckUpdate: () -> Unit = {},
+    val onAutoComplete: (Int) -> Unit = {},
 )
 
 /** Les réglages à choix multiples : celui dont le panneau est ouvert. */
-private enum class Choice { SkipBack, SkipForward, Speed, TimerDuration, Theme, Language }
+private enum class Choice { SkipBack, SkipForward, Speed, AutoComplete, TimerDuration, Theme, Language }
 
 private val SPEED_CHOICES = listOf(0.8f, 1f, 1.2f, 1.5f, 1.8f, 2f, 2.5f, 3f)
 
@@ -125,6 +127,7 @@ fun SettingsScreen(
     contentPadding: PaddingValues,
     token: TextFieldState,
     actions: SettingsActions,
+    autoCompletePercent: Int = AccountRepository.DEFAULT_AUTO_COMPLETE,
 ) {
     val scroll = rememberScrollState()
     // rememberSaveable : le panneau ouvert survit à une rotation.
@@ -163,7 +166,7 @@ fun SettingsScreen(
                     )
                 }
             }
-            PlaybackSection(app, actions, onChoose = { choice = it })
+            PlaybackSection(app, autoCompletePercent, showAutoComplete = state.host != null, actions, onChoose = { choice = it })
             TimerSection(timer, actions, onChoose = { choice = it })
             DownloadsSection(app, phoneEpisodes, phoneBytes, actions)
             AppearanceSection(app, actions, onChoose = { choice = it })
@@ -171,7 +174,7 @@ fun SettingsScreen(
         }
         StatusBarScrim(visible = scroll.canScrollBackward)
     }
-    ChoicePanel(choice, app, timer, actions, onDismiss = { choice = null })
+    ChoicePanel(choice, app, autoCompletePercent, timer, actions, onDismiss = { choice = null })
 }
 
 /** Un titre, puis une carte qui réunit les lignes de la section. */
@@ -465,7 +468,13 @@ private fun ResultPanel(result: TestResult, onGranted: () -> Unit) {
 // --- Réglages ---
 
 @Composable
-private fun PlaybackSection(app: AppSettings, actions: SettingsActions, onChoose: (Choice) -> Unit) {
+private fun PlaybackSection(
+    app: AppSettings,
+    autoCompletePercent: Int,
+    showAutoComplete: Boolean,
+    actions: SettingsActions,
+    onChoose: (Choice) -> Unit,
+) {
     Section(R.string.settings_section_playback) {
         ChoiceRow(
             R.string.settings_skip_back, { onChoose(Choice.SkipBack) },
@@ -480,6 +489,13 @@ private fun PlaybackSection(app: AppSettings, actions: SettingsActions, onChoose
             value = speedText(app.defaultSpeed),
             subtitle = R.string.settings_speed_hint,
         )
+        if (showAutoComplete) {
+            ChoiceRow(
+                R.string.settings_auto_complete, { onChoose(Choice.AutoComplete) },
+                value = autoCompleteLabel(autoCompletePercent),
+                subtitle = R.string.settings_auto_complete_hint,
+            )
+        }
         OptionRow(R.string.settings_auto_advance, R.string.settings_auto_advance_hint, app.autoAdvance) {
             actions.onChangeApp { it.copy(autoAdvance = !it.autoAdvance) }
         }
@@ -572,6 +588,7 @@ private fun AppearanceSection(app: AppSettings, actions: SettingsActions, onChoo
 private fun ChoicePanel(
     choice: Choice?,
     app: AppSettings,
+    autoCompletePercent: Int,
     timer: TimerUiState,
     actions: SettingsActions,
     onDismiss: () -> Unit,
@@ -603,6 +620,15 @@ private fun ChoicePanel(
             onSelect = { speed -> actions.onChangeApp { it.copy(defaultSpeed = speed) } },
             onDismiss = onDismiss,
         )
+        Choice.AutoComplete -> ChoiceSheet(
+            title = stringResource(R.string.settings_auto_complete),
+            options = AccountRepository.AUTO_COMPLETE_CHOICES.map { pct ->
+                ChoiceOption(pct, autoCompleteLabel(pct))
+            },
+            selected = autoCompletePercent,
+            onSelect = actions.onAutoComplete,
+            onDismiss = onDismiss,
+        )
         Choice.TimerDuration -> ChoiceSheet(
             title = stringResource(R.string.timer_duration),
             options = TimerDuration.entries.map { ChoiceOption(it, durationLabel(it)) },
@@ -629,6 +655,13 @@ private fun ChoicePanel(
             )
         }
     }
+}
+
+@Composable
+private fun autoCompleteLabel(percent: Int): String = when (percent) {
+    0 -> stringResource(R.string.settings_auto_complete_off)
+    95 -> stringResource(R.string.settings_auto_complete_recommended, percent)
+    else -> stringResource(R.string.settings_auto_complete_pct, percent)
 }
 
 @Composable

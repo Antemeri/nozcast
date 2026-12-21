@@ -15,6 +15,9 @@ interface NozcastApi {
     @GET("api/v1/me")
     suspend fun me(): Me
 
+    @PATCH("api/v1/me/settings")
+    suspend fun updateMeSettings(@Body settings: MeSettingsPatch): Me
+
     @GET("api/v1/status")
     suspend fun status(): ServerStatus
 
@@ -38,6 +41,12 @@ interface NozcastApi {
 
     @POST("api/v1/podcasts/{id}/refresh")
     suspend fun refreshPodcast(@Path("id") id: Long): Podcast
+
+    @POST("api/v1/podcasts/{id}/favorite")
+    suspend fun favoritePodcast(@Path("id") id: Long): Podcast
+
+    @DELETE("api/v1/podcasts/{id}/favorite")
+    suspend fun unfavoritePodcast(@Path("id") id: Long): Podcast
 
     @PATCH("api/v1/podcasts/{id}/settings")
     suspend fun updateSettings(@Path("id") id: Long, @Body settings: PodcastSettings): Podcast
@@ -81,12 +90,23 @@ interface NozcastApi {
         @Query("listening") listening: String? = null,
         @Query("search") search: String? = null,
         @Query("order") order: String? = null,
+        @Query("subscribed") subscribed: Boolean? = null,
+        @Query("favorite") favorite: Boolean? = null,
         @Query("limit") limit: Int,
         @Query("offset") offset: Int = 0,
     ): EpisodeList
 
     @GET("api/v1/episodes/{id}")
     suspend fun episode(@Path("id") id: Long): Episode
+
+    @GET("api/v1/episodes/{id}/bookmarks")
+    suspend fun episodeBookmarks(@Path("id") id: Long): BookmarkList
+
+    @POST("api/v1/episodes/{id}/bookmarks")
+    suspend fun addBookmark(@Path("id") id: Long, @Body bookmark: NewBookmark): Bookmark
+
+    @DELETE("api/v1/bookmarks/{id}")
+    suspend fun deleteBookmark(@Path("id") id: Long)
 
     @GET("api/v1/episodes/{id}/chapters")
     suspend fun chapters(@Path("id") id: Long): ChapterList

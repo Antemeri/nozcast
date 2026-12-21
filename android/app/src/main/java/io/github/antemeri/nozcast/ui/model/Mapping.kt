@@ -43,12 +43,13 @@ fun Catalog.toUi(now: Instant = Clock.System.now()): CatalogUi {
         .eachCount()
     val all = podcasts.map { it.toUi(server, newCounts[it.id] ?: 0) }
 
-    // D'abord ce qui est en cours d'écoute, puis ce qui a du nouveau, puis ce qui reste à écouter.
+    // D'abord les favoris, puis ce qui est en cours d'écoute, puis ce qui a du nouveau.
     val listened = inProgress.map { it.podcastId }.distinct()
     val favorites = all.sortedWith(
-        compareBy<PodcastUi> { podcast ->
-            listened.indexOf(podcast.id).let { if (it < 0) Int.MAX_VALUE else it }
-        }
+        compareByDescending<PodcastUi> { it.isFavorite }
+            .thenBy { podcast ->
+                listened.indexOf(podcast.id).let { if (it < 0) Int.MAX_VALUE else it }
+            }
             .thenByDescending { it.newCount }
             .thenByDescending { it.toHearCount > 0 }
     )
@@ -75,6 +76,7 @@ fun Podcast.toUi(server: ServerConnection, newCount: Int = 0) = PodcastUi(
     keepLast = keepLast,
     deletePlayedOnly = deletePlayedOnly,
     groupsEnabled = groupsEnabled,
+    isFavorite = isFavorite,
     details = PodcastDetails(
         bytes = downloadedBytes,
         author = author,

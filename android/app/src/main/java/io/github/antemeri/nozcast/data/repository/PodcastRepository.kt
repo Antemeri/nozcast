@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.Serializable
 import io.github.antemeri.nozcast.data.api.ApiValues
+import io.github.antemeri.nozcast.data.api.Bookmark
 import io.github.antemeri.nozcast.data.api.DirectoryList
 import io.github.antemeri.nozcast.data.api.DirectoryResult
 import io.github.antemeri.nozcast.data.api.ChapterList
@@ -14,6 +15,7 @@ import io.github.antemeri.nozcast.data.api.ExploreEpisodesResponse
 import io.github.antemeri.nozcast.data.api.ExploreResponse
 import io.github.antemeri.nozcast.data.api.GroupList
 import io.github.antemeri.nozcast.data.api.ListeningStats
+import io.github.antemeri.nozcast.data.api.NewBookmark
 import io.github.antemeri.nozcast.data.api.Playlist
 import io.github.antemeri.nozcast.data.api.PlaylistDetail
 import io.github.antemeri.nozcast.data.api.PlaylistEpisode
@@ -155,6 +157,68 @@ class PodcastRepository(
             ?.let { server to it }
     }
 
+    /** Fil d'épisodes récents non écoutés pour l'écran d'accueil. */
+    suspend fun feedEpisodes(
+        filter: String,
+        offset: Int,
+        limit: Int,
+    ): Pair<ServerConnection, EpisodeList> = server.use { server, api ->
+        val page = when (filter) {
+            FEED_FAVORITES -> api.episodes(
+                favorite = true, listening = ApiValues.UNPLAYED, order = ApiValues.NEWEST,
+                limit = limit, offset = offset,
+            )
+            FEED_SUBSCRIBED -> api.episodes(
+                subscribed = true, listening = ApiValues.UNPLAYED, order = ApiValues.NEWEST,
+                limit = limit, offset = offset,
+            )
+            else -> api.episodes(
+                state = ApiValues.DOWNLOADED, listening = ApiValues.UNPLAYED, order = ApiValues.NEWEST,
+                limit = limit, offset = offset,
+            )
+        }
+        if (offset == 0) {
+            cache.save(server.key, "feed/$filter", EpisodeList.serializer(), page)
+        }
+        server to page
+    }
+
+    suspend fun savedFeedEpisodes(filter: String): Pair<ServerConnection, EpisodeList>? = server.current().let { server ->
+        cache.find(server.key, "feed/$filter", EpisodeList.serializer())?.let { server to it }
+    }
+
+    /** Historique d'écoute : en cours ou terminés, du plus récemment écouté au plus ancien. */
+    suspend fun historyEpisodes(
+        played: Boolean,
+        offset: Int,
+        limit: Int,
+    ): Pair<ServerConnection, EpisodeList> = server.use { server, api ->
+        val page = api.episodes(
+            listening = if (played) ApiValues.PLAYED else ApiValues.IN_PROGRESS,
+            order = ApiValues.LISTENED,
+            limit = limit,
+            offset = offset,
+        )
+        server to page
+    }
+
+    suspend fun setFavorite(podcastId: Long, favorite: Boolean): Podcast = server.use { _, api ->
+        (if (favorite) api.favoritePodcast(podcastId) else api.unfavoritePodcast(podcastId))
+            .also { _changes.tryEmit(Unit) }
+    }
+
+    suspend fun bookmarks(episodeId: Long): List<Bookmark> = server.use { _, api ->
+        api.episodeBookmarks(episodeId).bookmarks
+    }
+
+    suspend fun addBookmark(episodeId: Long, positionSeconds: Double, note: String): Bookmark = server.use { _, api ->
+        api.addBookmark(episodeId, NewBookmark(positionSeconds, note.trim()))
+    }
+
+    suspend fun deleteBookmark(bookmarkId: Long) = server.use { _, api ->
+        api.deleteBookmark(bookmarkId)
+    }
+
     /** Épisodes dont le titre contient ce texte, du plus récent au plus ancien. Rien n'est gardé. */
     suspend fun search(text: String, limit: Int): Pair<ServerConnection, EpisodeList> =
         server.use { server, api ->
@@ -263,7 +327,10 @@ class PodcastRepository(
         "podcast/$podcastId/episodes/${state.orEmpty()}/${listening.orEmpty()}" +
             (groupId?.let { "/group$it" } ?: "")
 
-    private companion object {
-        const val CATALOG = "catalog"
+    companion object {
+        private const val CATALOG = "catalog"
+        const val FEED_FAVORITES = "favorites"
+        const val FEED_DOWNLOADED = "downloaded"
+        const val FEED_SUBSCRIBED = "subscribed"
     }
 }

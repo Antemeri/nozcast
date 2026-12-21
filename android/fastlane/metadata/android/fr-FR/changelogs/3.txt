@@ -1,0 +1,5 @@
+- Nouveau fil d'épisodes chronologique sur l'accueil (Favoris, Téléchargés, Abonnements)
+- Podcasts en favoris (étoile sur un podcast, section dédiée dans la bibliothèque et fil Favoris)
+- Signets / notes horodatées dans le lecteur plein écran et sur la page d'un épisode
+- Écran Historique (En cours et Terminés)
+- Fin automatique configurable par compte dans les réglages (95 % par défaut, plafonné aux 2 dernières minutes)

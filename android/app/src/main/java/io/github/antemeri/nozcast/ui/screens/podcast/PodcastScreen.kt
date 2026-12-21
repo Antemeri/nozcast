@@ -119,6 +119,7 @@ fun PodcastScreen(
     onEnqueue: (EpisodeUi) -> Unit,
     onToggleQueue: (EpisodeUi) -> Unit = onEnqueue,
     onTogglePlayed: (EpisodeUi) -> Unit = {},
+    onToggleFavorite: (() -> Unit)? = null,
 ) {
     val podcast = state.podcast ?: preview
     val episodes = remember(state.episodes, state.season) {
@@ -162,7 +163,9 @@ fun PodcastScreen(
                     TopBar(
                         canSearch = podcast != null && podcast.episodeCount > 0,
                         searching = state.searching,
+                        isFavorite = podcast?.isFavorite == true,
                         onBack = onBack,
+                        onToggleFavorite = if (podcast != null) onToggleFavorite else null,
                         onToggleSearch = { if (state.searching) onCloseSearch() else onOpenSearch() },
                     )
                     if (state.searching) {
@@ -245,7 +248,14 @@ fun PodcastScreen(
 }
 
 @Composable
-private fun TopBar(canSearch: Boolean, searching: Boolean, onBack: () -> Unit, onToggleSearch: () -> Unit) {
+private fun TopBar(
+    canSearch: Boolean,
+    searching: Boolean,
+    isFavorite: Boolean,
+    onBack: () -> Unit,
+    onToggleFavorite: (() -> Unit)?,
+    onToggleSearch: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // Décalée vers le bord : c'est l'icône, pas sa zone tactile, qui s'aligne sur le texte.
         ActionIcon(
@@ -253,6 +263,15 @@ private fun TopBar(canSearch: Boolean, searching: Boolean, onBack: () -> Unit, o
             Modifier.offset(x = (-12).dp),
         )
         Spacer(Modifier.weight(1f))
+        if (onToggleFavorite != null) {
+            ActionIcon(
+                if (isFavorite) R.drawable.ic_star else R.drawable.ic_star_outline,
+                stringResource(if (isFavorite) R.string.action_unfavorite else R.string.action_favorite),
+                onToggleFavorite,
+                Modifier.offset(x = if (canSearch) 4.dp else 12.dp),
+                tint = if (isFavorite) NozcastColors.TerracottaLight else NozcastColors.Text,
+            )
+        }
         if (canSearch) {
             ActionIcon(
                 if (searching) R.drawable.ic_close else R.drawable.ic_search,

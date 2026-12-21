@@ -227,6 +227,14 @@ class PlayerViewModel(private val context: Application, private val container: A
         player.setPlaybackSpeed(speed)
     }
 
+    /** Enregistre un signet horodaté sur l'épisode en cours. */
+    fun addBookmark(episodeId: Long, positionSeconds: Double, note: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val saved = loading(onError = {}) { container.podcasts.addBookmark(episodeId, positionSeconds, note) }
+            onResult(saved != null)
+        }
+    }
+
     override fun onCleared() {
         clearPendingSeek()
         playerListener?.stop()

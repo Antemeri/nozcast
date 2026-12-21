@@ -108,6 +108,7 @@ fun PlayerScreen(
     chapters: List<Chapter> = emptyList(),
     onOpenChapters: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onAddBookmark: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val episode = state.episode
@@ -160,7 +161,7 @@ fun PlayerScreen(
                     onOpenTimer = onOpenTimer,
                     modifier = Modifier.padding(top = 8.dp),
                 )
-                StatusRow(state, onPhone, onOpenQueue, onShare, Modifier.padding(top = 2.dp))
+                StatusRow(state, onPhone, onOpenQueue, onShare, onAddBookmark, Modifier.padding(top = 2.dp))
                 UpNext(state.upNext, tint.deepTint(), onPlay, onOpenQueue, Modifier.padding(top = 4.dp))
             }
             StatusBarScrim(visible = scroll.canScrollBackward)
@@ -403,6 +404,7 @@ private fun StatusRow(
     onPhone: Boolean,
     onOpenQueue: () -> Unit,
     onShare: (() -> Unit)?,
+    onAddBookmark: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val message = state.status.message()
@@ -434,6 +436,9 @@ private fun StatusRow(
                     color = NozcastColors.OnSageContainer,
                 )
             }
+        }
+        if (onAddBookmark != null) {
+            ActionIcon(R.drawable.ic_bookmark, stringResource(R.string.bookmark_add_title), onAddBookmark, iconSize = 20.dp)
         }
         if (onShare != null) {
             ActionIcon(R.drawable.ic_share, stringResource(R.string.action_share), onShare, iconSize = 20.dp)

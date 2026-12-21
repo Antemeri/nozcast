@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.data.repository.AccountRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.startPosition
 
@@ -29,6 +30,7 @@ class ProgressRecorder(
     private val progress: ProgressRepository,
     private val onUnsent: () -> Unit,
     private val onFinished: suspend (server: String, episodeId: Long) -> Unit,
+    private val autoCompletePercent: () -> Int = { AccountRepository.DEFAULT_AUTO_COMPLETE },
 ) : Player.Listener {
     private var ticking: Job? = null
 
@@ -146,7 +148,13 @@ class ProgressRecorder(
 
     private fun save() {
         val item = player.currentMediaItem ?: return
-        save(item, player.currentPosition, duration(item), played = item.mediaId == finished)
+        val pos = player.currentPosition
+        val dur = duration(item)
+        if (item.mediaId != finished && AccountRepository.shouldAutoComplete(pos, dur, autoCompletePercent())) {
+            finish(item, pos, dur)
+            return
+        }
+        save(item, pos, dur, played = item.mediaId == finished)
     }
 
     private fun save(item: MediaItem, positionMs: Long, durationMs: Long, played: Boolean) {
