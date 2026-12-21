@@ -98,6 +98,7 @@ fun PlayerScreen(
     onPhone: Boolean,
     onOpenQueue: () -> Unit,
     onOpenMenu: () -> Unit,
+    onShare: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val episode = state.episode
@@ -141,7 +142,7 @@ fun PlayerScreen(
                     onOpenTimer = onOpenTimer,
                     modifier = Modifier.padding(top = 8.dp),
                 )
-                StatusRow(state, onPhone, onOpenQueue, Modifier.padding(top = 2.dp))
+                StatusRow(state, onPhone, onOpenQueue, onShare, Modifier.padding(top = 2.dp))
                 UpNext(state.upNext, tint.deepTint(), onPlay, onOpenQueue, Modifier.padding(top = 4.dp))
             }
             StatusBarScrim(visible = scroll.canScrollBackward)
@@ -379,7 +380,13 @@ private fun SkipButton(
 }
 
 @Composable
-private fun StatusRow(state: PlayerUiState, onPhone: Boolean, onOpenQueue: () -> Unit, modifier: Modifier) {
+private fun StatusRow(
+    state: PlayerUiState,
+    onPhone: Boolean,
+    onOpenQueue: () -> Unit,
+    onShare: (() -> Unit)?,
+    modifier: Modifier,
+) {
     val message = state.status.message()
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -409,6 +416,9 @@ private fun StatusRow(state: PlayerUiState, onPhone: Boolean, onOpenQueue: () ->
                     color = NozcastColors.OnSageContainer,
                 )
             }
+        }
+        if (onShare != null) {
+            ActionIcon(R.drawable.ic_share, stringResource(R.string.action_share), onShare, iconSize = 20.dp)
         }
         ActionIcon(R.drawable.ic_queue, stringResource(R.string.action_queue), onOpenQueue, iconSize = 20.dp)
     }

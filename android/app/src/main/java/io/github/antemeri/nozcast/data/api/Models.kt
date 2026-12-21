@@ -24,6 +24,8 @@ data class ServerStatus(
     @SerialName("free_bytes") val freeBytes: Long = -1,
     /** Pourquoi le dossier des téléchargements est inutilisable ; absent si tout va bien. */
     @SerialName("downloads_error") val downloadsError: String? = null,
+    /** Vrai si le serveur applique réellement les règles de suppression automatique (`keep_last`). */
+    @SerialName("auto_delete") val autoDelete: Boolean = false,
 )
 
 @Serializable
@@ -34,7 +36,7 @@ data class Podcast(
     val id: Long,
     val title: String,
     @SerialName("cover_url") val coverUrl: String,
-    val paused: Boolean,
+    val paused: Boolean = false,
     @SerialName("episode_count") val episodeCount: Int,
     @SerialName("downloaded_count") val downloadedCount: Int,
     @SerialName("to_hear_count") val toHearCount: Int,
@@ -54,6 +56,10 @@ data class Podcast(
     @SerialName("max_new_per_check") val maxNewPerCheck: Int = 3,
     /** Minutes entre deux vérifications du flux ; 0 pour l'intervalle du serveur. */
     @SerialName("check_every_minutes") val checkEveryMinutes: Int = 0,
+    /** Nombre maximal de copies gardées en mode automatique (0 : toutes). */
+    @SerialName("keep_last") val keepLast: Int = 0,
+    /** Au-delà de [keepLast], ne supprimer que les épisodes écoutés. */
+    @SerialName("delete_played_only") val deletePlayedOnly: Boolean = false,
     @SerialName("groups_enabled") val groupsEnabled: Boolean = false,
 )
 
@@ -98,6 +104,8 @@ data class Episode(
     @SerialName("listened_at") val listenedAt: String? = null,
     /** HTML écrit par l'auteur du podcast. Présent seulement quand on demande un épisode seul. */
     val description: String? = null,
+    /** Page web de l'épisode chez l'éditeur du podcast (peut être vide). */
+    val link: String = "",
     /** Présente si le serveur peut donner l'audio : téléchargé, ou relayé depuis le site du podcast. */
     @SerialName("audio_url") val audioUrl: String? = null,
     val season: Int? = null,
@@ -121,6 +129,9 @@ data class PodcastSettings(
     @SerialName("download_mode") val downloadMode: String? = null,
     @SerialName("max_new_per_check") val maxNewPerCheck: Int? = null,
     @SerialName("check_every_minutes") val checkEveryMinutes: Int? = null,
+    @SerialName("keep_last") val keepLast: Int? = null,
+    @SerialName("delete_played_only") val deletePlayedOnly: Boolean? = null,
+    @SerialName("confirm_deletion") val confirmDeletion: Boolean? = null,
 )
 
 @Serializable

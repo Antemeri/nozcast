@@ -1,6 +1,8 @@
 package io.github.antemeri.nozcast.data
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -23,12 +25,23 @@ enum class LoadError {
     Timeout, Insecure, Certificate, NotNozcast, Server, BadFeed,
     /** Le jeton est bon, mais ce compte n'a pas le droit : la route est réservée aux administrateurs. */
     Forbidden,
+    /** Ressource introuvable (HTTP 404). */
+    NotFound,
+    /** Action incompatible avec l'état actuel sur le serveur (HTTP 409 : streaming, non abonné, suppression à confirmer…). */
+    Conflict,
+    /** Impossible de chiffrer le jeton via le Keystore Android. */
+    Keystore,
 }
 
 /** Un échec expliqué, avec la cause technique à montrer en petit pour comprendre ce qui s'est passé. */
 data class LoadFailure(val error: LoadError, val detail: String? = null)
 
 class NotConfiguredException : Exception("Aucun serveur enregistré")
+
+@Serializable
+private data class ApiErrorBody(val error: String = "")
+
+private val ErrorJson = Json { ignoreUnknownKeys = true }
 
 /** Exécute [block] et traduit un échec attendu. Une vraie erreur de code, elle, n'est pas cachée. */
 suspend fun <T> loading(onError: (LoadError) -> Unit, block: suspend () -> T): T? =
@@ -45,23 +58,34 @@ suspend fun <T> loadingDetailed(onError: (LoadFailure) -> Unit, block: suspend (
     null
 } catch (e: SerializationException) {
     // Une page web à la place du JSON attendu.
-    onError(LoadFailure(LoadError.NotNozcast, "Réponse qui n'est pas du JSON Nozcast"))
+    onError(LoadFailure(LoadError.NotNozcast, e.message?.take(160) ?: "Invalid JSON"))
     null
 } catch (e: IOException) {
     onError(e.toFailure())
     null
 }
 
-internal fun HttpException.toFailure() = LoadFailure(
-    when (code()) {
+/** Lit le texte d'erreur JSON `{"error":"..."}` renvoyé par l'API, ou null si absent/illisible. */
+internal fun HttpException.serverErrorMessage(): String? = runCatching {
+    val body = response()?.errorBody()?.string().orEmpty()
+    if (body.isBlank()) null else ErrorJson.decodeFromString<ApiErrorBody>(body).error.trim().takeIf { it.isNotEmpty() }
+}.getOrNull()
+
+internal fun HttpException.toFailure(): LoadFailure {
+    val serverText = serverErrorMessage()
+    val error = when (code()) {
         401 -> LoadError.Unauthorized
         403 -> LoadError.Forbidden
+        404 -> if (serverText != null) LoadError.NotFound else LoadError.NotNozcast
+        409 -> LoadError.Conflict
         400, 422 -> LoadError.BadFeed // adresse de flux invalide, ou flux illisible
         in 500..599 -> LoadError.Server
         else -> LoadError.NotNozcast
-    },
-    "HTTP ${code()}" + message().takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty(),
-)
+    }
+    val status = "HTTP ${code()}" + message().takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+    val detail = if (serverText != null) "$status — $serverText" else status
+    return LoadFailure(error, detail)
+}
 
 /**
  * Cherche la cause réelle dans la chaîne d'exceptions : OkHttp enveloppe souvent l'erreur

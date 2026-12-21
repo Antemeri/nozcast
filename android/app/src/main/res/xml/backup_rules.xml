@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sauvegarde Google jusqu'à Android 11. Le jeton, même chiffré, reste sur le téléphone. -->
+<!-- Sauvegarde Google jusqu'à Android 11. Le jeton et la base locale (cache + téléchargements) restent sur le téléphone. -->
 <full-backup-content>
     <exclude domain="file" path="datastore/" />
+    <exclude domain="database" path="." />
 </full-backup-content>

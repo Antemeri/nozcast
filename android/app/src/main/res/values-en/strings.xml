@@ -96,6 +96,12 @@
     <string name="error_forbidden">Your account can listen, but not change the library. Ask a server administrator.</string>
     <string name="error_bad_feed_title">Podcast feed unreadable</string>
     <string name="error_bad_feed">The server could not read this feed. Check the address, or try again later.</string>
+    <string name="error_not_found_title">Not found on the server</string>
+    <string name="error_not_found">This item no longer exists or is unavailable on this server.</string>
+    <string name="error_conflict_title">Action not allowed for this podcast</string>
+    <string name="error_conflict">The current podcast setting prevents this action (for example streaming-only or unsubscribed).</string>
+    <string name="error_keystore_title">Could not save the token</string>
+    <string name="error_keystore">Android Keystore could not encrypt the token. Restart the phone or try again.</string>
     <string name="error_address_title">Invalid address</string>
     <string name="error_token_title">Token missing</string>
 
@@ -258,6 +264,7 @@
     <string name="episode_number">Episode %1$d</string>
     <string name="filter_all_groups">All groups</string>
     <string name="filter_no_group">No group</string>
+    <string name="filter_all_seasons">All seasons</string>
     <string name="podcast_menu_settings">Download settings</string>
     <string name="podcast_menu_check">Check the feed now</string>
     <string name="podcast_menu_download_all">Download everything</string>
@@ -275,6 +282,21 @@
     <string name="podcast_max_new_hint">The most recent are downloaded, the others wait for your request.</string>
     <string name="podcast_max_new_less">One fewer</string>
     <string name="podcast_max_new_more">One more</string>
+    <string name="podcast_keep_last">Copies kept on the server</string>
+    <string name="podcast_keep_all">All</string>
+    <string name="podcast_keep_count">Last %1$d</string>
+    <string name="podcast_delete_played_only">Played episodes only</string>
+    <string name="podcast_delete_played_only_hint">Keep older episodes that nobody has finished yet.</string>
+    <string name="podcast_keep_hint_all">The server keeps every downloaded episode without limit.</string>
+    <string name="podcast_keep_hint_active">Older copies (not queued, in playlists, or in progress) are cleaned up automatically.</string>
+    <string name="podcast_keep_hint_inactive">Rule saved, but automatic deletion (NOZCAST_AUTO_DELETE) is disabled on the server.</string>
+    <string name="podcast_keep_confirm_title">Delete older copies?</string>
+    <plurals name="podcast_keep_confirm_text">
+        <item quantity="one">This rule will delete %1$d audio file (%2$s) on the server now or within a week. Continue?</item>
+        <item quantity="other">This rule will delete %1$d audio files (%2$s) on the server now or within a week. Continue?</item>
+    </plurals>
+    <string name="podcast_keep_confirm_fallback">This rule will delete older audio copies on the server. Continue?</string>
+    <string name="podcast_keep_confirm_button">Confirm</string>
     <string name="podcast_check_every">Check the feed</string>
     <string name="podcast_check_server">Server setting</string>
     <string name="podcast_check_minutes">%1$d min</string>

@@ -9,12 +9,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,8 +69,9 @@ class PlayerViewModel(private val context: Application, private val container: A
     /** Épisode proposé, en pause, tant que rien n'est chargé. */
     private val suggestion = MutableStateFlow<EpisodeUi?>(null)
 
-    /** Épisodes dont on sait s'ils sont téléchargés sur le serveur : la fiche du lecteur ne le dit pas. */
-    private val downloaded = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
+    /** Détails de l'épisode absents de la fiche du lecteur (copie serveur + lien web pour le partage). */
+    private data class EpisodeMeta(val downloaded: Boolean, val link: String)
+    private val episodeMeta = MutableStateFlow<Map<Long, EpisodeMeta>>(emptyMap())
 
     val state: StateFlow<PlayerUiState?> = combine(
         loaded, suggestion, localProgress, speeds, container.appSettings.state,
@@ -80,8 +83,16 @@ class PlayerViewModel(private val context: Application, private val container: A
                 speed = speeds[it.podcastId] ?: defaults.defaultSpeed,
             )
         })?.copy(skipBackSeconds = defaults.skipBackSeconds, skipForwardSeconds = defaults.skipForwardSeconds)
-    }.combine(downloaded) { state, downloaded ->
-        state?.copy(episode = state.episode.copy(downloaded = downloaded[state.episode.id] ?: false))
+    }.combine(episodeMeta) { state, meta ->
+        state?.let {
+            val known = meta[it.episode.id]
+            it.copy(
+                episode = it.episode.copy(
+                    downloaded = known?.downloaded ?: it.episode.downloaded,
+                    link = known?.link?.takeIf { url -> url.isNotBlank() } ?: it.episode.link,
+                )
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Position lue quatre fois par seconde, seulement quand un écran la regarde. */
@@ -93,6 +104,8 @@ class PlayerViewModel(private val context: Application, private val container: A
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), 0)
 
     private var controller: MediaController? = null
+    private var playerListener: PlayerListener? = null
+    private var pendingSeek: Pair<Player, Player.Listener>? = null
     private val connecting = Mutex()
 
     init {
@@ -102,7 +115,9 @@ class PlayerViewModel(private val context: Application, private val container: A
                 val (_, episode) = loading(onError = {}) { container.podcasts.episode(id) }
                     ?: loading(onError = {}) { container.podcasts.savedEpisode(id) }
                     ?: return@collectLatest
-                downloaded.update { it + (id to (episode.state == ApiValues.DOWNLOADED)) }
+                episodeMeta.update {
+                    it + (id to EpisodeMeta(episode.state == ApiValues.DOWNLOADED, episode.link))
+                }
             }
         }
         viewModelScope.launch {
@@ -125,6 +140,7 @@ class PlayerViewModel(private val context: Application, private val container: A
     }
 
     fun play(episode: EpisodeUi) = command { player ->
+        clearPendingSeek()
         if (player.currentMediaItem?.mediaId != episode.id.toString()) load(player, episode)
         Util.handlePlayButtonAction(player)
     }
@@ -134,20 +150,37 @@ class PlayerViewModel(private val context: Application, private val container: A
      * choisit lui-même la position de départ d'un épisode qu'il charge : on saute une fois qu'il est prêt.
      */
     fun playAt(episode: EpisodeUi, seconds: Int) = command { player ->
+        clearPendingSeek()
         val target = seconds * 1000L
-        if (player.currentMediaItem?.mediaId == episode.id.toString()) {
+        val wantedId = episode.id.toString()
+        if (player.currentMediaItem?.mediaId == wantedId) {
             player.seekTo(target)
         } else {
             load(player, episode)
-            player.addListener(object : Player.Listener {
+            val listener = object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState != Player.STATE_READY) return
-                    player.seekTo(target)
-                    player.removeListener(this)
+                    if (player.currentMediaItem?.mediaId == wantedId) player.seekTo(target)
+                    clearPendingSeek()
                 }
-            })
+
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (mediaItem?.mediaId != wantedId) clearPendingSeek()
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    clearPendingSeek()
+                }
+            }
+            pendingSeek = player to listener
+            player.addListener(listener)
         }
         Util.handlePlayButtonAction(player)
+    }
+
+    private fun clearPendingSeek() {
+        pendingSeek?.let { (p, l) -> p.removeListener(l) }
+        pendingSeek = null
     }
 
     fun togglePlaying() = command { player ->
@@ -177,6 +210,9 @@ class PlayerViewModel(private val context: Application, private val container: A
     }
 
     override fun onCleared() {
+        clearPendingSeek()
+        playerListener?.stop()
+        playerListener = null
         controller?.release()
         controller = null
     }
@@ -206,6 +242,9 @@ class PlayerViewModel(private val context: Application, private val container: A
         val future = MediaController.Builder(context, token)
             .setListener(object : MediaController.Listener {
                 override fun onDisconnected(controller: MediaController) {
+                    clearPendingSeek()
+                    playerListener?.stop()
+                    playerListener = null
                     this@PlayerViewModel.controller = null
                     loaded.value = null
                 }
@@ -218,7 +257,10 @@ class PlayerViewModel(private val context: Application, private val container: A
             )
             waiting.invokeOnCancellation { MediaController.releaseFuture(future) }
         } ?: return null // le service n'a pas pu démarrer ; le prochain appui réessaiera
-        connected.addListener(PlayerListener(connected))
+        playerListener?.stop()
+        val listener = PlayerListener(connected)
+        playerListener = listener
+        connected.addListener(listener)
         controller = connected
         loaded.value = read(connected, PlayerStatus.Ok)
         connected
@@ -228,18 +270,20 @@ class PlayerViewModel(private val context: Application, private val container: A
     private inner class PlayerListener(private val player: Player) : Player.Listener {
         private val buffering = MutableStateFlow(false)
         private var status = PlayerStatus.Ok
-
-        init {
-            viewModelScope.launch {
-                // collectLatest annule l'attente dès que la lecture repart.
-                buffering.collectLatest { waiting ->
-                    if (!waiting) return@collectLatest
-                    delay(1_500)
-                    show(PlayerStatus.Loading)
-                    delay(5_000)
-                    show(PlayerStatus.Reconnecting)
-                }
+        private val bufferingJob: Job = viewModelScope.launch {
+            // collectLatest annule l'attente dès que la lecture repart.
+            buffering.collectLatest { waiting ->
+                if (!waiting) return@collectLatest
+                delay(1_500)
+                show(PlayerStatus.Loading)
+                delay(5_000)
+                show(PlayerStatus.Reconnecting)
             }
+        }
+
+        fun stop() {
+            bufferingJob.cancel()
+            player.removeListener(this)
         }
 
         // Media3 regroupe ici plusieurs changements simultanés : une seule mise à jour de l'écran.

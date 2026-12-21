@@ -66,6 +66,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = MainScope()
     private lateinit var container: AppContainer
     private lateinit var player: ExoPlayer
+    private var recorder: ProgressRecorder? = null
     private var session: MediaSession? = null
 
     /** File d'attente, tenue à jour par la base du téléphone. */
@@ -79,9 +80,10 @@ class PlaybackService : MediaSessionService() {
         val settings = container.appSettings.state.value ?: AppSettings() // pas encore lus : valeurs par défaut
         player = buildPlayer(http, settings)
         // La portée de l'appli, et non du service : la dernière position est écrite même à l'arrêt.
-        val recorder = ProgressRecorder(
+        val appContext = applicationContext
+        val progressRecorder = ProgressRecorder(
             player, container.mainScope, container.progress,
-            onUnsent = { SyncWorker.schedule(this) },
+            onUnsent = { SyncWorker.schedule(appContext) },
             // Le serveur fait de même : un épisode écouté quitte la file.
             onFinished = { server, id ->
                 container.queue.remove(server, id)
@@ -90,8 +92,9 @@ class PlaybackService : MediaSessionService() {
                 if (container.appSettings.current().removeAfterListening) container.downloads.remove(server, id)
             },
         )
-        player.addListener(recorder)
-        scope.launch { recorder.follow() }
+        recorder = progressRecorder
+        player.addListener(progressRecorder)
+        scope.launch { progressRecorder.follow() }
         player.addListener(EpisodeListener())
         container.sleepTimer.attach(player)
 
@@ -194,6 +197,11 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        recorder?.let {
+            it.stop()
+            player.removeListener(it)
+        }
+        recorder = null
         scope.cancel()
         container.sleepTimer.detach()
         session?.release()

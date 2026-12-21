@@ -1,8 +1,12 @@
 package io.github.antemeri.nozcast.data
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
@@ -56,5 +60,17 @@ class LoadErrorTest {
         val detail = IOException("Failed to connect", UnknownHostException("Unable to resolve host \"nozcast.example.com\"")).toFailure().detail
         assertTrue(detail!!.startsWith("UnknownHostException"))
         assertTrue("nozcast.example.com" in detail)
+    }
+
+    @Test
+    fun `http 404 et 409 ont leurs propres erreurs avec le message serveur`() {
+        val body409 = """{"error":"streaming only"}""".toResponseBody("application/json".toMediaType())
+        val failure409 = HttpException(Response.error<Unit>(409, body409)).toFailure()
+        assertEquals(LoadError.Conflict, failure409.error)
+        assertTrue(failure409.detail!!.contains("streaming only"))
+
+        val body404 = """{"error":"not found"}""".toResponseBody("application/json".toMediaType())
+        val failure404 = HttpException(Response.error<Unit>(404, body404)).toFailure()
+        assertEquals(LoadError.NotFound, failure404.error)
     }
 }

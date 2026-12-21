@@ -122,12 +122,14 @@ class PodcastRepository(
         offset: Int,
         limit: Int,
         groupId: Long? = null,
+        search: String? = null,
     ): Pair<ServerConnection, EpisodeList> = server.use { server, api ->
+        val query = search?.trim()?.takeIf { it.isNotEmpty() }
         val page = api.episodes(
             podcastId = podcastId, groupId = groupId, state = state, listening = listening,
-            order = ApiValues.NEWEST, limit = limit, offset = offset,
+            search = query, order = ApiValues.NEWEST, limit = limit, offset = offset,
         )
-        if (offset == 0) {
+        if (offset == 0 && query == null) {
             cache.save(server.key, listName(podcastId, state, listening, groupId), EpisodeList.serializer(), page)
         }
         server to page
@@ -208,6 +210,9 @@ class PodcastRepository(
     suspend fun savedEpisode(id: Long): Pair<ServerConnection, Episode>? = server.current().let { server ->
         cache.find(server.key, "episode/$id", Episode.serializer())?.let { server to it }
     }
+
+    /** État du serveur enregistré (dont l'activation de la suppression automatique). */
+    suspend fun status(): ServerStatus = server.use { _, api -> api.status() }
 
     /** Essaie un serveur sans l'enregistrer. */
     suspend fun test(connection: ServerConnection): ServerStatus = client.api(connection).status()

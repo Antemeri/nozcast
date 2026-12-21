@@ -57,6 +57,10 @@ data class PodcastUi(
     val maxNewPerCheck: Int = 3,
     /** Minutes entre deux vérifications ; 0 pour l'intervalle du serveur. */
     val checkEveryMinutes: Int = 0,
+    /** Nombre maximal de copies gardées en mode automatique (0 : toutes). */
+    val keepLast: Int = 0,
+    /** Au-delà de [keepLast], ne supprimer que les épisodes écoutés. */
+    val deletePlayedOnly: Boolean = false,
     val groupsEnabled: Boolean = false,
 ) {
     val allDownloaded get() = episodeCount > 0 && downloadedCount >= episodeCount
@@ -137,6 +141,8 @@ data class EpisodeUi(
     val group: String? = null,
     val hasChapters: Boolean = false,
     val hasTranscript: Boolean = false,
+    /** Page web de l'épisode chez l'éditeur (vide si absente). */
+    val link: String = "",
 ) {
     val remainingSeconds get() = (durationSeconds - positionSeconds).coerceAtLeast(0)
     val progress get() = if (durationSeconds > 0) positionSeconds.toFloat() / durationSeconds else 0f

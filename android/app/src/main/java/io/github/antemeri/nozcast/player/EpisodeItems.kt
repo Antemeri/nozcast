@@ -17,6 +17,7 @@ internal const val KEY_SPEED = "speed"
 internal const val KEY_START = "start"
 private const val KEY_PODCAST = "podcast"
 private const val KEY_LARGE_IMAGE = "large_image"
+private const val KEY_LINK = "link"
 
 /** Serveur d'où vient l'épisode. Rempli par le service. */
 internal val MediaItem.server: String? get() = mediaMetadata.extras?.getString(KEY_SERVER)
@@ -37,7 +38,7 @@ internal inline fun MediaItem.withExtras(change: Bundle.() -> Unit): MediaItem {
 }
 
 fun EpisodeUi.toMediaItem() = mediaItem(
-    id, podcastId, title, podcastTitle, cover.smallImage, cover.largeImage, durationSeconds * 1000L,
+    id, podcastId, title, podcastTitle, cover.smallImage, cover.largeImage, durationSeconds * 1000L, link,
 )
 
 internal fun LastEpisode.toMediaItem() =
@@ -55,7 +56,7 @@ fun EpisodeUi.toCard() = EpisodeCard(
 
 private fun mediaItem(
     id: Long, podcastId: Long, title: String, podcastTitle: String,
-    smallImage: String?, largeImage: String?, durationMs: Long,
+    smallImage: String?, largeImage: String?, durationMs: Long, link: String = "",
 ) = MediaItem.Builder()
     .setMediaId(id.toString())
     .setMediaMetadata(
@@ -71,6 +72,7 @@ private fun mediaItem(
                 Bundle().apply {
                     putLong(KEY_PODCAST, podcastId)
                     putString(KEY_LARGE_IMAGE, largeImage)
+                    if (link.isNotBlank()) putString(KEY_LINK, link)
                 }
             )
             .build()
@@ -100,6 +102,7 @@ fun MediaItem.toEpisodeUi(): EpisodeUi? = episodeUi(
     smallImage = mediaMetadata.artworkUri?.toString(),
     largeImage = mediaMetadata.extras?.getString(KEY_LARGE_IMAGE),
     durationMs = durationMs,
+    link = mediaMetadata.extras?.getString(KEY_LINK).orEmpty(),
 )
 
 fun LastEpisode.toEpisodeUi(): EpisodeUi =

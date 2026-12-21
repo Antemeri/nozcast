@@ -72,6 +72,8 @@ fun Podcast.toUi(server: ServerConnection, newCount: Int = 0) = PodcastUi(
     downloadMode = DownloadChoice.of(downloadMode),
     maxNewPerCheck = maxNewPerCheck,
     checkEveryMinutes = checkEveryMinutes,
+    keepLast = keepLast,
+    deletePlayedOnly = deletePlayedOnly,
     groupsEnabled = groupsEnabled,
     details = PodcastDetails(
         bytes = downloadedBytes,
@@ -119,6 +121,7 @@ fun Episode.toUi(
     group = group?.name,
     hasChapters = hasChapters,
     hasTranscript = hasTranscript,
+    link = link,
 )
 
 /** Remplace la position du serveur par celle du téléphone si cette dernière est plus récente. */
@@ -140,7 +143,7 @@ fun List<EpisodeUi>.withLocal(local: Map<Long, LocalProgress>) = map { it.withLo
 /** Épisode reconstruit depuis le lecteur, sans passer par le serveur. */
 fun episodeUi(
     id: Long, podcastId: Long, title: String, podcastTitle: String,
-    smallImage: String?, largeImage: String?, durationMs: Long,
+    smallImage: String?, largeImage: String?, durationMs: Long, link: String = "",
 ) = EpisodeUi(
     id = id,
     podcastId = podcastId,
@@ -148,6 +151,7 @@ fun episodeUi(
     title = title,
     cover = coverStyle(podcastId, podcastTitle, smallImage, largeImage),
     durationSeconds = (durationMs / 1000).toInt(),
+    link = link,
 )
 
 private fun Episode.published(): Instant? = publishedAt?.let(Instant::parseOrNull)

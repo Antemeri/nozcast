@@ -61,6 +61,12 @@ class ProgressRecorder(
         following = false
     }
 
+    /** Arrête la boucle d'enregistrement périodique quand le service se ferme. */
+    fun stop() {
+        ticking?.cancel()
+        ticking = null
+    }
+
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         ticking?.cancel()
         val item = player.currentMediaItem ?: return

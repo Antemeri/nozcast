@@ -27,6 +27,7 @@ import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ConnectionStore
 import io.github.antemeri.nozcast.settings.DEFAULT_SERVER_URL
 import io.github.antemeri.nozcast.settings.ServerConnection
+import io.github.antemeri.nozcast.settings.TokenEncryptionException
 import io.github.antemeri.nozcast.settings.display
 import io.github.antemeri.nozcast.settings.parseServerUrl
 import io.github.antemeri.nozcast.ui.container
@@ -211,7 +212,11 @@ class SettingsViewModel(
         var failure = LoadFailure(LoadError.Server)
         val status = loadingDetailed(onError = { failure = it }) { repository.test(connection) }
             ?: return TestResult.Failure(failure.error, failure.detail)
-        connections.save(connection)
+        try {
+            connections.save(connection)
+        } catch (e: TokenEncryptionException) {
+            return TestResult.Failure(LoadError.Keystore, e.cause?.message ?: e.message)
+        }
         _state.update { it.copy(address = url.display()) }
         return TestResult.Success(status.podcastCount, status.downloadedCount, status.toDetails())
     }

@@ -50,6 +50,7 @@ fun EpisodeSheet(
     onToggleDownload: (EpisodeUi) -> Unit,
     onOpenEpisode: (EpisodeUi) -> Unit,
     onOpenPodcast: (Long) -> Unit,
+    onShare: ((EpisodeUi) -> Unit)? = null,
 ) {
     NozcastSheet(onDismiss) { close ->
         Content(
@@ -58,6 +59,7 @@ fun EpisodeSheet(
             onToggleDownload = { onToggleDownload(episode); close() },
             onOpenEpisode = { onOpenEpisode(episode); close() },
             onOpenPodcast = { onOpenPodcast(episode.podcastId); close() },
+            onShare = onShare?.let { share -> { share(episode); close() } },
         )
     }
 }
@@ -70,6 +72,7 @@ private fun Content(
     onToggleDownload: () -> Unit,
     onOpenEpisode: () -> Unit,
     onOpenPodcast: () -> Unit,
+    onShare: (() -> Unit)? = null,
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 12.dp)) {
         Row(
@@ -112,6 +115,9 @@ private fun Content(
         }
         Line(R.drawable.ic_chevron_right, stringResource(R.string.action_open_episode), onOpenEpisode)
         Line(R.drawable.ic_library, stringResource(R.string.action_open_podcast), onOpenPodcast)
+        if (onShare != null) {
+            Line(R.drawable.ic_share, stringResource(R.string.action_share), onShare)
+        }
     }
 }
 

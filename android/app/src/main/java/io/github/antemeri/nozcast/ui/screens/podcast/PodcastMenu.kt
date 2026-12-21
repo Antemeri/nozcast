@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +48,10 @@ class PodcastActions(
     val onMode: (DownloadChoice) -> Unit,
     val onMaxNew: (Int) -> Unit,
     val onCheckEvery: (Int) -> Unit,
+    val onKeepLast: (Int) -> Unit,
+    val onDeletePlayedOnly: (Boolean) -> Unit,
+    val onConfirmDeletion: () -> Unit,
+    val onCancelDeletion: () -> Unit,
     val onCheckNow: () -> Unit,
     val onDownloadAll: () -> Unit,
     val onUnsubscribe: () -> Unit,
@@ -63,7 +68,13 @@ private enum class Page { Menu, Details, Settings }
  * administrateur les réglages du serveur ([actions] est alors donné).
  */
 @Composable
-fun PodcastMenu(podcast: PodcastUi, actions: PodcastActions?, onDismiss: () -> Unit) {
+fun PodcastMenu(
+    podcast: PodcastUi,
+    autoDelete: Boolean,
+    pendingDeletion: PendingDeletion?,
+    actions: PodcastActions?,
+    onDismiss: () -> Unit,
+) {
     val details = podcast.details ?: return
     val context = LocalContext.current
     val uris = LocalUriHandler.current
@@ -78,7 +89,7 @@ fun PodcastMenu(podcast: PodcastUi, actions: PodcastActions?, onDismiss: () -> U
     NozcastSheet(onDismiss) { close ->
         when (page) {
             Page.Details -> Details(podcast, details)
-            Page.Settings -> if (actions != null) Settings(podcast, actions)
+            Page.Settings -> if (actions != null) Settings(podcast, autoDelete, actions)
             Page.Menu -> Menu(
                 podcast, details, actions,
                 onOpenFeed = { open(details.feedUrl); close() },
@@ -112,7 +123,35 @@ fun PodcastMenu(podcast: PodcastUi, actions: PodcastActions?, onDismiss: () -> U
             )
             null -> Unit
         }
+        if (pendingDeletion != null && actions != null) {
+            DeletionConfirmDialog(pendingDeletion, actions.onConfirmDeletion, actions.onCancelDeletion)
+        }
     }
+}
+
+@Composable
+internal fun DeletionConfirmDialog(
+    pending: PendingDeletion,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val text = if (pending.count != null && pending.bytes != null) {
+        pluralStringResource(
+            R.plurals.podcast_keep_confirm_text,
+            pending.count,
+            pending.count,
+            sizeText(pending.bytes),
+        )
+    } else {
+        pending.serverMessage.ifBlank { stringResource(R.string.podcast_keep_confirm_fallback) }
+    }
+    ConfirmDialog(
+        title = R.string.podcast_keep_confirm_title,
+        text = text,
+        confirmLabel = R.string.podcast_keep_confirm_button,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 private enum class Confirm { DownloadAll, Unsubscribe }
@@ -180,7 +219,7 @@ private fun Menu(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Settings(podcast: PodcastUi, actions: PodcastActions) {
+private fun Settings(podcast: PodcastUi, autoDelete: Boolean, actions: PodcastActions) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -217,6 +256,33 @@ private fun Settings(podcast: PodcastUi, actions: PodcastActions) {
                 ) { Text("+", style = MaterialTheme.typography.titleLarge) }
             }
             Hint(R.string.podcast_max_new_hint)
+            Label(R.string.podcast_keep_last, Modifier.padding(top = 10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PodcastViewModel.KEEP_CHOICES.forEach { count ->
+                    NozcastChip(
+                        keepLabel(count), podcast.keepLast == count, onClick = { actions.onKeepLast(count) },
+                    )
+                }
+            }
+            if (podcast.keepLast > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.podcast_delete_played_only), style = MaterialTheme.typography.bodyMedium)
+                        Hint(R.string.podcast_delete_played_only_hint)
+                    }
+                    Switch(
+                        checked = podcast.deletePlayedOnly,
+                        onCheckedChange = actions.onDeletePlayedOnly,
+                    )
+                }
+                Hint(if (autoDelete) R.string.podcast_keep_hint_active else R.string.podcast_keep_hint_inactive)
+            } else {
+                Hint(R.string.podcast_keep_hint_all)
+            }
         }
         Label(R.string.podcast_check_every, Modifier.padding(top = 10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,6 +293,13 @@ private fun Settings(podcast: PodcastUi, actions: PodcastActions) {
             }
         }
     }
+}
+
+@Composable
+private fun keepLabel(count: Int): String = if (count == 0) {
+    stringResource(R.string.podcast_keep_all)
+} else {
+    stringResource(R.string.podcast_keep_count, count)
 }
 
 private fun modeLabel(mode: DownloadChoice) = when (mode) {

@@ -18,9 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,12 +37,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,6 +101,10 @@ fun PodcastScreen(
     onBack: () -> Unit,
     onChooseFilter: (EpisodeFilter) -> Unit,
     onChooseGroup: (Long?) -> Unit,
+    onChooseSeason: (Int?) -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit,
+    onQueryChange: (String) -> Unit,
     /** Réglages du serveur, pour un administrateur seulement. */
     actions: PodcastActions?,
     onLoadMore: () -> Unit,
@@ -105,9 +118,13 @@ fun PodcastScreen(
     onEnqueue: (EpisodeUi) -> Unit,
 ) {
     val podcast = state.podcast ?: preview
-    val episodes = state.episodes
+    val episodes = remember(state.episodes, state.season) {
+        val chosen = state.season
+        if (chosen == null) state.episodes else state.episodes.filter { it.season == chosen }
+    }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val focus = LocalFocusManager.current
 
     // derivedStateOf : le calcul suit le défilement, mais l'écran n'est prévenu que si la
     // réponse change.
@@ -118,8 +135,13 @@ fun PodcastScreen(
             last >= info.totalItemsCount - LOAD_AHEAD
         }
     }
-    LaunchedEffect(nearEnd, episodes.size, state.hasMore) {
-        if (nearEnd && state.hasMore) onLoadMore()
+    LaunchedEffect(nearEnd, episodes.size, state.episodes.size, state.hasMore, state.season, state.loading) {
+        if (state.hasMore && !state.loading && (nearEnd || (state.season != null && episodes.size < LOAD_AHEAD))) {
+            onLoadMore()
+        }
+    }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && state.searching) focus.clearFocus()
     }
 
     val tint = podcast?.let { rememberCoverTint(it.cover) } ?: NozcastColors.Tint
@@ -134,7 +156,20 @@ fun PodcastScreen(
                         .statusBarsPadding()
                         .padding(start = ScreenPadding, top = 16.dp, end = ScreenPadding),
                 ) {
-                    TopBar(onBack)
+                    TopBar(
+                        canSearch = podcast != null && podcast.episodeCount > 0,
+                        searching = state.searching,
+                        onBack = onBack,
+                        onToggleSearch = { if (state.searching) onCloseSearch() else onOpenSearch() },
+                    )
+                    if (state.searching) {
+                        PodcastSearchField(
+                            query = state.query,
+                            onQueryChange = onQueryChange,
+                            onClose = onCloseSearch,
+                            onSearch = { focus.clearFocus() },
+                        )
+                    }
                     if (podcast != null) {
                         Summary(podcast)
                         Actions(
@@ -146,6 +181,9 @@ fun PodcastScreen(
                         if (podcast.episodeCount > 0) Filters(state.filter, onChooseFilter)
                         if (state.groups.isNotEmpty()) {
                             Groups(state.groups, state.group, podcast.episodeCount, onChooseGroup)
+                        }
+                        if (state.seasons.size >= 2) {
+                            Seasons(state.seasons, state.season, onChooseSeason)
                         }
                     }
                 }
@@ -188,15 +226,70 @@ fun PodcastScreen(
         }
         StatusBarScrim(visible = listState.canScrollBackward)
     }
-    if (menuOpen && podcast != null) PodcastMenu(podcast, actions, onDismiss = { menuOpen = false })
+    if (menuOpen && podcast != null) {
+        PodcastMenu(podcast, state.autoDelete, state.pendingDeletion, actions, onDismiss = { menuOpen = false })
+    } else if (state.pendingDeletion != null && actions != null) {
+        DeletionConfirmDialog(state.pendingDeletion, actions.onConfirmDeletion, actions.onCancelDeletion)
+    }
 }
 
 @Composable
-private fun TopBar(onBack: () -> Unit) {
-    // Décalée vers le bord : c'est l'icône, pas sa zone tactile, qui s'aligne sur le texte.
-    ActionIcon(
-        R.drawable.ic_back, stringResource(R.string.action_back), onBack,
-        Modifier.offset(x = (-12).dp),
+private fun TopBar(canSearch: Boolean, searching: Boolean, onBack: () -> Unit, onToggleSearch: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Décalée vers le bord : c'est l'icône, pas sa zone tactile, qui s'aligne sur le texte.
+        ActionIcon(
+            R.drawable.ic_back, stringResource(R.string.action_back), onBack,
+            Modifier.offset(x = (-12).dp),
+        )
+        Spacer(Modifier.weight(1f))
+        if (canSearch) {
+            ActionIcon(
+                if (searching) R.drawable.ic_close else R.drawable.ic_search,
+                stringResource(if (searching) R.string.action_close else R.string.action_search_episodes),
+                onToggleSearch,
+                Modifier.offset(x = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PodcastSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    onSearch: () -> Unit,
+) {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requester.requestFocus() }
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp).focusRequester(requester),
+        placeholder = { Text(stringResource(R.string.action_search_episodes)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null, Modifier.size(20.dp)) },
+        trailingIcon = {
+            ActionIcon(
+                R.drawable.ic_close,
+                stringResource(if (query.isEmpty()) R.string.action_close else R.string.action_clear),
+                onClick = { if (query.isEmpty()) onClose() else onQueryChange("") },
+                iconSize = 18.dp,
+            )
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        shape = bubbleShape(26.dp, 12.dp, PinchedCorner.TopEnd),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = NozcastColors.SurfaceHigh,
+            unfocusedContainerColor = NozcastColors.SurfaceHigh,
+            focusedBorderColor = NozcastColors.Terracotta,
+            unfocusedBorderColor = Color.Transparent,
+            focusedLeadingIconColor = NozcastColors.TextSecondary,
+            unfocusedLeadingIconColor = NozcastColors.TextSecondary,
+            focusedPlaceholderColor = NozcastColors.TextSecondary,
+            unfocusedPlaceholderColor = NozcastColors.TextSecondary,
+        ),
     )
 }
 
@@ -308,6 +401,27 @@ private fun Groups(groups: List<Group>, selected: Long?, episodeCount: Int, onCh
     }
 }
 
+/** Saisons repérées dans le podcast : toutes, ou une saison précise. */
+@Composable
+private fun Seasons(seasons: List<Int>, selected: Int?, onChoose: (Int?) -> Unit) {
+    Row(
+        Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NozcastChip(
+            stringResource(R.string.filter_all_seasons), selected == null, onClick = { onChoose(null) },
+            shape = bubbleShape(17.dp, 6.dp, FilterCorners[0]),
+        )
+        seasons.forEachIndexed { index, season ->
+            NozcastChip(
+                stringResource(R.string.episode_season, season), selected == season,
+                onClick = { onChoose(season) },
+                shape = bubbleShape(17.dp, 6.dp, FilterCorners[(index + 1) % FilterCorners.size]),
+            )
+        }
+    }
+}
+
 @Composable
 private fun EpisodeRow(
     episode: EpisodeUi,
@@ -381,8 +495,9 @@ private fun PodcastPreview() {
                 PodcastUiState(
                     podcast = SampleData.podcast(1), next = episodes[1], episodes = episodes, loading = false,
                     groups = listOf(Group(1, "Les Veilleurs", episodes = 80), Group(2, "Hors-série", episodes = 12)),
+                    seasons = listOf(2, 1),
                 ),
-                preview = null, PaddingValues(0.dp), {}, {}, {}, null, {}, {}, {}, {}, {}, {}, SampleData.shelf, {}, {},
+                preview = null, PaddingValues(0.dp), {}, {}, {}, {}, {}, {}, {}, null, {}, {}, {}, {}, {}, {}, SampleData.shelf, {}, {},
             )
         }
     }

@@ -98,6 +98,12 @@
     <string name="error_forbidden">Ton compte peut écouter, mais pas modifier la bibliothèque. Demande à un administrateur du serveur.</string>
     <string name="error_bad_feed_title">Flux du podcast illisible</string>
     <string name="error_bad_feed">Le serveur n\'a pas réussi à lire ce flux. Vérifie l\'adresse, ou réessaie plus tard.</string>
+    <string name="error_not_found_title">Introuvable sur le serveur</string>
+    <string name="error_not_found">Cet élément n\'existe plus ou n\'est pas disponible sur ce serveur.</string>
+    <string name="error_conflict_title">Action impossible pour ce podcast</string>
+    <string name="error_conflict">Le réglage actuel du podcast empêche cette action (par exemple en mode streaming ou sans abonnement).</string>
+    <string name="error_keystore_title">Impossible d\'enregistrer le jeton</string>
+    <string name="error_keystore">Le coffre-fort Android (Keystore) a refusé de chiffrer le jeton. Redémarre le téléphone ou réessaie.</string>
     <string name="error_address_title">Adresse incorrecte</string>
     <string name="error_token_title">Jeton manquant</string>
 
@@ -260,6 +266,7 @@
     <string name="episode_number">Épisode %1$d</string>
     <string name="filter_all_groups">Tous les groupes</string>
     <string name="filter_no_group">Sans groupe</string>
+    <string name="filter_all_seasons">Toutes les saisons</string>
     <string name="podcast_menu_settings">Réglages du téléchargement</string>
     <string name="podcast_menu_check">Vérifier le flux maintenant</string>
     <string name="podcast_menu_download_all">Tout télécharger</string>
@@ -277,6 +284,21 @@
     <string name="podcast_max_new_hint">Les plus récents sont téléchargés, les autres attendent ta demande.</string>
     <string name="podcast_max_new_less">Un de moins</string>
     <string name="podcast_max_new_more">Un de plus</string>
+    <string name="podcast_keep_last">Copies gardées sur le serveur</string>
+    <string name="podcast_keep_all">Toutes</string>
+    <string name="podcast_keep_count">%1$d derniers</string>
+    <string name="podcast_delete_played_only">Seulement les épisodes écoutés</string>
+    <string name="podcast_delete_played_only_hint">Ne supprime pas les anciens épisodes que personne n\'a encore terminés.</string>
+    <string name="podcast_keep_hint_all">Le serveur garde tous les épisodes téléchargés sans limite.</string>
+    <string name="podcast_keep_hint_active">Les copies plus anciennes (hors file, playlists et écoutes en cours) sont nettoyées automatiquement.</string>
+    <string name="podcast_keep_hint_inactive">Règle enregistrée, mais la suppression automatique (NOZCAST_AUTO_DELETE) est désactivée sur le serveur.</string>
+    <string name="podcast_keep_confirm_title">Supprimer d\'anciennes copies ?</string>
+    <plurals name="podcast_keep_confirm_text">
+        <item quantity="one">Cette règle supprimera %1$d fichier audio (%2$s) sur le serveur maintenant ou dans la semaine. Continuer ?</item>
+        <item quantity="other">Cette règle supprimera %1$d fichiers audio (%2$s) sur le serveur maintenant ou dans la semaine. Continuer ?</item>
+    </plurals>
+    <string name="podcast_keep_confirm_fallback">Cette règle supprimera d\'anciennes copies audio sur le serveur. Continuer ?</string>
+    <string name="podcast_keep_confirm_button">Confirmer</string>
     <string name="podcast_check_every">Vérifier le flux</string>
     <string name="podcast_check_server">Réglage du serveur</string>
     <string name="podcast_check_minutes">%1$d min</string>

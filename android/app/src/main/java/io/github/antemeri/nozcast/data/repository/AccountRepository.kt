@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,7 @@ import io.github.antemeri.nozcast.data.api.ServerAccess
 import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ConnectionStore
+import io.github.antemeri.nozcast.settings.ServerConnection
 import io.github.antemeri.nozcast.settings.settings
 
 /**
@@ -56,13 +58,35 @@ class AccountRepository(
 
     init {
         scope.launch {
+            var seenInitial = false
+            var lastConnection: ServerConnection? = null
             @OptIn(ExperimentalCoroutinesApi::class)
             connections.state
-                .map { (it as? ConnectionState.Ready)?.connection?.key }
+                .filterNot { it == ConnectionState.Loading }
+                .map { (it as? ConnectionState.Ready)?.connection }
                 .distinctUntilChanged()
-                // On relit aussi quand le réseau revient : le premier essai a pu échouer.
-                .flatMapLatest { key -> if (key == null) flowOf(Unit) else merge(flowOf(Unit), networkBack) }
-                .collect { load() }
+                .flatMapLatest { conn ->
+                    if (conn == null) {
+                        _me.value = null
+                        _admin.value = true
+                        store.edit { it.remove(NAME) }
+                        lastConnection = null
+                        seenInitial = true
+                        flowOf(null)
+                    } else {
+                        if (seenInitial && conn != lastConnection) {
+                            // Nouveau serveur ou nouveau jeton : ne pas garder l'ancien compte ni son rôle.
+                            _me.value = null
+                            _admin.value = true
+                            store.edit { it.remove(NAME) }
+                        }
+                        lastConnection = conn
+                        seenInitial = true
+                        // On relit aussi quand le réseau revient : le premier essai a pu échouer.
+                        merge(flowOf(conn), networkBack.map { conn })
+                    }
+                }
+                .collect { conn -> if (conn != null) load() }
         }
     }
 

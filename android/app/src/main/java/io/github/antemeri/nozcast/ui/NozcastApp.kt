@@ -1,5 +1,7 @@
 package io.github.antemeri.nozcast.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +61,7 @@ import io.github.antemeri.nozcast.ui.components.MiniPlayer
 import io.github.antemeri.nozcast.ui.components.dragToCollapse
 import io.github.antemeri.nozcast.ui.components.Tab
 import io.github.antemeri.nozcast.ui.components.bottomFade
+import io.github.antemeri.nozcast.ui.format.isWebLink
 import io.github.antemeri.nozcast.ui.model.CatalogUi
 import io.github.antemeri.nozcast.ui.model.CopyState
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
@@ -140,7 +144,9 @@ fun NozcastApp(
     // Petit message qui confirme un geste, puis s'efface tout seul.
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val resources = LocalResources.current
+    val share: (EpisodeUi) -> Unit = { ep -> shareEpisode(context, ep) }
     val say: (Int) -> Unit = { text ->
         messages.currentSnackbarData?.dismiss()
         scope.launch { messages.showSnackbar(resources.getString(text)) }
@@ -331,6 +337,7 @@ fun NozcastApp(
                     onPhone = shelf.copy(current.episode.id)?.done == true,
                     onOpenQueue = { queueOpen = true },
                     onOpenMenu = { menuFor = current.episode },
+                    onShare = current.episode.link.takeIf(::isWebLink)?.let { { share(current.episode) } },
                 )
             }
         }
@@ -360,7 +367,10 @@ fun NozcastApp(
             )
         }
         menuFor?.let {
-            EpisodeSheet(it, shelf, { menuFor = null }, toggleQueue, toggleDownload, openEpisode, openPodcast)
+            EpisodeSheet(
+                it, shelf, { menuFor = null }, toggleQueue, toggleDownload, openEpisode, openPodcast,
+                onShare = if (isWebLink(it.link)) share else null,
+            )
         }
         removing?.let {
             RemoveCopyDialog(
@@ -562,10 +572,18 @@ private fun MainLayer(
                             onBack = { detailStack.pop() },
                             onChooseFilter = podcast::choose,
                             onChooseGroup = podcast::chooseGroup,
+                            onChooseSeason = podcast::chooseSeason,
+                            onOpenSearch = podcast::openSearch,
+                            onCloseSearch = podcast::closeSearch,
+                            onQueryChange = podcast::typeSearch,
                             actions = if (isAdmin) PodcastActions(
                                 onMode = podcast::setMode,
                                 onMaxNew = podcast::setMaxNew,
                                 onCheckEvery = podcast::setCheckEvery,
+                                onKeepLast = podcast::setKeepLast,
+                                onDeletePlayedOnly = podcast::setDeletePlayedOnly,
+                                onConfirmDeletion = podcast::confirmDeletion,
+                                onCancelDeletion = podcast::cancelDeletion,
                                 onCheckNow = { podcast.checkNow() },
                                 onDownloadAll = { podcast.downloadAll() },
                                 onUnsubscribe = { podcast.unsubscribe() },
@@ -621,4 +639,18 @@ private fun NavGraphBuilder.tab(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) { content() }
+}
+
+private fun shareEpisode(context: Context, episode: EpisodeUi) {
+    val text = buildString {
+        append(episode.title)
+        if (episode.podcastTitle.isNotBlank()) append(" — ").append(episode.podcastTitle)
+        append('\n').append(episode.link)
+    }
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, episode.title)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.action_share)))
 }
