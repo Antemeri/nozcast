@@ -22,9 +22,13 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionError
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +55,7 @@ import io.github.antemeri.nozcast.data.repository.startPosition
 import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ServerConnection
+import io.github.antemeri.nozcast.widget.NozcastWidgetProvider
 
 /**
  * Le lecteur audio. Un « service » vit en dehors des écrans : le son continue écran éteint ou
@@ -62,12 +67,13 @@ import io.github.antemeri.nozcast.settings.ServerConnection
  */
 // Media3 marque « instable » une partie de son API : elle fonctionne, mais peut changer de nom.
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
     private val scope = MainScope()
     private lateinit var container: AppContainer
+    private lateinit var library: MediaLibraryTree
     private lateinit var player: ExoPlayer
     private var recorder: ProgressRecorder? = null
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
 
     /** File d'attente, tenue à jour par la base du téléphone. */
     private var queue = emptyList<QueueItem>()
@@ -76,6 +82,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         container = (application as NozcastApplication).container
+        library = MediaLibraryTree(applicationContext, container)
         val http = OkHttpDataSource.Factory(container.httpClient)
         val settings = container.appSettings.state.value ?: AppSettings() // pas encore lus : valeurs par défaut
         player = buildPlayer(http, settings)
@@ -98,8 +105,7 @@ class PlaybackService : MediaSessionService() {
         player.addListener(EpisodeListener())
         container.sleepTimer.attach(player)
 
-        session = MediaSession.Builder(this, player)
-            .setCallback(SessionCallback())
+        session = MediaLibrarySession.Builder(this, player, SessionCallback())
             .setSessionActivity(openPlayerIntent())
             .setBitmapLoader(
                 CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(http).build())
@@ -194,9 +200,10 @@ class PlaybackService : MediaSessionService() {
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
+        updateWidget(playing = false)
         recorder?.let {
             it.stop()
             player.removeListener(it)
@@ -208,6 +215,16 @@ class PlaybackService : MediaSessionService() {
         session = null
         player.release()
         super.onDestroy()
+    }
+
+    private fun updateWidget(playing: Boolean = player.isPlaying) {
+        val current = player.currentMediaItem
+        NozcastWidgetProvider.update(
+            applicationContext,
+            title = current?.mediaMetadata?.title?.toString(),
+            podcast = current?.mediaMetadata?.artist?.toString(),
+            playing = playing,
+        )
     }
 
     private suspend fun lastEpisode() = container.lastEpisodes.find(container.server.current().key)
@@ -235,7 +252,8 @@ class PlaybackService : MediaSessionService() {
         askServer: Boolean = true,
     ): MediaItemsWithStartPosition {
         val server = container.server.current()
-        val item = items.first()
+        val raw = items.first()
+        val item = if (raw.mediaMetadata.title.isNullOrBlank()) library.itemFor(raw.mediaId) ?: raw else raw
         val id = item.mediaId.toLong()
         val start = if (askServer) container.progress.startPosition(server.key, id, fallbackMs) else fallbackMs
         return MediaItemsWithStartPosition(listOf(complete(item, server, start)), 0, start)
@@ -302,7 +320,51 @@ class PlaybackService : MediaSessionService() {
         })
     }
 
-    private inner class SessionCallback : MediaSession.Callback {
+    private inner class SessionCallback : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(library.rootItem(), params))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            val all = library.childrenOf(parentId)
+            val slice = MediaLibraryTree.paginate(all, page, pageSize)
+            LibraryResult.ofItemList(ImmutableList.copyOf(slice), params)
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
+            val item = library.itemFor(mediaId)
+            if (item != null) LibraryResult.ofItem(item, null)
+            else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> = scope.future {
+            val server = container.server.current()
+            mediaItems.map { raw ->
+                val resolved = if (raw.mediaMetadata.title.isNullOrBlank()) library.itemFor(raw.mediaId) ?: raw else raw
+                val id = resolved.mediaId.toLongOrNull() ?: return@map resolved
+                val start = container.progress.startPosition(server.key, id, fallbackMs = 0)
+                complete(resolved, server, start)
+            }
+        }
+
         override fun onSetMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -357,11 +419,17 @@ class PlaybackService : MediaSessionService() {
                 player.removeMediaItems(0, player.currentMediaItemIndex)
             }
             lineUpNext()
+            updateWidget()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            updateWidget(playing = isPlaying)
         }
 
         /** Réécoute d'un épisode terminé : la suite est à replacer. */
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) lineUpNext()
+            updateWidget()
         }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {

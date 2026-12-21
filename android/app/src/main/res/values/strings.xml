@@ -404,4 +404,10 @@
     <string name="weekday_fri">Vendredi</string>
     <string name="weekday_sat">Samedi</string>
     <string name="weekday_sun">Dimanche</string>
+
+    <!-- Widget écran d'accueil -->
+    <string name="widget_description">Contrôle la lecture de tes podcasts depuis l\'écran d\'accueil</string>
+    <string name="widget_idle">Rien en lecture</string>
+    <string name="widget_skip_back">Reculer</string>
+    <string name="widget_skip_forward">Avancer</string>
 </resources>

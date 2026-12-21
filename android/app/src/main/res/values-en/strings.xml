@@ -402,4 +402,10 @@
     <string name="weekday_fri">Friday</string>
     <string name="weekday_sat">Saturday</string>
     <string name="weekday_sun">Sunday</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_description">Control podcast playback from your home screen</string>
+    <string name="widget_idle">Nothing playing</string>
+    <string name="widget_skip_back">Skip back</string>
+    <string name="widget_skip_forward">Skip forward</string>
 </resources>
