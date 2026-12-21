@@ -9,7 +9,7 @@ navigation = "2.10.2"
 activityCompose = "1.8.0"
 kotlin = "2.5.0"
 # 2026.11.01 et suivantes demandent la plateforme Android 37.1 (seule la 37.0 est installee).
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 # Fixe a part du BOM : la 1.5.0 est la premiere version stable avec la barre ondulee.
 material3 = "1.5.0"
 retrofit = "3.0.0"
