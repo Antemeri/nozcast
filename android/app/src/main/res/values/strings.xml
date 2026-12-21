@@ -443,4 +443,5 @@
     <string name="bookmark_deleted">Signet supprimé</string>
     <string name="bookmark_error">Impossible d\'enregistrer le signet</string>
     <string name="action_delete_bookmark">Supprimer ce signet</string>
+    <string name="action_undo">Annuler</string>
 </resources>

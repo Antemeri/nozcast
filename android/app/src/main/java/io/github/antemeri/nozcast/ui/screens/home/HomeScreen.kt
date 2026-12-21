@@ -1,5 +1,9 @@
 package io.github.antemeri.nozcast.ui.screens.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -10,6 +14,8 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -86,6 +94,7 @@ import io.github.antemeri.nozcast.ui.theme.bubbleShape
 private val ScreenPadding = 18.dp
 private const val LOAD_AHEAD = 8
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     userName: String,
@@ -114,6 +123,12 @@ fun HomeScreen(
             val info = listState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
             info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
+        }
+    }
+    val feedPinned by remember {
+        derivedStateOf {
+            val header = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "feed-header" }
+            header != null && header.offset <= 0
         }
     }
     LaunchedEffect(nearEnd, feed.hasMore, feed.loading) {
@@ -163,13 +178,13 @@ fun HomeScreen(
                         )
                     }
                 }
-                item(key = "feed-header") {
+                stickyHeader(key = "feed-header") {
                     FeedHeader(
                         selected = feed.filter,
+                        pinned = feedPinned,
                         showHistoryLink = data.resume.isEmpty(),
                         onChoose = onChooseFeedFilter,
                         onOpenHistory = onOpenHistory,
-                        modifier = Modifier.padding(top = 20.dp),
                     )
                 }
                 itemsIndexed(feed.episodes, key = { _, ep -> "feed-${ep.id}" }) { index, episode ->
@@ -216,19 +231,36 @@ fun HomeScreen(
                 }
             }
         }
-        StatusBarScrim(visible = listState.canScrollBackward)
+        StatusBarScrim(visible = listState.canScrollBackward && !feedPinned)
     }
 }
 
 @Composable
 private fun FeedHeader(
     selected: FeedFilter,
+    pinned: Boolean,
     showHistoryLink: Boolean,
     onChoose: (FeedFilter) -> Unit,
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier) {
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topPadding by animateDpAsState(
+        targetValue = if (pinned) statusBarTop + 8.dp else 20.dp,
+        animationSpec = tween(180),
+        label = "feed-header-top",
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (pinned) NozcastColors.Background.copy(alpha = 0.93f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "feed-header-bg",
+    )
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(bgColor)
+            .padding(top = topPadding),
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
             verticalAlignment = Alignment.CenterVertically,
@@ -247,7 +279,7 @@ private fun FeedHeader(
         }
         Row(
             Modifier
-                .padding(top = 6.dp, bottom = 6.dp)
+                .padding(top = 6.dp, bottom = 8.dp)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = ScreenPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -259,6 +291,9 @@ private fun FeedHeader(
                     onClick = { onChoose(filter) },
                 )
             }
+        }
+        if (pinned) {
+            HorizontalDivider(color = NozcastColors.Divider)
         }
     }
 }

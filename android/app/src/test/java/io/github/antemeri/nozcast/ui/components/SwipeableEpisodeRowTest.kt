@@ -52,4 +52,19 @@ class SwipeableEpisodeRowTest {
         assertNull(nextArmedAction(null, 120f, threshold = 100f, canQueue = false))
         assertEquals(SwipeAction.Played, nextArmedAction(null, -120f, threshold = 100f, canQueue = false))
     }
+
+    @Test
+    fun `decideSwipeIntent exige un geste franchement horizontal et ignore les diagonales de scroll`() {
+        val slop = 36f
+        // Sous la zone morte : indécis.
+        assertEquals(SwipeIntent.Undecided, decideSwipeIntent(20f, 10f, slop))
+        // Scroll vertical pur : Vertical.
+        assertEquals(SwipeIntent.Vertical, decideSwipeIntent(4f, 40f, slop))
+        // Diagonale de pouce (dx=40, dy=25 -> ratio 1.6 < 2.0) : Vertical (pas de faux swipe !).
+        assertEquals(SwipeIntent.Vertical, decideSwipeIntent(40f, 25f, slop))
+        assertEquals(SwipeIntent.Vertical, decideSwipeIntent(-45f, -30f, slop))
+        // Geste franchement horizontal (dx=40, dy=15 -> ratio 2.67 >= 2.0) : Horizontal.
+        assertEquals(SwipeIntent.Horizontal, decideSwipeIntent(40f, 15f, slop))
+        assertEquals(SwipeIntent.Horizontal, decideSwipeIntent(-42f, 12f, slop))
+    }
 }

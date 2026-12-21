@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -172,6 +174,17 @@ fun NozcastApp(
         messages.currentSnackbarData?.dismiss()
         scope.launch { messages.showSnackbar(resources.getString(text)) }
     }
+    val sayUndo: (Int, () -> Unit) -> Unit = { text, onUndo ->
+        messages.currentSnackbarData?.dismiss()
+        scope.launch {
+            val res = messages.showSnackbar(
+                message = resources.getString(text),
+                actionLabel = resources.getString(R.string.action_undo),
+                duration = SnackbarDuration.Short,
+            )
+            if (res == SnackbarResult.ActionPerformed) onUndo()
+        }
+    }
 
     // Un message qui peut porter un nombre : « 12 épisodes mis en file de téléchargement ».
     val notice: (Int, Int?) -> Unit = { text, count ->
@@ -222,9 +235,10 @@ fun NozcastApp(
     val toggleQueue: (EpisodeUi) -> Unit = {
         if (shelf.isQueued(it.id)) {
             shelfViewModel.dequeue(it)
-            say(R.string.queue_removed)
+            sayUndo(R.string.queue_removed) { shelfViewModel.enqueue(it) }
         } else {
-            enqueue(it)
+            shelfViewModel.enqueue(it)
+            sayUndo(R.string.queue_added) { shelfViewModel.dequeue(it) }
         }
     }
     val toggleDownload: (EpisodeUi) -> Unit = {
@@ -238,8 +252,11 @@ fun NozcastApp(
         }
     }
     val togglePlayed: (EpisodeUi) -> Unit = {
+        val wasQueued = shelf.isQueued(it.id)
         val played = shelfViewModel.togglePlayed(it)
-        say(if (played) R.string.notice_marked_played else R.string.notice_marked_unplayed)
+        sayUndo(if (played) R.string.notice_marked_played else R.string.notice_marked_unplayed) {
+            shelfViewModel.restoreListening(it, wasQueued)
+        }
     }
     val playPlaylist: (List<EpisodeUi>) -> Unit = { episodes ->
         if (episodes.isNotEmpty()) {
@@ -471,6 +488,7 @@ fun NozcastApp(
             Snackbar(
                 it, shape = MaterialTheme.shapes.small,
                 containerColor = NozcastColors.SurfaceHigh, contentColor = NozcastColors.Text,
+                actionColor = NozcastColors.TerracottaLight,
             )
         }
     }

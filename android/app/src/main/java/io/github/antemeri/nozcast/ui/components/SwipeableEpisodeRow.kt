@@ -6,7 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -44,8 +46,13 @@ import io.github.antemeri.nozcast.ui.model.EpisodeUi
 import io.github.antemeri.nozcast.ui.model.Listening
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 
-private val SWIPE_THRESHOLD_DP = 72.dp
-private val SWIPE_EXTRA_MAX_DP = 40.dp
+/** Zone morte d'accroche horizontale (plus ferme que le touchSlop 8 dp pour ignorer les dérives du pouce). */
+private val SWIPE_LOCK_SLOP_DP = 18.dp
+/** Ratio minimal |dx| / |dy| (~26,5°) pour engager un swipe au lieu du défilement vertical. */
+internal const val SWIPE_MIN_AXIS_RATIO = 2.0f
+/** Seuil franc (~28 % de l'écran) pour armer l'action : évite tout déclenchement accidentel. */
+private val SWIPE_THRESHOLD_DP = 104.dp
+private val SWIPE_EXTRA_MAX_DP = 44.dp
 internal const val SWIPE_DISARM_RATIO = 0.7f
 
 private val SwipeResetSpring = spring<Float>(
@@ -54,6 +61,23 @@ private val SwipeResetSpring = spring<Float>(
 )
 
 internal enum class SwipeAction { Queue, Played }
+
+internal enum class SwipeIntent { Undecided, Horizontal, Vertical }
+
+/**
+ * Décide si le geste engagé est un vrai swipe horizontal ou un défilement vertical/diagonal.
+ * Tant que ni |dx| ni |dy| n'atteint [lockSlop], on reste indécis sans bloquer les clics ni le scroll.
+ */
+internal fun decideSwipeIntent(dx: Float, dy: Float, lockSlop: Float): SwipeIntent {
+    val ax = abs(dx)
+    val ay = abs(dy)
+    if (ax < lockSlop && ay < lockSlop) return SwipeIntent.Undecided
+    return if (ax >= lockSlop && ax >= ay * SWIPE_MIN_AXIS_RATIO) {
+        SwipeIntent.Horizontal
+    } else {
+        SwipeIntent.Vertical
+    }
+}
 
 /**
  * Amortit le déplacement au-delà du seuil pour un effet élastique doux
@@ -88,9 +112,9 @@ internal fun nextArmedAction(
 }
 
 /**
- * Enveloppe une ligne d'épisode avec deux gestes rapides (la ligne revient toujours en place) :
- * - glisser vers la droite : ajouter / retirer de la file d'attente ;
- * - glisser vers la gauche : marquer comme écouté / non écouté.
+ * Enveloppe une ligne d'épisode avec deux gestes rapides sécurisés (la ligne revient toujours en place) :
+ * - glisser franchement vers la droite : ajouter / retirer de la file d'attente ;
+ * - glisser franchement vers la gauche : marquer comme écouté / non écouté.
  */
 @Composable
 fun SwipeableEpisodeRow(
@@ -112,6 +136,7 @@ fun SwipeableEpisodeRow(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val lockSlopPx = with(density) { SWIPE_LOCK_SLOP_DP.toPx() }
     val thresholdPx = with(density) { SWIPE_THRESHOLD_DP.toPx() }
     val extraMaxPx = with(density) { SWIPE_EXTRA_MAX_DP.toPx() }
 
@@ -122,6 +147,7 @@ fun SwipeableEpisodeRow(
     var playedLabel by remember(episode.id) { mutableStateOf(played) }
 
     val currentOffset = offset.value
+    val swiping = abs(currentOffset) > 0.5f
     val iconScale by animateFloatAsState(
         targetValue = if (armed != null) 1.05f else 0.92f,
         animationSpec = tween(120),
@@ -138,53 +164,80 @@ fun SwipeableEpisodeRow(
         modifier = modifier
             .fillMaxWidth()
             .clipToBounds()
-            .pointerInput(episode.id, thresholdPx, extraMaxPx) {
-                var rawDrag = 0f
-                var armedAction: SwipeAction? = null
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        rawDrag = offset.value.coerceIn(-thresholdPx, thresholdPx)
-                        armedAction = null
-                        armed = null
-                        queuedLabel = queuedState
-                        playedLabel = playedState
-                        scope.launch { offset.stop() }
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        val proposed = rawDrag + dragAmount
-                        rawDrag = if (!canQueueState && proposed > 0f) 0f else proposed
-                        val damped = dampSwipe(rawDrag, thresholdPx, extraMaxPx)
-                        val next = nextArmedAction(armedAction, damped, thresholdPx, canQueueState)
-                        if (next != null && next != armedAction) {
-                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            .pointerInput(episode.id, lockSlopPx, thresholdPx, extraMaxPx) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val pointerId = down.id
+                    var totalX = 0f
+                    var totalY = 0f
+                    var intent = SwipeIntent.Undecided
+                    var rawDrag = 0f
+                    var armedAction: SwipeAction? = null
+                    var settled = false
+
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                            if (!change.pressed) {
+                                if (intent == SwipeIntent.Horizontal) {
+                                    val triggered = armedAction
+                                    armedAction = null
+                                    armed = null
+                                    settled = true
+                                    when (triggered) {
+                                        SwipeAction.Queue -> onToggleQueueState()
+                                        SwipeAction.Played -> onTogglePlayedState()
+                                        null -> Unit
+                                    }
+                                    scope.launch { offset.animateTo(0f, SwipeResetSpring) }
+                                }
+                                break
+                            }
+                            if (change.isConsumed) break
+                            val delta = change.positionChange()
+                            if (intent == SwipeIntent.Undecided) {
+                                totalX += delta.x
+                                totalY += delta.y
+                                intent = decideSwipeIntent(totalX, totalY, lockSlopPx)
+                                when (intent) {
+                                    SwipeIntent.Vertical -> break
+                                    SwipeIntent.Horizontal -> {
+                                        if (!canQueueState && totalX > 0f) break
+                                        rawDrag = 0f
+                                        armedAction = null
+                                        armed = null
+                                        queuedLabel = queuedState
+                                        playedLabel = playedState
+                                        scope.launch { offset.stop() }
+                                        change.consume()
+                                    }
+                                    SwipeIntent.Undecided -> Unit
+                                }
+                            } else if (intent == SwipeIntent.Horizontal) {
+                                val proposed = rawDrag + delta.x
+                                rawDrag = if (!canQueueState && proposed > 0f) 0f else proposed
+                                val damped = dampSwipe(rawDrag, thresholdPx, extraMaxPx)
+                                val next = nextArmedAction(armedAction, damped, thresholdPx, canQueueState)
+                                if (next != null && next != armedAction) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                }
+                                armedAction = next
+                                armed = next
+                                change.consume()
+                                scope.launch { offset.snapTo(damped) }
+                            }
                         }
-                        armedAction = next
-                        armed = next
-                        change.consume()
-                        scope.launch { offset.snapTo(damped) }
-                    },
-                    onDragEnd = {
-                        val triggered = armedAction
-                        rawDrag = 0f
-                        armedAction = null
-                        armed = null
-                        when (triggered) {
-                            SwipeAction.Queue -> onToggleQueueState()
-                            SwipeAction.Played -> onTogglePlayedState()
-                            null -> Unit
+                    } finally {
+                        if (intent == SwipeIntent.Horizontal && !settled) {
+                            armed = null
+                            scope.launch { offset.animateTo(0f, SwipeResetSpring) }
                         }
-                        scope.launch { offset.animateTo(0f, SwipeResetSpring) }
-                    },
-                    onDragCancel = {
-                        rawDrag = 0f
-                        armedAction = null
-                        armed = null
-                        scope.launch { offset.animateTo(0f, SwipeResetSpring) }
-                    },
-                )
+                    }
+                }
             },
     ) {
-        if (abs(currentOffset) > 0.5f) {
+        if (swiping) {
             val visual = if (currentOffset > 0f) {
                 SwipeVisual(
                     bg = NozcastColors.SageContainer,
@@ -232,7 +285,8 @@ fun SwipeableEpisodeRow(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer { translationX = offset.value }
-                .background(MaterialTheme.colorScheme.background),
+                // Fond opaque uniquement pendant le glissement pour préserver la transparence organique au repos.
+                .then(if (swiping) Modifier.background(MaterialTheme.colorScheme.background) else Modifier),
         ) {
             content()
         }

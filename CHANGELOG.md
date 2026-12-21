@@ -65,6 +65,15 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Android App
 
+### [android-v0.3.1] — 2026-12-21
+
+#### Improved
+- **Sticky Home feed header:** the *Latest episodes* header and filter chips stay pinned at the top while scrolling the Home screen.
+- **Translucent bottom bar fade:** softened the bottom navigation fade and removed resting opaque row backgrounds so artwork and titles glide softly behind the bottom bar.
+- **Safer episode swipe gestures:** added strict horizontal angle locking (`|dx| >= 2 * |dy|`, 18 dp lock slop), raised the arming threshold to `104 dp`, and added an **Undo** button to queue/played snackbars (restoring exact previous listening position and queue membership).
+
+---
+
 ### [android-v0.3.0] — 2026-12-21
 
 #### Added

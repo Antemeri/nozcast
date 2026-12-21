@@ -1,0 +1,3 @@
+- Sticky "Latest episodes" header and filter chips while scrolling the Home feed
+- Restored translucent fade behind the bottom navigation bar
+- Safer swipe gestures while scrolling (strict horizontal angle lock, wider threshold, and Undo action in the snackbar)

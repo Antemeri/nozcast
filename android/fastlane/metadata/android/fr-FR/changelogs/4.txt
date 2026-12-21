@@ -1,0 +1,3 @@
+- En-tête « Derniers épisodes » et filtres épinglés en haut lors du défilement sur l'accueil
+- Retour de la transparence derrière la barre de navigation du bas (style Spotify)
+- Geste de balayage sécurisé contre les faux swipes au scroll (verrouillage d'angle strict, seuil plus franc et bouton « Annuler » dans la notification)

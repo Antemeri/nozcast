@@ -64,13 +64,13 @@ fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modif
     }
 }
 
-/** Fondu continu, de transparent en haut à opaque en bas : le contenu disparaît peu à peu. */
+/** Fondu continu, de transparent en haut à légèrement translucide en bas : le contenu glisse subtilement derrière. */
 fun Modifier.bottomFade(): Modifier = background(
     Brush.verticalGradient(
         0f to NozcastColors.Background.copy(alpha = 0f),
-        0.25f to NozcastColors.Background.copy(alpha = 0.65f),
-        0.5f to NozcastColors.Background.copy(alpha = 0.96f),
-        0.65f to NozcastColors.Background,
+        0.30f to NozcastColors.Background.copy(alpha = 0.45f),
+        0.65f to NozcastColors.Background.copy(alpha = 0.78f),
+        1f to NozcastColors.Background.copy(alpha = 0.88f),
     )
 )
 

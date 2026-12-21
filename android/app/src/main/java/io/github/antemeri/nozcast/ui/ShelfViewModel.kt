@@ -51,6 +51,18 @@ class ShelfViewModel(private val container: AppContainer) : ViewModel() {
         return nextPlayed
     }
 
+    /** Annule un basculement écouté/non écouté en restaurant exactement la position et la file d'avant. */
+    fun restoreListening(episode: EpisodeUi, wasQueued: Boolean) {
+        val prevPlayed = episode.listening == Listening.Played
+        val durationMs = episode.durationSeconds * 1000L
+        val positionMs = episode.positionSeconds * 1000L
+        act { server ->
+            container.progress.save(server, episode.id, positionMs, durationMs, prevPlayed)
+            if (wasQueued) container.queue.add(server, episode.toCard())
+            if (!container.progress.tryPush()) SyncWorker.schedule(container.application)
+        }
+    }
+
     // Portée de l'appli : fermer l'écran ne doit pas interrompre un changement déjà demandé.
     private fun act(block: suspend (server: String) -> Unit) {
         container.mainScope.launch { container.connections.current()?.let { block(it.key) } }
