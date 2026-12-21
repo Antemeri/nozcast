@@ -28,10 +28,10 @@ trap 'rm -f "$tmp" "$names" "$terms" "$found"' EXIT
 
 hit() { printf '%s\t%s\n' "$1" "$2" >>"$found"; }
 
-# The scripts of this folder and the workflows quote the patterns searched for: they are not analyzed.
+# The scripts of this folder quote the patterns searched for: they are not analyzed.
 if [ "$mode" = staged ]; then
 	git -c core.quotepath=false diff --cached --name-only --diff-filter=ACMR >"$names"
-	git -c core.quotepath=false diff --cached -U0 --no-color --no-ext-diff --diff-filter=ACMR -- . ':!.githooks' ':!.github' |
+	git -c core.quotepath=false diff --cached -U0 --no-color --no-ext-diff --diff-filter=ACMR -- . ':!.githooks' |
 		awk '
 			/^\+\+\+ / { file = ($0 == "+++ /dev/null") ? "" : substr($0, 7); next }
 			/^@@/      { s = $3; sub(/^\+/, "", s); sub(/,.*/, "", s); line = s + 0; next }
@@ -39,7 +39,7 @@ if [ "$mode" = staged ]; then
 		' >"$tmp"
 else
 	git -c core.quotepath=false ls-files >"$names"
-	git -c core.quotepath=false grep -nI --no-color -e '' -- . ':!.githooks' ':!.github' >"$tmp"
+	git -c core.quotepath=false grep -nI --no-color -e '' -- . ':!.githooks' >"$tmp"
 fi
 
 # 1. Files that have no business in the repository (*.example templates are allowed).

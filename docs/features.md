@@ -32,9 +32,9 @@ The library (podcasts, episodes, files, groups, local feeds) is shared. Everyone
 
 In the API, the token identifies the person: `GET /me` gives their name and `is_admin`. The routes reserved for administrators answer 403 to members.
 
-## Chapters and transcripts (Podcasting 2.0)
+## Chapters, timestamps and transcripts (Podcasting 2.0 & embedded)
 
-When the feed of an episode announces chapters (`<podcast:chapters>`) or a transcript (`<podcast:transcript>`, as WebVTT, SRT, JSON, text or HTML), the episode page shows them: each chapter and each passage of the transcript has its time, which you click to listen from there. **An episode that has none shows nothing.** Nozcast makes no transcript of its own: it only reads the one of the host (speech recognition would need a much more powerful machine).
+When the feed of an episode announces chapters (`<podcast:chapters>`) or a transcript (`<podcast:transcript>`, as WebVTT, SRT, JSON, text or HTML), or when a downloaded MP3/MP4/M4A file contains embedded chapters (ID3v2 `CHAP` or MP4 `chpl`/`chap`), the episode page and player show them: each chapter, transcript cue and clickable timestamp in the description jumps directly to that time. **An episode that has none shows nothing.** Nozcast makes no transcript of its own: it only reads the one of the host (speech recognition would need a much more powerful machine).
 
 The file is requested from the host when the episode is opened (the transcript, on a click on "Show the transcript"), then kept in the database: it is not requested again as long as the feed does not change its address. These addresses come from a feed and not from you: the server refuses to connect to itself or to the local network through them. In the API: `has_chapters` and `has_transcript` on the episodes, `GET /episodes/{id}/chapters` and `GET /episodes/{id}/transcript` (404 when there are none).
 
@@ -121,12 +121,13 @@ The personal words to block (domain, first name, paths…) are not in the reposi
 | `internal/notify` | sending a sentence to the notification address (ntfy or other) |
 | `internal/backup` | daily backup of the database, with rotation |
 | `internal/library` | what the API and the web share; rebuilding and checking the downloaded files |
-| `internal/directory` | searching for new podcasts in the Apple Podcasts directory |
-| `internal/extras` | reading the chapters and transcripts announced by the feeds (Podcasting 2.0) |
+| `internal/directory` | searching for new podcasts across Apple Podcasts, fyyd and optional Podcast Index |
+| `internal/extras` | reading Podcasting 2.0 chapters/transcripts and embedded MP3/MP4 chapters |
 | `internal/relay` | streaming: relays the audio of an episode not yet downloaded |
 | `internal/localrss` | local RSS feeds |
+| `internal/server` | HTTP router, CSRF protection, `/healthz` and graceful shutdown |
 | `internal/api` | REST API, described in `openapi.yaml` |
-| `internal/web` | web interface: listening and management |
+| `internal/web` | web interface: listening, statistics, system health, QR login and management |
 | `internal/i18n` | the messages of the interface in French and English (`fr.json`, `en.json`) |
 | `internal/auth` | accounts, sessions, API tokens |
 | `internal/absimport` | Audiobookshelf import |

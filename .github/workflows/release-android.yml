@@ -18,28 +18,39 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '25'
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
       - name: Run Android unit tests
         run: ./gradlew testDebugUnitTest
-      - name: Prepare signing keystore (if configured in repository secrets)
-        if: ${{ env.HAS_KEYSTORE == 'true' }}
+      - name: Prepare signing keystore
         env:
-          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          printf '%s' "$KEYSTORE_B64" | base64 -d > release.keystore
-          {
-            echo "storeFile=release.keystore"
-            echo "alias=${KEYSTORE_ALIAS:-nozcast}"
-            echo "password=${KEYSTORE_PASSWORD}"
-          } > keystore.properties
+          if [ -n "$KEYSTORE_B64" ]; then
+            if [ -z "$KEYSTORE_PASSWORD" ]; then
+              echo "::error::ANDROID_KEYSTORE_PASSWORD secret is required when ANDROID_KEYSTORE_BASE64 is set."
+              exit 1
+            fi
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n' | base64 -d > release.keystore
+            chmod 600 release.keystore
+            {
+              echo "storeFile=release.keystore"
+              echo "alias=${KEYSTORE_ALIAS:-nozcast}"
+              echo "password=${KEYSTORE_PASSWORD}"
+            } > keystore.properties
+            chmod 600 keystore.properties
+          elif [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing; refusing to publish an unsigned release APK."
+            exit 1
+          else
+            echo "::notice::No signing keystore configured; building an unsigned APK for manual dispatch."
+          fi
       - name: Build release APK
         run: ./gradlew assembleRelease
       - name: Package release assets
@@ -50,7 +61,15 @@ jobs:
             VERSION="dev"
           fi
           mkdir -p dist
-          APK_SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
+            APK_SRC="app/build/outputs/apk/release/app-release.apk"
+            if [ ! -f "$APK_SRC" ]; then
+              echo "::error::Signed APK not found at ${APK_SRC}."
+              exit 1
+            fi
+          else
+            APK_SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          fi
           APK_NAME="nozcast-android-${VERSION}.apk"
           cp "$APK_SRC" "dist/${APK_NAME}"
           (cd dist && sha256sum "${APK_NAME}" > SHA256SUMS.txt)

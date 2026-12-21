@@ -40,7 +40,7 @@ Run the commands from the `deploy/` folder of the repository.
 
 5. In your reverse proxy (Pangolin, Traefik, Nginx…), create the resource `nozcast.example.com` pointing to `NOZCAST_LISTEN`. Two points to check:
    - the authentication of the proxy must let at least `/rss/` and `/api/` through, otherwise podcast apps and the Android app stay out. Nozcast protects everything itself, except `/healthz` and the sign-in page;
-   - the proxy must pass `X-Forwarded-For` and `X-Forwarded-Proto` (Traefik does). Without them, the limit on sign-in attempts would count all the visitors as a single one.
+   - the proxy must pass `X-Forwarded-For` and `X-Forwarded-Proto` (Traefik does), and you should set `NOZCAST_TRUSTED_PROXIES` in `deploy/.env` to the proxy's IP or CIDR (for instance `127.0.0.1,172.16.0.0/12`). Without `NOZCAST_TRUSTED_PROXIES`, Nozcast ignores `X-Forwarded-For` so LAN clients cannot spoof it, and all proxied visitors share the proxy IP for sign-in rate limiting.
 
    `NOZCAST_LISTEN=127.0.0.1:8088` assumes that the proxy runs on the same machine, outside Docker or on the host network. Otherwise, use the local address of the server.
 
@@ -62,7 +62,7 @@ Covers follow the same idea. For a downloaded episode, the image is the one stor
 
 ## Monitoring
 
-`/healthz` answers `{"status":"ok"}`. Docker queries it too (`docker ps` shows `healthy`). The logs are JSON:
+`/healthz` answers `{"status":"ok","version":"..."}`. Docker queries it too (`docker ps` shows `healthy`). Administrators also have a system health and activity log page at `/systeme`. The logs are JSON:
 
 ```bash
 docker compose logs -f --no-log-prefix
@@ -131,7 +131,7 @@ docker compose exec -T nozcast /nozcast check
 
 ## Updating
 
-1. Back up the database: migrations are applied at startup and cannot be undone (migration 0015 adds playlists, migration 0016 the rule that limits the copies of a podcast).
+1. Back up the database: migrations are applied at startup and cannot be undone (migration 0015 adds playlists, 0016 the rule that limits the copies of a podcast, 0017 SQLite FTS5 full-text search, 0018 listening statistics and activity log).
 2. Change `NOZCAST_VERSION` in `.env`.
 3. With the published image (`NOZCAST_IMAGE` in `.env`): `docker compose pull && docker compose up -d --no-build`. Built from the source: `docker compose up -d --build`.
 

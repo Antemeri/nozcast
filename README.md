@@ -27,11 +27,11 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 
 - **Subscribe and download.** Add a podcast by its RSS address or import an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
 - **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted unless you turn on a per-podcast "keep the N most recent" rule, which is off by default and asks for confirmation.
-- **Web player.** Stream or play your downloads, with resume, queue, sleep timer, speed per podcast, chapters and transcripts (Podcasting 2.0).
-- **Android app.** Listening position and queue stay in sync with the server.
-- **Multi-account.** Each person has their own progress and queue, with admin and member roles.
-- **Discover.** Search the Apple Podcasts directory, browse its charts, and preview a podcast before subscribing.
-- **Feed alerts.** A warning, and an optional notification, when a feed stops answering.
+- **Web player.** Stream or play your downloads, with resume, queue, sleep timer, speed per podcast, clickable description timestamps, chapters (Podcasting 2.0 and embedded MP3/MP4) and transcripts.
+- **Android app.** Synced listening position, queue, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, home screen widget, Android Auto and QR code login.
+- **Multi-account.** Each person has their own progress, queue, playlists and listening statistics, with admin and member roles.
+- **Discover & full-text search.** SQLite FTS5 search across titles, descriptions and transcripts; search Apple Podcasts, fyyd and optionally Podcast Index; browse charts and preview a podcast before subscribing.
+- **Feed alerts & system health.** A warning, optional notification when a feed stops answering, and an admin system health / activity view.
 - **Audiobookshelf import.** Copy an existing podcast library instead of starting over.
 - **REST API.** Described in an [OpenAPI file](internal/api/openapi.yaml).
 - **Small to run.** One static binary, SQLite, a minimal Docker image and a daily database backup.
@@ -72,7 +72,7 @@ cp .env.example .env        # then edit it, and comment the NOZCAST_IMAGE line
 docker compose up -d --build
 ```
 
-In the `.env` file (`deploy/.env` if you build), `NOZCAST_DATA` is a folder on a **local disk** (it holds the SQLite database, never put it on a network share) and `NOZCAST_DOWNLOADS` is where the episodes go. Both must exist, and be writable by `NOZCAST_USER`. The first time, open the server address from your local network to create the admin account.
+In the `.env` file (`deploy/.env` if you build), `NOZCAST_DATA` is a folder on a **local disk** (it holds the SQLite database, never put it on a network share) and `NOZCAST_DOWNLOADS` is where the episodes go. Both must exist, and be writable by `NOZCAST_USER`. The first time, create the admin account with `docker compose exec nozcast /nozcast password alice` (or open the server directly from your local network without a reverse proxy).
 
 Health check: `/healthz`. Backups, restore and updates are covered in the [operations guide](docs/operations.md).
 
@@ -93,7 +93,10 @@ Settings are environment variables. In Docker, the ones listed in [`deploy/docke
 | `NOZCAST_FEED_ALERT_DAYS` | `3` | Days a feed must fail before it is reported |
 | `NOZCAST_AUTO_DELETE` | `false` | `true` lets the podcasts that ask for it keep only their N most recent copies (deletes the oldest audio files, never anything else) |
 | `NOZCAST_NOTIFY_URL` | none | Address that receives a plain-text message when a feed is lost (ntfy, for instance). It is a secret |
+| `NOZCAST_PODCASTINDEX_KEY` / `NOZCAST_PODCASTINDEX_SECRET` | none | Optional API credentials to enable Podcast Index alongside Apple Podcasts and fyyd (secrets) |
+| `NOZCAST_TRUSTED_PROXIES` | none | Comma-separated proxy IPs or CIDRs trusted for `X-Forwarded-For` (e.g. `127.0.0.1,172.16.0.0/12`) |
 | `NOZCAST_LOG_FORMAT` / `NOZCAST_LOG_LEVEL` | `json` / `info` | |
+| `TZ` | `Europe/Paris` | Time zone used in Docker for backup dates and episode file dates |
 
 ## How files are stored
 
@@ -124,7 +127,7 @@ Built with Go and its standard library, SQLite (pure Go, no CGO), `html/template
 
 ## Android app
 
-The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. A signed APK is attached to each [release](https://github.com/Antemeri/nozcast/releases) (`nozcast-0.1.0.apk`): download it, allow the installation from your browser or file manager, then enter the address of your server. It is a young app, still a work in progress.
+The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. A signed APK is attached to each Android [release](https://github.com/Antemeri/nozcast/releases) (`android-v*`, compatible with [Obtainium](https://github.com/ImranR98/Obtainium)): download it, allow installation, then scan the QR code from **Settings → API tokens** on your server (or enter the address and token manually). It is a young app, still a work in progress.
 
 ## How it's made
 
@@ -135,7 +138,7 @@ Nozcast is vibe-coded: written almost entirely by Claude, directed by a sysadmin
 Nozcast is young. It works, but expect rough edges.
 
 - The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is in French and English too, and follows the language of the phone.
-- Search and charts call Apple's public APIs. Nothing else leaves your server except requests to the podcast hosts and, if you set one, the notification address. There is no telemetry.
+- Search and charts call Apple's public APIs, fyyd, and optionally Podcast Index (when configured). Nothing else leaves your server except requests to the podcast hosts and, if you set one, the notification address. There is no telemetry.
 - It is meant to sit behind a reverse proxy that provides HTTPS.
 - Syncing progress with other podcast apps (gPodder) is not done.
 
