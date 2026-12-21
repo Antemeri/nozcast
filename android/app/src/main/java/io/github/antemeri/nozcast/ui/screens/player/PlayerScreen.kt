@@ -1,6 +1,9 @@
 package io.github.antemeri.nozcast.ui.screens.player
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,12 +14,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,9 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
@@ -65,8 +75,8 @@ import io.github.antemeri.nozcast.ui.components.CoverBlobs
 import io.github.antemeri.nozcast.ui.components.NozcastCard
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.PebbleButton
+import io.github.antemeri.nozcast.ui.components.PlaybackProgressBar
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
-import io.github.antemeri.nozcast.ui.components.WavyProgressBar
 import io.github.antemeri.nozcast.ui.components.currentChapterIndex
 import io.github.antemeri.nozcast.ui.components.deepTint
 import io.github.antemeri.nozcast.ui.components.message
@@ -109,14 +119,21 @@ fun PlayerScreen(
     onOpenChapters: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onAddBookmark: (() -> Unit)? = null,
+    hideCover: Boolean = false,
+    onCoverPositioned: ((Rect) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val episode = state.episode
     val tint = rememberCoverTint(episode.cover)
     val scroll = rememberScrollState()
+    var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { rootCoords = it },
+        ) {
             // Défile seulement si tout ne tient pas : petit écran ou grande police.
             Column(
                 Modifier
@@ -124,17 +141,37 @@ fun PlayerScreen(
                     .organicBackground(OrganicBlob.Player, tint)
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
+                // Poignée discrète indiquant qu'on peut tirer le lecteur vers le bas.
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(top = 2.dp, bottom = 6.dp)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(NozcastColors.Text.copy(alpha = 0.22f)),
+                )
                 TopBar(timerSeconds, timerAuto, onCollapse, onOpenTimer, onOpenMenu)
                 CoverArt(
                     episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
                     Modifier
                         .align(Alignment.CenterHorizontally)
-                        .padding(start = 10.dp, top = 20.dp, end = 10.dp)
+                        .padding(start = 10.dp, top = 16.dp, end = 10.dp)
                         .widthIn(max = 420.dp)
                         .fillMaxWidth()
-                        .aspectRatio(330f / 310f),
+                        .aspectRatio(330f / 310f)
+                        .onGloballyPositioned { coverCoords ->
+                            val root = rootCoords
+                            if (onCoverPositioned != null && root != null && root.isAttached && coverCoords.isAttached) {
+                                val box = root.localBoundingBoxOf(coverCoords, clipBounds = false)
+                                if (box.width > 100f && box.top >= 0f) {
+                                    onCoverPositioned(box)
+                                }
+                            }
+                        }
+                        .graphicsLayer { alpha = if (hideCover) 0f else 1f },
                     tagAlignment = Alignment.BottomStart,
                     tagPadding = PaddingValues(start = 26.dp, bottom = 20.dp),
                     blobs = CoverBlobs.Two,
@@ -151,7 +188,7 @@ fun PlayerScreen(
                         modifier = Modifier.padding(top = 10.dp),
                     )
                 }
-                Progress(state, positionMs, onSeek)
+                Progress(state, chapters, positionMs, onSeek)
                 Controls(
                     state = state,
                     timerActive = timerSeconds != null,
@@ -259,19 +296,42 @@ private fun EpisodeTitle(episode: EpisodeUi, onOpen: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun Progress(state: PlayerUiState, positionMs: () -> Long, onSeek: (Long) -> Unit) {
+private fun Progress(
+    state: PlayerUiState,
+    chapters: List<Chapter>,
+    positionMs: () -> Long,
+    onSeek: (Long) -> Unit,
+) {
     val duration = state.episode.durationSeconds
     val haptics = LocalHapticFeedback.current
     // Pendant le glissement, la barre suit le doigt et non la lecture.
     var target by remember(state.episode.id) { mutableStateOf<Float?>(null) }
+    var scrubbing by remember(state.episode.id) { mutableStateOf(false) }
     val position = target?.let { (it * duration).toInt() }
         ?: (positionMs() / 1000).toInt().coerceIn(0, duration.coerceAtLeast(0))
+    val chapterFractions = remember(chapters, duration) {
+        if (duration <= 0) emptyList()
+        else chapters.mapNotNull { ch ->
+            if (ch.startSeconds > 0.0) (ch.startSeconds / duration).toFloat().coerceIn(0f, 1f) else null
+        }
+    }
+    val timeColor by animateColorAsState(
+        targetValue = if (scrubbing) NozcastColors.Text else NozcastColors.OnTintSecondary,
+        animationSpec = tween(150),
+        label = "scrubberTimeColor",
+    )
+    val timeScale by animateFloatAsState(
+        targetValue = if (scrubbing) 1.07f else 1f,
+        animationSpec = tween(150),
+        label = "scrubberTimeScale",
+    )
 
-    Column {
-        WavyProgressBar(
+    Column(Modifier.padding(top = 6.dp)) {
+        PlaybackProgressBar(
             progress = { target ?: if (duration > 0) positionMs() / 1000f / duration else 0f },
-            moving = state.moving,
+            chapterFractions = chapterFractions,
             valueText = stringResource(R.string.player_position, formatClock(position), formatClock(duration)),
+            onScrubbingChange = { scrubbing = it },
             onSeek = { target = it },
             onSeekFinished = {
                 target?.let { onSeek((it * duration * 1000).toLong()) }
@@ -279,17 +339,30 @@ private fun Progress(state: PlayerUiState, positionMs: () -> Long, onSeek: (Long
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             },
         )
-        Row(Modifier.fillMaxWidth().offset(y = (-6).dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).offset(y = (-6).dp)) {
             val style = MaterialTheme.typography.bodySmall.tabularNumbers()
             Text(
                 formatClock(position),
-                Modifier.weight(1f),
-                color = NozcastColors.OnTintSecondary,
+                Modifier
+                    .weight(1f)
+                    .graphicsLayer {
+                        scaleX = timeScale
+                        scaleY = timeScale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+                color = timeColor,
+                fontWeight = if (scrubbing) FontWeight.SemiBold else FontWeight.Normal,
                 style = style,
             )
             Text(
-                "−${formatClock(duration - position)}",
-                color = NozcastColors.OnTintSecondary,
+                "−${formatClock((duration - position).coerceAtLeast(0))}",
+                Modifier.graphicsLayer {
+                    scaleX = timeScale
+                    scaleY = timeScale
+                    transformOrigin = TransformOrigin(1f, 0.5f)
+                },
+                color = timeColor,
+                fontWeight = if (scrubbing) FontWeight.SemiBold else FontWeight.Normal,
                 style = style,
             )
         }

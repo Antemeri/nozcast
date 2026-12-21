@@ -3,16 +3,10 @@ package io.github.antemeri.nozcast.ui
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,11 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -62,9 +60,14 @@ import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.ui.components.AddBookmarkDialog
 import io.github.antemeri.nozcast.ui.components.BottomBar
 import io.github.antemeri.nozcast.ui.components.MiniPlayer
-import io.github.antemeri.nozcast.ui.components.dragToCollapse
+import io.github.antemeri.nozcast.ui.components.MiniPlayerContent
+import io.github.antemeri.nozcast.ui.components.MorphingPlayerOverlay
+import io.github.antemeri.nozcast.ui.components.PlayerBackCancelSpring
+import io.github.antemeri.nozcast.ui.components.PlayerCollapseSpring
+import io.github.antemeri.nozcast.ui.components.PlayerExpandSpring
 import io.github.antemeri.nozcast.ui.components.Tab
 import io.github.antemeri.nozcast.ui.components.bottomFade
+import io.github.antemeri.nozcast.ui.components.rememberPlayerMorphState
 import io.github.antemeri.nozcast.ui.format.isWebLink
 import io.github.antemeri.nozcast.ui.model.CatalogUi
 import io.github.antemeri.nozcast.ui.model.CopyState
@@ -118,19 +121,6 @@ import io.github.antemeri.nozcast.ui.screens.timer.SleepTimerSheet
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 
 private const val MOTION_MS = 300
-
-/** La page qui part se fond peu à peu pendant tout le retour, sans attendre la fin ni disparaître d'un coup. */
-private const val FADE_DELAY_MS = 40
-
-/** Le lecteur rétrécit de 10 % au bout du geste retour, ses coins s'arrondissent et il s'éclaircit. */
-private const val BACK_SHRINK = 0.1f
-private const val BACK_PLAYER_FADE = 0.45f
-private const val BACK_CORNER_DP = 32f
-
-private val PlayerBackCancelSpring = spring<Float>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow,
-)
 
 /**
  * Racine de l'appli, en trois couches :
@@ -332,8 +322,29 @@ fun NozcastApp(
     }
 
     val playerVisible = playerOpen && player != null
+    val morph = rememberPlayerMorphState(initialExpanded = playerVisible)
 
-    Box(Modifier.fillMaxSize()) {
+    LaunchedEffect(playerVisible) {
+        if (playerVisible) {
+            morph.backProgress = 0f
+            morph.isDragging = false
+            morph.expansion.animateTo(1f, PlayerExpandSpring)
+        } else {
+            val start = morph.progress
+            morph.backProgress = 0f
+            morph.isDragging = false
+            val velocity = morph.pendingCollapseVelocity
+            morph.pendingCollapseVelocity = 0f
+            morph.expansion.snapTo(start)
+            morph.expansion.animateTo(0f, PlayerCollapseSpring, initialVelocity = velocity)
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onSizeChanged { morph.rootSize = it },
+    ) {
         MainLayer(
             catalog = catalog,
             shelf = shelf,
@@ -343,6 +354,7 @@ fun NozcastApp(
             detailStack = detailStack,
             openTab = openTab,
             playerOpen = playerVisible,
+            morphProgress = { morph.progress },
             miniPlayer = {
                 player?.let {
                     MiniPlayer(
@@ -351,7 +363,15 @@ fun NozcastApp(
                         timerSeconds = timer.countdownSeconds,
                         onOpen = { playerOpen = true },
                         onTogglePlaying = playerViewModel::togglePlaying,
-                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+                        onCoverPositioned = { rect ->
+                            if (!morph.isVisible) morph.miniCoverBounds = rect
+                        },
+                        modifier = Modifier
+                            .padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+                            .onGloballyPositioned { coords ->
+                                if (!morph.isVisible) morph.miniBounds = coords.boundsInRoot()
+                            }
+                            .graphicsLayer { alpha = if (morph.isVisible) 0f else 1f },
                     )
                 }
             },
@@ -406,69 +426,82 @@ fun NozcastApp(
             onTimerToggle = timerViewModel::toggleOption,
             onTimerFrom = timerViewModel::setFrom,
             onTimerTo = timerViewModel::setTo,
-            // Sous le lecteur, TalkBack ne doit plus lire les onglets cachés.
-            modifier = if (playerVisible) Modifier.semantics { hideFromAccessibility() } else Modifier,
+            // Sous le lecteur, TalkBack ne doit plus lire les onglets cachés, et l'arrière-plan recule doucement.
+            modifier = Modifier
+                .graphicsLayer {
+                    val t = morph.progress
+                    if (t > 0.001f) {
+                        val scale = lerp(1f, 0.94f, t)
+                        scaleX = scale
+                        scaleY = scale
+                        shape = RoundedCornerShape(lerp(0f, 24f, t).dp)
+                        clip = true
+                    }
+                }
+                .then(if (playerVisible) Modifier.semantics { hideFromAccessibility() } else Modifier),
         )
 
         // Appelé inconditionnellement comme demandé par PredictiveBackHandler (après MainLayer pour primer sur DetailHost).
-        val playerBack = remember { Animatable(0f) }
-        LaunchedEffect(playerVisible) {
-            if (playerVisible) playerBack.snapTo(0f)
-        }
         PredictiveBackHandler(enabled = playerVisible) { progress ->
             try {
-                progress.collect { event -> playerBack.snapTo(event.progress.coerceIn(0f, 1f)) }
+                progress.collect { event -> morph.backProgress = event.progress.coerceIn(0f, 1f) }
                 playerOpen = false
             } catch (cancelled: CancellationException) {
                 // Lancer le retour sur un scope vivant : la coroutine du geste vient d'être annulée.
-                scope.launch { playerBack.animateTo(0f, PlayerBackCancelSpring) }
+                scope.launch {
+                    animate(morph.backProgress, 0f, animationSpec = PlayerBackCancelSpring) { value, _ ->
+                        morph.backProgress = value
+                    }
+                }
                 throw cancelled
             }
         }
 
-        AnimatedVisibility(
-            visible = playerVisible,
-            enter = slideInVertically(tween(MOTION_MS)) { it },
-            exit = slideOutVertically(tween(MOTION_MS)) { it } + fadeOut(tween(MOTION_MS - FADE_DELAY_MS, FADE_DELAY_MS, LinearEasing)),
-        ) {
-            player?.let { current ->
-                PlayerScreen(
-                    modifier = Modifier
-                        .dragToCollapse { playerOpen = false }
-                        .graphicsLayer {
-                            val backProgress = playerBack.value
-                            val scale = 1f - BACK_SHRINK * backProgress
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 1f - BACK_PLAYER_FADE * backProgress
-                            shape = RoundedCornerShape((BACK_CORNER_DP * backProgress).dp)
-                            clip = backProgress > 0f
-                        },
-                    state = current.copy(upNext = upNext),
-                    positionMs = positionMs,
-                    timerSeconds = timer.countdownSeconds,
-                    timerAuto = timer.auto,
-                    onCollapse = { playerOpen = false },
-                    onOpenTimer = { timerOpen = true },
-                    onTogglePlaying = playerViewModel::togglePlaying,
-                    onSkip = playerViewModel::skip,
-                    onSeek = playerViewModel::seekTo,
-                    onNextSpeed = playerViewModel::nextSpeed,
-                    onPlay = playerViewModel::play,
-                    onOpenEpisode = { openEpisode(current.episode) },
-                    onPhone = shelf.copy(current.episode.id)?.done == true,
-                    onOpenQueue = { queueOpen = true },
-                    onOpenMenu = { menuFor = current.episode },
-                    chapters = chapters,
-                    onOpenChapters = if (chapters.isNotEmpty()) { { chaptersOpen = true } } else null,
-                    onShare = current.episode.link.takeIf(::isWebLink)?.let { { share(current.episode) } },
-                    onAddBookmark = if (appSettings.showBookmarks) {
-                        {
-                            bookmarkingPlayer = current.episode.id to (positionMs() / 1000L).toInt().coerceAtLeast(0)
-                        }
-                    } else null,
-                )
-            }
+        player?.let { current ->
+            MorphingPlayerOverlay(
+                morph = morph,
+                episode = current.episode,
+                onCollapse = { playerOpen = false },
+                scope = scope,
+                fullContent = { hideCover ->
+                    PlayerScreen(
+                        state = current.copy(upNext = upNext),
+                        positionMs = positionMs,
+                        timerSeconds = timer.countdownSeconds,
+                        timerAuto = timer.auto,
+                        onCollapse = { playerOpen = false },
+                        onOpenTimer = { timerOpen = true },
+                        onTogglePlaying = playerViewModel::togglePlaying,
+                        onSkip = playerViewModel::skip,
+                        onSeek = playerViewModel::seekTo,
+                        onNextSpeed = playerViewModel::nextSpeed,
+                        onPlay = playerViewModel::play,
+                        onOpenEpisode = { openEpisode(current.episode) },
+                        onPhone = shelf.copy(current.episode.id)?.done == true,
+                        onOpenQueue = { queueOpen = true },
+                        onOpenMenu = { menuFor = current.episode },
+                        chapters = chapters,
+                        onOpenChapters = if (chapters.isNotEmpty()) { { chaptersOpen = true } } else null,
+                        onShare = current.episode.link.takeIf(::isWebLink)?.let { { share(current.episode) } },
+                        onAddBookmark = if (appSettings.showBookmarks) {
+                            {
+                                bookmarkingPlayer = current.episode.id to (positionMs() / 1000L).toInt().coerceAtLeast(0)
+                            }
+                        } else null,
+                        hideCover = hideCover,
+                        onCoverPositioned = { rect -> morph.fullCoverBounds = rect },
+                    )
+                },
+                miniContent = { hideCover ->
+                    MiniPlayerContent(
+                        state = current,
+                        positionMs = positionMs,
+                        timerSeconds = timer.countdownSeconds,
+                        onTogglePlaying = playerViewModel::togglePlaying,
+                        hideCover = hideCover,
+                    )
+                },
+            )
         }
 
         if (timerOpen) {
@@ -596,6 +629,7 @@ private fun MainLayer(
     detailStack: DetailStackState,
     openTab: (Tab) -> Unit,
     playerOpen: Boolean,
+    morphProgress: () -> Float,
     miniPlayer: @Composable () -> Unit,
     onPlay: (EpisodeUi) -> Unit,
     playingEpisode: Long?,
@@ -665,7 +699,17 @@ private fun MainLayer(
         bottomBar = {
             Column(Modifier.bottomFade().padding(top = 20.dp)) {
                 miniPlayer()
-                BottomBar(selected, openTab)
+                BottomBar(
+                    selected = selected,
+                    onSelect = openTab,
+                    modifier = Modifier.graphicsLayer {
+                        val t = morphProgress()
+                        if (t > 0.001f) {
+                            translationY = size.height * (t * 1.25f).coerceIn(0f, 1f)
+                            alpha = (1f - t * 2.2f).coerceIn(0f, 1f)
+                        }
+                    },
+                )
             }
         },
     ) { padding ->

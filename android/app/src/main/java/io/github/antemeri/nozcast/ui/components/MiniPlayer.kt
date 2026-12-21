@@ -16,6 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
@@ -43,6 +47,7 @@ fun MiniPlayer(
     onOpen: () -> Unit,
     onTogglePlaying: () -> Unit,
     modifier: Modifier = Modifier,
+    onCoverPositioned: ((Rect) -> Unit)? = null,
 ) {
     val openLabel = stringResource(R.string.action_open_player)
     Surface(
@@ -54,62 +59,88 @@ fun MiniPlayer(
         color = rememberCoverTint(state.episode.cover),
         contentColor = NozcastColors.Text,
     ) {
-        Box {
-            Row(
-                Modifier.heightIn(min = 62.dp).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                CoverArt(
-                    state.episode.cover, bubbleShape(14.dp, 5.dp), tagSize = 16.dp,
-                    Modifier.size(46.dp),
-                )
-                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                    Text(
-                        state.episode.title,
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val message = state.status.message()
-                    if (message != null) {
-                        Subtitle(stringResource(message))
-                    } else if (timerSeconds != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_moon),
-                                contentDescription = null,
-                                Modifier.size(12.dp),
-                                tint = NozcastColors.OnSageContainer,
-                            )
-                            Subtitle(stringResource(R.string.timer_remaining, formatClock(timerSeconds)))
-                        }
-                    } else {
-                        Subtitle(state.episode.podcastTitle)
-                    }
-                }
-                ActionIcon(
-                    if (state.playing) R.drawable.ic_pause else R.drawable.ic_play,
-                    stringResource(if (state.playing) R.string.action_pause else R.string.action_play),
-                    onTogglePlaying,
-                    iconSize = 24.dp,
-                )
-            }
-            MiniWave(
-                progress = {
-                    val duration = state.episode.durationSeconds
-                    if (duration > 0) positionMs() / 1000f / duration else 0f
-                },
+        MiniPlayerContent(
+            state = state,
+            positionMs = positionMs,
+            timerSeconds = timerSeconds,
+            onTogglePlaying = onTogglePlaying,
+            onCoverPositioned = onCoverPositioned,
+        )
+    }
+}
+
+/** Contenu interne du mini-lecteur, réutilisé pendant le morphisme vers le lecteur plein écran. */
+@Composable
+fun MiniPlayerContent(
+    state: PlayerUiState,
+    positionMs: () -> Long,
+    timerSeconds: Int?,
+    onTogglePlaying: () -> Unit,
+    modifier: Modifier = Modifier,
+    hideCover: Boolean = false,
+    onCoverPositioned: ((Rect) -> Unit)? = null,
+) {
+    Box(modifier) {
+        Row(
+            Modifier.heightIn(min = 62.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CoverArt(
+                state.episode.cover, bubbleShape(14.dp, 5.dp), tagSize = 16.dp,
                 Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 3.dp),
-                moving = state.moving,
+                    .size(46.dp)
+                    .then(
+                        if (onCoverPositioned != null) {
+                            Modifier.onGloballyPositioned { onCoverPositioned(it.boundsInRoot()) }
+                        } else Modifier
+                    )
+                    .graphicsLayer { alpha = if (hideCover) 0f else 1f },
+            )
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(
+                    state.episode.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val message = state.status.message()
+                if (message != null) {
+                    Subtitle(stringResource(message))
+                } else if (timerSeconds != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_moon),
+                            contentDescription = null,
+                            Modifier.size(12.dp),
+                            tint = NozcastColors.OnSageContainer,
+                        )
+                        Subtitle(stringResource(R.string.timer_remaining, formatClock(timerSeconds)))
+                    }
+                } else {
+                    Subtitle(state.episode.podcastTitle)
+                }
+            }
+            ActionIcon(
+                if (state.playing) R.drawable.ic_pause else R.drawable.ic_play,
+                stringResource(if (state.playing) R.string.action_pause else R.string.action_play),
+                onTogglePlaying,
+                iconSize = 24.dp,
             )
         }
+        MiniProgressBar(
+            progress = {
+                val duration = state.episode.durationSeconds
+                if (duration > 0) positionMs() / 1000f / duration else 0f
+            },
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, bottom = 3.dp),
+        )
     }
 }
 
