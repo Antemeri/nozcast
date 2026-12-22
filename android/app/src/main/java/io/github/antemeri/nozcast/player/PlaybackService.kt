@@ -22,6 +22,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.CacheBitmapLoader
@@ -129,7 +130,7 @@ class PlaybackService : MediaLibraryService() {
             DefaultMediaNotificationProvider.Builder(this)
                 .setChannelName(R.string.playback_channel)
                 .build()
-                .apply { setSmallIcon(R.drawable.ic_moon) }
+                .apply { setSmallIcon(R.drawable.ic_tile) }
         )
 
         scope.launch { followSettings() }
@@ -187,13 +188,16 @@ class PlaybackService : MediaLibraryService() {
             DefaultDataSource.Factory(this, http), LocalAudio(container.audioFiles),
         )
         // Le lecteur habituel, avec le renfort des voix devant la coupe des silences et la vitesse.
+        // Entre les deux, le son passe tel quel devant VoiceLevel, qui en mesure le niveau.
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean) =
                 DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                     .setAudioProcessorChain(
-                        DefaultAudioSink.DefaultAudioProcessorChain(arrayOf(voice), silenceCut(), SonicAudioProcessor())
+                        DefaultAudioSink.DefaultAudioProcessorChain(
+                            arrayOf(voice, TeeAudioProcessor(container.voiceLevel)), silenceCut(), SonicAudioProcessor(),
+                        )
                     )
                     .build()
         }

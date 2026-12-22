@@ -38,7 +38,7 @@ func newLibrary(t *testing.T) (l *Library, downloaded, pending int64) {
 	files := downloads.New(t.TempDir())
 	check(t, files.Mark())
 	l = New(db, files, scheduler.New(db, files, slog.New(slog.DiscardHandler), "test", time.Hour).WithClient(feeds.NewClient("test")), Options{
-		PublicURL: "https://noz.example", ThumbDir: filepath.Join(t.TempDir(), "thumbs"),
+		PublicURL: "https://noz.example", ThumbDir: filepath.Join(t.TempDir(), "thumbs"), WaveformDir: filepath.Join(t.TempDir(), "waveforms"),
 	}).WithLocalClients()
 	t.Cleanup(l.Close)
 	l.now = func() time.Time { return day.AddDate(0, 0, 2) }

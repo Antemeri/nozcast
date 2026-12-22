@@ -552,4 +552,37 @@
     <string name="inbox_window_90">90 jours</string>
     <string name="inbox_window_all">Tous les épisodes</string>
     <string name="inbox_action_failed">Action impossible : vérifie que le serveur est à jour.</string>
+
+    <!-- Notifications des nouveaux épisodes -->
+    <string name="alerts_title">Notifications</string>
+    <string name="alerts_episodes">Nouveaux épisodes</string>
+    <string name="alerts_episodes_hint">Le menu d\'un podcast permet un autre choix</string>
+    <string name="alerts_scope_none">Aucune</string>
+    <string name="alerts_scope_favorites">Mes favoris</string>
+    <string name="alerts_scope_subscriptions">Tous mes abonnements</string>
+    <string name="alerts_rhythm">Fréquence</string>
+    <string name="alerts_every_3_hours">Toutes les 3 heures au plus</string>
+    <string name="alerts_daily">Une fois par jour</string>
+    <string name="alerts_daily_time">Heure de la notification</string>
+    <string name="alerts_quiet">Heures calmes</string>
+    <string name="alerts_quiet_hint">Rien pendant ces heures, la suite arrive après</string>
+    <string name="alerts_blocked">Bloquées par Android</string>
+    <string name="alerts_blocked_hint">Touche ici pour les autoriser</string>
+    <string name="alerts_ask_title">Être prévenu des nouveaux épisodes ?</string>
+    <string name="alerts_ask_body">Une seule notification, jamais la nuit. Tout se change dans les réglages.</string>
+    <string name="alerts_ask_all">Tous</string>
+    <string name="alerts_ask_no">Non merci</string>
+    <string name="alerts_podcast_general">Comme les réglages</string>
+    <string name="alerts_podcast_always">Toujours</string>
+    <string name="alerts_podcast_never">Jamais</string>
+    <string name="alerts_podcast_hint">Seulement pour ce podcast, sur ce téléphone</string>
+    <string name="alerts_listen">Écouter</string>
+    <plurals name="alerts_count">
+        <item quantity="one">%1$d nouvel épisode</item>
+        <item quantity="other">%1$d nouveaux épisodes</item>
+    </plurals>
+    <plurals name="alerts_more">
+        <item quantity="one">et %1$d autre</item>
+        <item quantity="other">et %1$d autres</item>
+    </plurals>
 </resources>

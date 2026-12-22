@@ -1,0 +1,5 @@
+- Notifications des nouveaux épisodes : favoris, tous les abonnements ou aucune, avec un choix par podcast. Une seule, jamais la nuit.
+- Une barre de lecture en forme de son, pour les épisodes de ton serveur (serveur 0.15.0).
+- Le fond du lecteur suit la voix, à peine.
+- Chacun se coupe dans les réglages.
+- Le logo dans la notification de lecture.

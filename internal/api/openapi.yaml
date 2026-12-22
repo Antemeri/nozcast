@@ -810,6 +810,37 @@ paths:
                         speaker: { type: string }
                         text: { type: string }
         default: { $ref: "#/components/responses/Error" }
+  /episodes/{id}/waveform:
+    parameters:
+      - $ref: "#/components/parameters/EpisodeID"
+    get:
+      tags: [episodes]
+      operationId: getEpisodeWaveform
+      summary: Shape of the sound of a downloaded episode
+      description: |
+        What a player draws along the seek bar: which passages are calm, which ones are loud. The
+        episode is cut into 240 equal parts, in order, each with a level from 0 (the calmest) to 100 (the loudest).
+        The levels compare the parts of one episode, not two episodes. When the sound is even from end
+        to end, they all stay close to 100.
+
+        The server reads the downloaded file the first time, then keeps the result. It is an estimate, made
+        to be looked at. Answers 404 when the episode is not downloaded on the server, or when its file is not
+        an MP3 (or lasts only a few seconds): the player then shows a plain bar.
+      responses:
+        "200":
+          description: The levels, in order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [levels]
+                properties:
+                  levels:
+                    type: array
+                    minItems: 240
+                    maxItems: 240
+                    items: { type: integer, minimum: 0, maximum: 100 }
+        default: { $ref: "#/components/responses/Error" }
   /episodes/{id}/bookmarks:
     parameters:
       - $ref: "#/components/parameters/EpisodeID"

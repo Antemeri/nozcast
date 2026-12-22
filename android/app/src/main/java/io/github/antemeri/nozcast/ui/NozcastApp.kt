@@ -59,7 +59,10 @@ import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.Launch
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.db.LocalProgress
+import io.github.antemeri.nozcast.settings.AlertScope
 import io.github.antemeri.nozcast.settings.AppSettings
+import io.github.antemeri.nozcast.settings.PodcastAlert
+import io.github.antemeri.nozcast.settings.unanswered
 import io.github.antemeri.nozcast.ui.components.AddBookmarkDialog
 import io.github.antemeri.nozcast.ui.components.BarFade
 import io.github.antemeri.nozcast.ui.components.BottomBar
@@ -70,6 +73,7 @@ import io.github.antemeri.nozcast.ui.components.PlayerBackCancelSpring
 import io.github.antemeri.nozcast.ui.components.PlayerCollapseSpring
 import io.github.antemeri.nozcast.ui.components.PlayerExpandSpring
 import io.github.antemeri.nozcast.ui.components.Tab
+import io.github.antemeri.nozcast.ui.components.rememberNotificationRequest
 import io.github.antemeri.nozcast.ui.components.rememberPlayerMorphState
 import io.github.antemeri.nozcast.ui.components.softenBehindBar
 import io.github.antemeri.nozcast.ui.format.isWebLink
@@ -149,6 +153,7 @@ fun NozcastApp(
     val localProgress by playerViewModel.localProgress.collectAsStateWithLifecycle()
     val player by playerViewModel.state.collectAsStateWithLifecycle()
     val chapters by playerViewModel.chapters.collectAsStateWithLifecycle()
+    val soundLevels by playerViewModel.soundLevels.collectAsStateWithLifecycle()
     val playlistsState by playlistsViewModel.state.collectAsStateWithLifecycle()
     val foldersState by foldersViewModel.state.collectAsStateWithLifecycle()
     // Pas de « by » : lire la position ici redessinerait toute l'appli quatre fois par seconde.
@@ -209,6 +214,13 @@ fun NozcastApp(
     val isAdmin by catalogViewModel.isAdmin.collectAsStateWithLifecycle()
     val userName by catalogViewModel.userName.collectAsStateWithLifecycle()
     val appSettings by catalogViewModel.appSettings.collectAsStateWithLifecycle()
+
+    // Ici et non dans la carte, qui disparaît dès la réponse.
+    val askNotifications = rememberNotificationRequest()
+    val chooseAlerts: (AlertScope) -> Unit = { alertScope ->
+        catalogViewModel.updateAppSettings { it.copy(alerts = it.alerts.copy(scope = alertScope)) }
+        if (alertScope != AlertScope.None) askNotifications()
+    }
 
     val play: (EpisodeUi) -> Unit = {
         playerViewModel.play(it)
@@ -338,6 +350,17 @@ fun NozcastApp(
             }
             Launch.Queue -> queueOpen = true
             Launch.Inbox -> detailStack.open(DetailPage.Inbox)
+            Launch.News -> {
+                val alone = catalogViewModel.announcedAlone()
+                when {
+                    alone != null -> {
+                        openedEpisode = null
+                        detailStack.open(DetailPage.Episode(alone))
+                    }
+                    appSettings.showInbox -> detailStack.open(DetailPage.Inbox)
+                    else -> openTab(Tab.Home)
+                }
+            }
             is Launch.Search -> {
                 openTab(Tab.Search)
                 searchFor = request.text
@@ -365,6 +388,7 @@ fun NozcastApp(
     // Appelé à chaque retour au premier plan.
     LifecycleResumeEffect(Unit) {
         catalogViewModel.refreshIfOld()
+        playerViewModel.onOpened()
         onPauseOrDispose {}
     }
 
@@ -373,6 +397,7 @@ fun NozcastApp(
 
     LaunchedEffect(playerVisible) {
         if (playerVisible) {
+            playerViewModel.onOpened()
             morph.backProgress = 0f
             morph.isDragging = false
             morph.expansion.animateTo(1f, PlayerExpandSpring)
@@ -443,6 +468,7 @@ fun NozcastApp(
             onChooseInboxDays = { days ->
                 catalogViewModel.updateAppSettings { it.copy(inboxDays = days) }
             },
+            onChooseAlerts = chooseAlerts,
             onCreateTriagePlaylist = { name ->
                 catalogViewModel.createPlaylistForTriage(name) {
                     playlistsViewModel.load(refreshing = true)
@@ -489,6 +515,8 @@ fun NozcastApp(
                         shape = RoundedCornerShape(lerp(0f, 24f, t).dp)
                         clip = true
                     }
+                    // Le lecteur ouvert le cache en entier : inutile de le redessiner à chaque souffle du fond.
+                    if (t >= 0.999f) alpha = 0f
                 }
                 .then(if (playerVisible) Modifier.semantics { hideFromAccessibility() } else Modifier),
         )
@@ -534,6 +562,7 @@ fun NozcastApp(
                         onOpenQueue = { queueOpen = true },
                         onOpenMenu = { menuFor = current.episode },
                         chapters = chapters,
+                        soundLevels = soundLevels,
                         onOpenChapters = if (chapters.isNotEmpty()) { { chaptersOpen = true } } else null,
                         onShare = current.episode.link.takeIf(::isWebLink)?.let { { share(current.episode) } },
                         onAddBookmark = if (appSettings.showBookmarks) {
@@ -541,6 +570,7 @@ fun NozcastApp(
                                 bookmarkingPlayer = current.episode.id to (positionMs() / 1000L).toInt().coerceAtLeast(0)
                             }
                         } else null,
+                        voiceLevel = if (appSettings.livingPlayer) playerViewModel::voiceLevel else null,
                         hideCover = hideCover,
                         onCoverPositioned = { rect -> morph.fullCoverBounds = rect },
                     )
@@ -713,6 +743,7 @@ private fun MainLayer(
     appSettings: AppSettings,
     onChooseTriageTarget: (Long) -> Unit,
     onChooseInboxDays: (Int) -> Unit,
+    onChooseAlerts: (AlertScope) -> Unit,
     onCreateTriagePlaylist: (String) -> Unit,
     onAddEpisodeToPlaylist: (playlistId: Long, episodeId: Long, onFailed: () -> Unit) -> Unit,
     onEnqueue: (EpisodeUi) -> Unit,
@@ -822,6 +853,9 @@ private fun MainLayer(
                         onOpenMenu = onOpenMenu,
                         onToggleQueue = onToggleQueue,
                         onTogglePlayed = onTogglePlayed,
+                        onChooseAlerts = onChooseAlerts.takeIf {
+                            appSettings.alerts.unanswered && catalog.data?.podcasts?.any { !it.paused } == true
+                        },
                     )
                 }
                 tab(Tab.Search.route) {
@@ -1140,6 +1174,8 @@ private fun MainLayer(
                     is DetailPage.Podcast -> {
                         val podcast = viewModel<PodcastViewModel>(factory = PodcastViewModel.factory(page.id))
                         val state by podcast.state.collectAsStateWithLifecycle()
+                        val alert by podcast.alert.collectAsStateWithLifecycle()
+                        val askNotifications = rememberNotificationRequest()
                         LaunchedEffect(catalog.data?.podcasts) { podcast.refreshHeader() }
                         LaunchedEffect(podcast) { podcast.notices.collect { onNotice(it.text, it.count) } }
                         PodcastScreen(
@@ -1193,6 +1229,11 @@ private fun MainLayer(
                             onCreateFolder = if (appSettings.showFolders) {
                                 { name -> onCreateFolder(name, page.id) }
                             } else null,
+                            alert = alert,
+                            onAlert = {
+                                podcast.setAlert(it)
+                                if (it == PodcastAlert.Always) askNotifications()
+                            },
                         )
                     }
                     is DetailPage.Episode -> {

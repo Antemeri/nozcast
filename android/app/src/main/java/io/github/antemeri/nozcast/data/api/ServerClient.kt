@@ -37,8 +37,8 @@ class ServerClient(answerWithin: Duration = 20.seconds) {
 }
 
 /**
- * Secondes à attendre la réponse d'une demande qui fait lire au serveur un flux, ou la page qui y mène. Écrit sur la
- * route comme un en-tête, et retiré avant l'envoi.
+ * Secondes à attendre la réponse d'une demande qui fait lire au serveur un flux, la page qui y mène ou tout un épisode.
+ * Écrit sur la route comme un en-tête, et retiré avant l'envoi.
  */
 internal const val PATIENCE = "Nozcast-Patience"
 

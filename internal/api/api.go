@@ -80,6 +80,7 @@ func (a *api) routes() map[string]handlerFunc {
 		"GET /episodes/{id}/image":                     a.image,
 		"GET /episodes/{id}/chapters":                  a.chapters,
 		"GET /episodes/{id}/transcript":                a.transcript,
+		"GET /episodes/{id}/waveform":                  a.waveform,
 		"GET /episodes/{id}/bookmarks":                 a.listEpisodeBookmarks,
 		"POST /episodes/{id}/bookmarks":                a.createBookmark,
 		"POST /episodes/{id}/download":                 a.download,
@@ -252,7 +253,7 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &known):
 	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrFolderNotFound), errors.Is(err, store.ErrBookmarkNotFound), errors.Is(err, library.ErrNoFile),
-		errors.Is(err, library.ErrNoChapters), errors.Is(err, library.ErrNoTranscript):
+		errors.Is(err, library.ErrNoChapters), errors.Is(err, library.ErrNoTranscript), errors.Is(err, library.ErrNoWaveform):
 		known = httpError{status: http.StatusNotFound, text: err.Error()}
 	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName), errors.Is(err, store.ErrFolderName), errors.Is(err, store.ErrInvalidBookmark), errors.Is(err, store.ErrInvalidSkip), errors.Is(err, store.ErrInvalidBatch):
 		known = httpError{status: http.StatusBadRequest, text: err.Error()}
@@ -868,6 +869,10 @@ func (a *api) image(w http.ResponseWriter, r *http.Request) (any, error) {
 
 func (a *api) audio(w http.ResponseWriter, r *http.Request) (any, error) {
 	return file(w, r, func(id int64) error { return a.ServeAudio(w, r, id) })
+}
+
+func (a *api) waveform(w http.ResponseWriter, r *http.Request) (any, error) {
+	return file(w, r, func(id int64) error { return a.ServeWaveform(w, r, id) })
 }
 
 func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) {

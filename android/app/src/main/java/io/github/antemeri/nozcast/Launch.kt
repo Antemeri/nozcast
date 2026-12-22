@@ -19,6 +19,9 @@ sealed interface Launch {
 
     data object Inbox : Launch
 
+    /** Ce qu'annonce la notification des nouveaux épisodes. Elle ne dit pas lequel : l'appli le relit elle-même. */
+    data object News : Launch
+
     /** L'onglet « Chercher » avec ce texte. Vide : le champ attend, clavier ouvert. */
     data class Search(val text: String) : Launch
 
@@ -35,6 +38,7 @@ private const val ACTION_SEARCH = "io.github.antemeri.nozcast.SEARCH"
 /** Ce que demande une action d'Android, ou null pour seulement ouvrir l'appli. */
 internal fun launchOf(action: String?, sharedText: String? = null, spokenWords: String? = null): Launch? = when (action) {
     MainActivity.ACTION_OPEN_PLAYER -> Launch.Player
+    MainActivity.ACTION_NEWS -> Launch.News
     ACTION_RESUME -> Launch.Resume
     ACTION_QUEUE -> Launch.Queue
     ACTION_INBOX -> Launch.Inbox

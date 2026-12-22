@@ -92,6 +92,16 @@ object SampleData {
         }
     }
 
+    /** Un générique, une conversation, un temps calme, puis le générique de fin. */
+    val soundLevels = List(240) { i ->
+        val voice = 34 + (i * 37 % 23) - (i * 11 % 17)
+        when {
+            i < 12 || i > 226 -> 78 + i * 29 % 23
+            i in 140..146 -> 4
+            else -> voice
+        }
+    }
+
     val player = PlayerUiState(episode187, playing = true, speed = 1.2f, upNext = upNext)
 
     val timer = TimerUiState(

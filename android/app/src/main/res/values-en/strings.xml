@@ -550,4 +550,37 @@
     <string name="inbox_window_90">90 days</string>
     <string name="inbox_window_all">All episodes</string>
     <string name="inbox_action_failed">Action failed: make sure the server is up to date.</string>
+
+    <!-- New episode notifications -->
+    <string name="alerts_title">Notifications</string>
+    <string name="alerts_episodes">New episodes</string>
+    <string name="alerts_episodes_hint">A podcast\'s menu can set it apart</string>
+    <string name="alerts_scope_none">None</string>
+    <string name="alerts_scope_favorites">My favourites</string>
+    <string name="alerts_scope_subscriptions">All my subscriptions</string>
+    <string name="alerts_rhythm">How often</string>
+    <string name="alerts_every_3_hours">Every 3 hours at most</string>
+    <string name="alerts_daily">Once a day</string>
+    <string name="alerts_daily_time">Notification time</string>
+    <string name="alerts_quiet">Quiet hours</string>
+    <string name="alerts_quiet_hint">Nothing during these hours, the rest comes after</string>
+    <string name="alerts_blocked">Blocked by Android</string>
+    <string name="alerts_blocked_hint">Tap here to allow them</string>
+    <string name="alerts_ask_title">Hear about new episodes?</string>
+    <string name="alerts_ask_body">A single notification, never at night. You can change everything in the settings.</string>
+    <string name="alerts_ask_all">All</string>
+    <string name="alerts_ask_no">No thanks</string>
+    <string name="alerts_podcast_general">Same as the settings</string>
+    <string name="alerts_podcast_always">Always</string>
+    <string name="alerts_podcast_never">Never</string>
+    <string name="alerts_podcast_hint">For this podcast only, on this phone</string>
+    <string name="alerts_listen">Listen</string>
+    <plurals name="alerts_count">
+        <item quantity="one">%1$d new episode</item>
+        <item quantity="other">%1$d new episodes</item>
+    </plurals>
+    <plurals name="alerts_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
 </resources>

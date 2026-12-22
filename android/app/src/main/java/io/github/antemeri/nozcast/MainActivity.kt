@@ -58,6 +58,12 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
+    /** Au retour des réglages d'Android ou de sa question, les notifications ont pu être permises ou coupées. */
+    override fun onResume() {
+        super.onResume()
+        (application as NozcastApplication).container.refreshAlerts()
+    }
+
     private fun handle(intent: Intent?) {
         // Rouverte depuis les applis récentes, l'activité reçoit encore sa première demande : elle a déjà été suivie.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
@@ -74,5 +80,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_OPEN_PLAYER = "io.github.antemeri.nozcast.OPEN_PLAYER"
+        const val ACTION_NEWS = "io.github.antemeri.nozcast.NEWS"
     }
 }

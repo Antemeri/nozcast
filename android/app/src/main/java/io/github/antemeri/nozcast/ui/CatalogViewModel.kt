@@ -32,6 +32,7 @@ import io.github.antemeri.nozcast.data.LoadError
 import io.github.antemeri.nozcast.data.NetworkMonitor
 import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.data.loadingDetailed
+import io.github.antemeri.nozcast.data.repository.NewsRepository
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.QueueRepository
@@ -72,6 +73,7 @@ class CatalogViewModel(
     network: NetworkMonitor,
     account: AccountRepository,
     private val appSettingsStore: AppSettingsStore,
+    private val news: NewsRepository,
 ) : ViewModel() {
     /** Vrai pour un administrateur (et tant qu'on ne sait pas) : seul lui change la bibliothèque. */
     val isAdmin = account.isAdmin
@@ -160,6 +162,9 @@ class CatalogViewModel(
         }
     }
 
+    /** L'épisode qu'annonce la notification s'il est seul, sinon null. */
+    suspend fun announcedAlone(): Long? = news.current()?.episodes?.singleOrNull()?.episodeId
+
     fun updateAppSettings(change: (AppSettings) -> AppSettings) {
         viewModelScope.launch { appSettingsStore.update(change) }
     }
@@ -178,7 +183,7 @@ class CatalogViewModel(
         private val REFRESH_PAUSE = 3.seconds
 
         val Factory = viewModelFactory {
-            initializer { container().run { CatalogViewModel(podcasts, queue, progress, connections, network, account, appSettings) } }
+            initializer { container().run { CatalogViewModel(podcasts, queue, progress, connections, network, account, appSettings, news) } }
         }
     }
 }

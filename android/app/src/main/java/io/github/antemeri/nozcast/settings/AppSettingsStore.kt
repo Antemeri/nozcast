@@ -37,6 +37,12 @@ data class AppSettings(
     val theme: AppTheme = AppTheme.Night,
     /** Teinter les écrans avec les couleurs de la pochette. */
     val coverTints: Boolean = true,
+    /** Donner à la barre de lecture la forme du son, quand le serveur la connaît. */
+    val soundBar: Boolean = true,
+    /** Laisser le fond du lecteur bouger à peine avec la voix. */
+    val livingPlayer: Boolean = true,
+    /** Nouveaux épisodes à signaler. */
+    val alerts: AlertSettings = AlertSettings(),
     /** La permission « réseau local » a déjà été demandée au premier lancement. */
     val localNetworkAsked: Boolean = false,
     /** Sections affichées dans la Bibliothèque et l'interface (désactivables si inutiles). */
@@ -79,6 +85,9 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             it[REMOVE_AFTER] = new.removeAfterListening
             it[THEME] = new.theme.name
             it[COVER_TINTS] = new.coverTints
+            it[SOUND_BAR] = new.soundBar
+            it[LIVING_PLAYER] = new.livingPlayer
+            it[ALERTS] = writeAlerts(new.alerts)
             it[LOCAL_NETWORK_ASKED] = new.localNetworkAsked
             it[SHOW_INBOX] = new.showInbox
             it[SHOW_FOLDERS] = new.showFolders
@@ -103,6 +112,9 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             removeAfterListening = saved[REMOVE_AFTER] ?: default.removeAfterListening,
             theme = AppTheme.entries.firstOrNull { it.name == saved[THEME] } ?: default.theme,
             coverTints = saved[COVER_TINTS] ?: default.coverTints,
+            soundBar = saved[SOUND_BAR] ?: default.soundBar,
+            livingPlayer = saved[LIVING_PLAYER] ?: default.livingPlayer,
+            alerts = readAlerts(saved[ALERTS]),
             localNetworkAsked = saved[LOCAL_NETWORK_ASKED] ?: default.localNetworkAsked,
             showInbox = saved[SHOW_INBOX] ?: default.showInbox,
             showFolders = saved[SHOW_FOLDERS] ?: default.showFolders,
@@ -125,6 +137,9 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
         val REMOVE_AFTER = booleanPreferencesKey("remove_after_listening")
         val THEME = stringPreferencesKey("theme")
         val COVER_TINTS = booleanPreferencesKey("cover_tints")
+        val SOUND_BAR = booleanPreferencesKey("sound_bar")
+        val LIVING_PLAYER = booleanPreferencesKey("living_player")
+        val ALERTS = stringPreferencesKey("alerts")
         val LOCAL_NETWORK_ASKED = booleanPreferencesKey("local_network_asked")
         val SHOW_INBOX = booleanPreferencesKey("show_inbox")
         val SHOW_FOLDERS = booleanPreferencesKey("show_folders")

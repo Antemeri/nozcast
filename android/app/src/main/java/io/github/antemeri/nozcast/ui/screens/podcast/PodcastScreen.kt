@@ -55,6 +55,7 @@ import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.Folder
 import io.github.antemeri.nozcast.data.api.Group
+import io.github.antemeri.nozcast.settings.PodcastAlert
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
@@ -125,6 +126,8 @@ fun PodcastScreen(
     folders: List<Folder> = emptyList(),
     onToggleFolder: ((Long, Boolean) -> Unit)? = null,
     onCreateFolder: ((String) -> Unit)? = null,
+    alert: PodcastAlert? = null,
+    onAlert: (PodcastAlert?) -> Unit = {},
 ) {
     val podcast = state.podcast ?: preview
     val episodes = remember(state.episodes, state.season) {
@@ -256,6 +259,8 @@ fun PodcastScreen(
             folders = folders,
             onToggleFolder = onToggleFolder,
             onCreateFolder = onCreateFolder,
+            alert = alert,
+            onAlert = onAlert,
         )
     } else if (state.pendingDeletion != null && actions != null) {
         DeletionConfirmDialog(state.pendingDeletion, actions.onConfirmDeletion, actions.onCancelDeletion)

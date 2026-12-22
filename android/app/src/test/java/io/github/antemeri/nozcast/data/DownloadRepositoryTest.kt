@@ -57,6 +57,9 @@ class DownloadRepositoryTest {
     private lateinit var key: String
     private lateinit var downloads: DownloadRepository
 
+    /** Épisodes dont la copie vient d'arriver, avec le nombre de demandes déjà faites au serveur. */
+    private val arrived = mutableListOf<Pair<Long, Int>>()
+
     @Before
     fun start() {
         web.start()
@@ -64,7 +67,8 @@ class DownloadRepositoryTest {
         key = connection.key
         files = AudioFiles(folder.root)
         downloads = DownloadRepository(
-            ServerAccess(ServerClient()) { connection }, dao, files, OkHttpClient(), onAdded = {}, now = { 0 },
+            ServerAccess(ServerClient()) { connection }, dao, files, OkHttpClient(), onAdded = {},
+            onArrived = { arrived += it to web.requestCount }, now = { 0 },
         )
     }
 
@@ -143,6 +147,17 @@ class DownloadRepositoryTest {
         ask() // « réessayer »
         assertTrue(downloads.run())
         assertEquals(Download.DONE, dao.rows[7]?.state)
+    }
+
+    @Test
+    fun `ce qui accompagne l'audio attend que toutes les copies soient la`() = runBlocking {
+        web.enqueue(answer(audio).build())
+        web.enqueue(MockResponse(code = 404))
+        web.enqueue(MockResponse(code = 503))
+        web.enqueue(answer(audio).build())
+        for (id in 7L..10L) ask(id)
+        assertFalse(downloads.run())
+        assertEquals("ni l'échec ni la copie remise à plus tard", listOf(7L to 4, 10L to 4), arrived)
     }
 
     @Test

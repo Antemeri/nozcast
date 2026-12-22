@@ -37,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.Folder
+import io.github.antemeri.nozcast.settings.PodcastAlert
 import io.github.antemeri.nozcast.ui.components.NozcastSheet
 import io.github.antemeri.nozcast.ui.components.NozcastChip
 import io.github.antemeri.nozcast.ui.format.sizeText
@@ -68,11 +69,11 @@ class PodcastActions(
 private val CheckIntervals = listOf(0, 30, 60, 120, 360, 720, 1440)
 private val SkipChoices = listOf(0, 15, 30, 45, 60, 90, 120)
 
-private enum class Page { Menu, Details, Settings, Skip, Folders }
+private enum class Page { Menu, Details, Settings, Skip, Folders, Alerts }
 
 /**
  * Panneau ouvert par « ⋯ » sur la page d'un podcast : le flux, la page web, le détail, les
- * préférences personnelles (saut intro/outro, dossiers), et pour un administrateur les réglages du serveur.
+ * préférences personnelles (notifications, saut intro/outro, dossiers), et pour un administrateur les réglages du serveur.
  */
 @Composable
 fun PodcastMenu(
@@ -85,6 +86,8 @@ fun PodcastMenu(
     folders: List<Folder> = emptyList(),
     onToggleFolder: ((Long, Boolean) -> Unit)? = null,
     onCreateFolder: ((String) -> Unit)? = null,
+    alert: PodcastAlert? = null,
+    onAlert: (PodcastAlert?) -> Unit = {},
 ) {
     val details = podcast.details ?: return
     val context = LocalContext.current
@@ -115,8 +118,10 @@ fun PodcastMenu(
                     onCreate = onCreateFolder,
                 )
             }
+            Page.Alerts -> AlertsPage(alert, onChoose = { onAlert(it); close() })
             Page.Menu -> Menu(
-                podcast, details, actions,
+                podcast, details, actions, alert,
+                onOpenAlerts = { page = Page.Alerts },
                 showSkip = onSaveSkip != null,
                 showFolders = onToggleFolder != null,
                 onOpenSkip = { page = Page.Skip },
@@ -209,6 +214,8 @@ private fun Menu(
     podcast: PodcastUi,
     details: PodcastDetails,
     actions: PodcastActions?,
+    alert: PodcastAlert?,
+    onOpenAlerts: () -> Unit,
     showSkip: Boolean,
     showFolders: Boolean,
     onOpenSkip: () -> Unit,
@@ -229,6 +236,11 @@ private fun Menu(
             style = MaterialTheme.typography.titleMedium,
         )
         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = NozcastColors.Divider)
+        // Sans abonnement, le serveur ne cherche pas ses nouveaux épisodes : il n'y aurait rien à signaler.
+        if (!podcast.paused) {
+            val title = stringResource(R.string.alerts_title)
+            Line(R.drawable.ic_bell, if (alert == null) title else "$title · ${stringResource(alertLabel(alert))}", onOpenAlerts)
+        }
         if (showSkip) {
             val skipSummary = if (podcast.skipIntroSeconds > 0 || podcast.skipOutroSeconds > 0) {
                 stringResource(R.string.podcast_skip_summary, podcast.skipIntroSeconds, podcast.skipOutroSeconds)
@@ -458,6 +470,33 @@ private fun SkipPreferencesPage(
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AlertsPage(alert: PodcastAlert?, onChoose: (PodcastAlert?) -> Unit) {
+    Column(
+        Modifier.padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            stringResource(R.string.alerts_title),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf(null) + PodcastAlert.entries).forEach { choice ->
+                NozcastChip(stringResource(alertLabel(choice)), alert == choice, onClick = { onChoose(choice) })
+            }
+        }
+        Hint(R.string.alerts_podcast_hint)
+    }
+}
+
+private fun alertLabel(alert: PodcastAlert?) = when (alert) {
+    null -> R.string.alerts_podcast_general
+    PodcastAlert.Always -> R.string.alerts_podcast_always
+    PodcastAlert.Never -> R.string.alerts_podcast_never
 }
 
 @Composable
