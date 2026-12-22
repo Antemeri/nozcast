@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Antemeri/nozcast/internal/directory"
 	"github.com/Antemeri/nozcast/internal/i18n"
 	"github.com/Antemeri/nozcast/internal/store"
 )
@@ -32,7 +33,9 @@ func TestFailuresAreToldInTheLanguageOfThePage(t *testing.T) {
 		{`Get "https://radio.example.org/1.mp3": context deadline exceeded (Client.Timeout exceeded while awaiting headers)`, "l'hébergeur ne répond pas", "the host does not answer"},
 		{`Get "https://radio.example.org/1.mp3": tls: failed to verify certificate: x509: certificate has expired or is not yet valid`, "la connexion sécurisée avec l'hébergeur a échoué", "the secure connection to the host failed"},
 		{"fetch feed: feed larger than 33554432 bytes", "le flux est trop gros", "the feed is too big"},
-		{"read feed: Failed to detect feed type", "cette adresse ne donne pas un flux de podcast", "this address does not give a podcast feed"},
+		{"read feed: Failed to detect feed type", "cette adresse ne mène pas à un flux de podcast", "this address does not lead to a podcast feed"},
+		{"look up the podcast: " + directory.ErrNoFeed.Error(), "Apple Podcasts ne donne pas l'adresse du flux de ce podcast", "Apple Podcasts does not give the feed address of this podcast"},
+		{"look up the podcast: " + directory.ErrUnavailable.Error() + ": status 503", "Apple Podcasts ne répond pas", "Apple Podcasts does not answer"},
 		{"the feed now redirects to one without any known episode", "le flux renvoie vers un autre, où aucun épisode n'est connu", "the feed leads to another one, where no episode is known"},
 		{"open /downloads/phare/1.mp3.part: permission denied", "le dossier des téléchargements ne se laisse pas utiliser (permission denied)", "the downloads folder cannot be used (permission denied)"},
 		{"image: unexpected HTTP status 404 Not Found", "l'image de l'épisode manque : cette adresse n'existe plus (404)", "the picture of the episode is missing: this address no longer exists (404)"},

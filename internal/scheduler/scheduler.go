@@ -18,6 +18,7 @@ import (
 const (
 	workers      = 2                // feeds checked at the same time
 	pollInterval = time.Minute      // between two looks for feeds to check
+	pageTimeout  = 30 * time.Second // to look at the feeds that a page announces, all of them
 	maxBackoff   = 24 * time.Hour   // between two checks of a feed that keeps failing
 	alertRetry   = 15 * time.Minute // between two tries to send an announcement that was refused
 )
@@ -28,6 +29,7 @@ type Scheduler struct {
 	files    *downloads.Folder
 	log      *slog.Logger
 	client   *feeds.Client
+	pages    Directory // nil: none
 	interval time.Duration
 	now      func() time.Time // replaced by the tests
 
@@ -46,6 +48,13 @@ type Notifier interface {
 	Notify(ctx context.Context, text string) error
 }
 
+// Directory knows the feeds of the podcasts that it has a page about.
+type Directory interface {
+	// FeedOf returns the address of the feed of the podcast of a page. ok is false
+	// when the page is not one of the directory.
+	FeedOf(ctx context.Context, page string) (feed string, ok bool, err error)
+}
+
 // Result tells what a check changed.
 type Result struct {
 	Podcast     store.Podcast
@@ -56,6 +65,13 @@ type Result struct {
 	Queued      int // new episodes put in the download queue, see Refresh
 
 	newIDs []int64 // the new episodes, newest first
+}
+
+// notFeed is the failure to read a document that is not a feed. When it is a web page, it may
+// announce some.
+type notFeed struct {
+	error
+	announced []string
 }
 
 // FeedError is a failure due to the feed or its host, not to this server.
@@ -78,11 +94,58 @@ func (s *Scheduler) WithClient(c *feeds.Client) *Scheduler {
 	return s
 }
 
-// Add subscribes to the feed at feedURL, or checks it when it is already known
-// and subscribed. Nothing is saved when the feed cannot be read. The episodes
+// WithDirectory lets Add and Preview take the page of a podcast in a directory.
+func (s *Scheduler) WithDirectory(d Directory) *Scheduler {
+	s.pages = d
+	return s
+}
+
+// withFeed calls use with the address of the feed that address leads to, which is what people have
+// at hand: the feed itself, its page in the directory, or a page of the web that announces it. A
+// page is only a way to find the feed: its own address is never saved.
+func (s *Scheduler) withFeed(ctx context.Context, address string, use func(feedURL string) error) error {
+	if s.pages != nil {
+		feed, ok, err := s.pages.FeedOf(ctx, address)
+		if err != nil {
+			return FeedError{fmt.Errorf("look up the podcast: %w", err)}
+		}
+		if ok {
+			return use(feed)
+		}
+	}
+	err := use(address)
+	page, ok := errors.AsType[notFeed](err)
+	if !ok {
+		return err
+	}
+	look, cancel := context.WithTimeout(ctx, pageTimeout)
+	defer cancel()
+	for _, feedURL := range page.announced {
+		if _, err := s.db.PodcastByFeedURL(ctx, feedURL); err == nil {
+			return use(feedURL)
+		}
+		// The feed of the articles of a site is one too, without any audio.
+		if _, feed, err := s.fetch(look, feedURL, feeds.Validators{}); err == nil && len(feed.Episodes) > 0 {
+			return use(feedURL)
+		}
+	}
+	return err
+}
+
+// Add subscribes to the podcast at address, or checks it when it is already known
+// and subscribed. The address is the one of its feed, or of a page that leads to it, see withFeed.
+// Nothing is saved when the feed cannot be read. The episodes
 // that a feed already holds when it is subscribed to are listed, never
 // downloaded on their own: only the ones that come later are, see Refresh.
-func (s *Scheduler) Add(ctx context.Context, feedURL string) (Result, error) {
+func (s *Scheduler) Add(ctx context.Context, address string) (res Result, err error) {
+	err = s.withFeed(ctx, address, func(feedURL string) (err error) {
+		res, err = s.add(ctx, feedURL)
+		return err
+	})
+	return res, err
+}
+
+func (s *Scheduler) add(ctx context.Context, feedURL string) (Result, error) {
 	known, err := s.db.PodcastByFeedURL(ctx, feedURL)
 	if err == nil && !known.Subscribed {
 		return s.Subscribe(ctx, known)
@@ -99,8 +162,16 @@ func (s *Scheduler) Add(ctx context.Context, feedURL string) (Result, error) {
 // Preview saves a podcast that is not known yet to be looked at and listened to, from
 // the charts: its episodes are listed but nothing is downloaded, and it stays out
 // of the library, and is not checked again, until someone subscribes to it. A podcast that
-// is known is returned as it is, without asking its host.
-func (s *Scheduler) Preview(ctx context.Context, feedURL string) (store.Podcast, error) {
+// is known is returned as it is, without asking its host. The address is like the one of Add.
+func (s *Scheduler) Preview(ctx context.Context, address string) (p store.Podcast, err error) {
+	err = s.withFeed(ctx, address, func(feedURL string) (err error) {
+		p, err = s.preview(ctx, feedURL)
+		return err
+	})
+	return p, err
+}
+
+func (s *Scheduler) preview(ctx context.Context, feedURL string) (store.Podcast, error) {
 	known, err := s.db.PodcastByFeedURL(ctx, feedURL)
 	if err == nil {
 		return known, nil
@@ -281,7 +352,7 @@ func (s *Scheduler) fetch(ctx context.Context, feedURL string, known feeds.Valid
 	}
 	feed, err := feeds.Parse(resp.Body)
 	if err != nil {
-		return resp, feeds.Feed{}, FeedError{fmt.Errorf("read feed: %w", err)}
+		return resp, feeds.Feed{}, FeedError{notFeed{fmt.Errorf("read feed: %w", err), feeds.Announced(resp.Body, resp.Address)}}
 	}
 	return resp, feed, nil
 }

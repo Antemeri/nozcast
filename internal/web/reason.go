@@ -17,6 +17,8 @@ var reasons = []struct {
 	key     string
 }{
 	{regexp.MustCompile(`^read feed: `), "reason.not_feed"},
+	{regexp.MustCompile(`^look up the podcast: the podcast directory has no feed`), "reason.directory_no_feed"},
+	{regexp.MustCompile(`^look up the podcast: `), "reason.directory"},
 	{regexp.MustCompile(`HTTP status (404|410)\b`), "reason.gone"},
 	{regexp.MustCompile(`HTTP status (401|403)\b`), "reason.refused"},
 	{regexp.MustCompile(`HTTP status (429)\b`), "reason.wait"},

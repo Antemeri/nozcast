@@ -57,11 +57,12 @@ func newVisitor(t *testing.T) *visitor {
 	files := downloads.New(root)
 	v.check(files.Mark())
 	log := slog.New(slog.NewTextHandler(t.Output(), nil))
-	v.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
-	t.Cleanup(v.lib.Close)
 	v.dir = newFakeDirectory(t)
+	find := directory.NewAt("test", v.dir.srv.URL)
+	v.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")).WithDirectory(find), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
+	t.Cleanup(v.lib.Close)
 	v.people = auth.New(db)
-	v.h = NewHandler(v.lib, v.people, directory.NewAt("test", v.dir.srv.URL), log, "1.2.3")
+	v.h = NewHandler(v.lib, v.people, find, log, "1.2.3")
 
 	day := time.Date(2026, 12, 16, 5, 0, 0, 0, time.UTC)
 	res, err := db.SavePodcast(t.Context(), store.Podcast{FeedURL: "u1", Title: "Pod <b>", Description: "<p>Bon</p>"}, []store.Episode{
@@ -179,7 +180,7 @@ func has(t *testing.T, page string, wanted ...string) {
 	t.Helper()
 	for _, text := range wanted {
 		if !strings.Contains(page, text) && !strings.Contains(html.UnescapeString(page), text) {
-			t.Errorf("the page does not have %q:\n%s", text, page[strings.Index(page, "<body"):])
+			t.Errorf("the page does not have %q:\n%s", text, page[max(strings.Index(page, "<body"), 0):])
 		}
 	}
 }
@@ -277,7 +278,7 @@ func TestPages(t *testing.T) {
 		"/file":                                  {"La file est vide"},
 		"/telechargements":                       {"1 épisode téléchargé", "En erreur", "Boum"},
 		"/reglages":                              {"Jetons d'API", "1.2.3"},
-		"/podcasts/ajouter":                      {"Adresse du flux", "OPML"},
+		"/podcasts/ajouter":                      {"Adresse du podcast", "Apple Podcasts", "OPML"},
 		"/podcasts/1/modifier":                   {"Titre", "Auteur", "Adresse du flux RSS", "Flux RSS pour une autre appli", "https://noz.example/rss/", "pcast:https://noz.example/rss/"},
 		"/podcasts/1/modifier?onglet=couverture": {"Téléverser une image", "Couverture"},
 		"/podcasts/1/modifier?onglet=programmation": {"Téléchargement automatique", "Toutes les heures", "Nouveaux épisodes téléchargés par vérification"},

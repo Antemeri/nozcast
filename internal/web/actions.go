@@ -32,7 +32,7 @@ func feedAddress(r *http.Request) (string, error) {
 	return address, nil
 }
 
-// lookAtFeed reads the feed of an address and shows what it is, for the administrator to
+// lookAtFeed reads the feed that an address leads to and shows what it is, for the administrator to
 // confirm that it is the right one. Nothing is subscribed to or downloaded yet: the podcast
 // is saved as a preview, like those of Explore.
 func (w *web) lookAtFeed(rw http.ResponseWriter, r *http.Request) {
@@ -41,13 +41,13 @@ func (w *web) lookAtFeed(rw http.ResponseWriter, r *http.Request) {
 		w.refuseAddress(rw, r, address, err)
 		return
 	}
-	if known, err := w.DB.PodcastByFeedURL(r.Context(), address); err == nil && known.Subscribed {
-		w.answer(rw, r, fmt.Sprintf("/podcasts/%d", known.ID), translator(r).T("msg.already_subscribed"), nil)
-		return
-	}
 	p, err := w.Scheduler.Preview(r.Context(), address)
 	if err != nil {
 		w.refuseAddress(rw, r, address, err)
+		return
+	}
+	if p.Subscribed {
+		w.answer(rw, r, fmt.Sprintf("/podcasts/%d", p.ID), translator(r).T("msg.already_subscribed"), nil)
 		return
 	}
 	http.Redirect(rw, r, fmt.Sprintf("/podcasts/%d/confirmer", p.ID), http.StatusSeeOther)

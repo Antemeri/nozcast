@@ -3,6 +3,7 @@ package scheduler
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -639,4 +640,121 @@ func TestTheStartCompletesTheFilesOfTheFirstVersions(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Error("podcast.json still does not say that the podcast is subscribed")
+}
+
+// webPage writes the page of a site that announces feeds.
+func webPage(feeds ...string) string {
+	var b strings.Builder
+	b.WriteString("<!doctype html><html><head><title>Un site</title>")
+	for _, address := range feeds {
+		fmt.Fprintf(&b, `<link rel="alternate" type="application/rss+xml" href="%s">`, address)
+	}
+	return b.String() + "</head><body><p>Bonjour</p></body></html>"
+}
+
+const articles = `<rss version="2.0"><channel><title>Le blog</title><item><title>Un article</title><guid>1</guid></item></channel></rss>`
+
+func TestAddReadsTheFeedThatAPageAnnounces(t *testing.T) {
+	f := newFixture(t)
+	f.page("/site", webPage("/gone", "/articles", "/pod", "/other"))
+	f.page("/articles", articles)
+	f.page("/pod", feed("Pod", "1", "2"))
+	f.page("/other", feed("Autre", "3"))
+
+	res := f.add("/site")
+	if !res.New || res.Podcast.Title != "Pod" || res.Podcast.FeedURL != f.host+"/pod" || !res.Podcast.Subscribed || res.Added != 2 {
+		t.Errorf("Add() = %+v, want the first feed that has episodes, at its own address", res)
+	}
+	// The page is only a way to find it: a site may announce something else tomorrow.
+	f.page("/site", webPage("/other"))
+	if other := f.add("/site"); !other.New || other.Podcast.Title != "Autre" {
+		t.Errorf("Add() of the page that changed = %+v, want the other podcast", other)
+	}
+	if all, _ := f.db.ListPodcasts(t.Context()); len(all) != 2 {
+		t.Errorf("podcasts = %d, want 2", len(all))
+	}
+}
+
+func TestAPageLeadsToThePodcastThatIsKnown(t *testing.T) {
+	f := newFixture(t)
+	f.page("/pod", feed("Pod", "1"))
+	known := f.add("/pod").Podcast
+	f.page("/site", webPage("/pod"))
+
+	if res := f.add("/site"); res.New || res.Podcast.ID != known.ID {
+		t.Errorf("Add() = %+v, want the podcast that is known", res)
+	}
+	f.page("/pod", "404") // its host is not asked
+	if p, err := f.Preview(t.Context(), f.host+"/site"); err != nil || p.ID != known.ID {
+		t.Errorf("Preview() = %+v, %v, want the podcast that is known", p, err)
+	}
+}
+
+func TestPreviewReadsTheFeedThatAPageAnnounces(t *testing.T) {
+	f := newFixture(t)
+	f.page("/site", webPage("/pod"))
+	f.page("/pod", feed("Pod", "1"))
+	p, err := f.Preview(t.Context(), f.host+"/site")
+	if err != nil || p.FeedURL != f.host+"/pod" || !p.Discovery || p.Subscribed {
+		t.Errorf("Preview() = %+v, %v, want a preview of the feed", p, err)
+	}
+}
+
+func TestAPageWithoutAPodcastIsRefused(t *testing.T) {
+	for name, page := range map[string]string{
+		"no feed": webPage(), "only articles": webPage("/articles"), "itself": webPage("/site"), "another page": webPage("/site2"), "a feed that is gone": webPage("/gone"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.page("/site", page)
+			f.page("/site2", webPage("/pod"))
+			f.page("/articles", articles)
+			f.page("/pod", feed("Pod", "1"))
+			_, err := f.Add(t.Context(), f.host+"/site")
+			var feedErr FeedError
+			if !errors.As(err, &feedErr) || !strings.HasPrefix(err.Error(), "read feed: ") {
+				t.Errorf("Add() error = %v, want the one of an address that is not a feed", err)
+			}
+			if all, _ := f.db.ListPodcasts(t.Context()); len(all) != 0 {
+				t.Errorf("podcasts = %v, want none", all)
+			}
+		})
+	}
+}
+
+// pages is a directory: the feeds by the address of the page. Those that have none fail.
+type pages map[string]string
+
+func (d pages) FeedOf(_ context.Context, page string) (string, bool, error) {
+	feed, ok := d[page]
+	if ok && feed == "" {
+		return "", true, errors.New("no feed")
+	}
+	return feed, ok, nil
+}
+
+func TestThePageOfADirectoryLeadsToTheFeed(t *testing.T) {
+	f := newFixture(t)
+	f.page("/pod", feed("Pod", "1"))
+	f.page("/other", feed("Autre", "2"))
+	f.WithDirectory(pages{"https://directory.example/pod": f.host + "/pod", "https://directory.example/other": f.host + "/other", "https://directory.example/none": ""})
+
+	res, err := f.Add(t.Context(), "https://directory.example/pod")
+	if err != nil || !res.New || res.Podcast.FeedURL != f.host+"/pod" {
+		t.Fatalf("Add() = %+v, %v, want the podcast of the page, at the address of its feed", res, err)
+	}
+	if again, err := f.Add(t.Context(), "https://directory.example/pod"); err != nil || again.New || again.Podcast.ID != res.Podcast.ID {
+		t.Errorf("second Add() = %+v, %v, want the same podcast", again, err)
+	}
+	if p, err := f.Preview(t.Context(), "https://directory.example/other"); err != nil || p.FeedURL != f.host+"/other" || !p.Discovery {
+		t.Errorf("Preview() = %+v, %v, want a preview of the feed", p, err)
+	}
+	_, err = f.Add(t.Context(), "https://directory.example/none")
+	var feedErr FeedError
+	if !errors.As(err, &feedErr) || !strings.Contains(err.Error(), "no feed") {
+		t.Errorf("Add() of a podcast without a feed = %v, want the reason, as the fault of the feed", err)
+	}
+	if f.add("/pod").Podcast.ID != res.Podcast.ID { // the other addresses go on as before
+		t.Error("the address of the feed no longer leads to the podcast")
+	}
 }

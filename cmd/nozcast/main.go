@@ -49,7 +49,8 @@ func main() {
 
 const usage = `Usage:
   nozcast                  start the server
-  nozcast add <url>        add a podcast and its episodes, or update them
+  nozcast add <url>        add a podcast and its episodes, or update them; the address is the one of
+                           its feed, of its page on Apple Podcasts or of its website
   nozcast import [--unsubscribed] <file.opml>
                            add the podcasts of an OPML export and subscribe to them; with --unsubscribed, without a subscription or episodes
   nozcast export [--local] [file.opml]
@@ -151,7 +152,8 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 	// The background work stops with the server, whatever makes it stop.
 	ctx, stop := context.WithCancel(ctx)
 	var background sync.WaitGroup
-	sched := scheduler.New(db, files, logger, userAgent(), cfg.RefreshInterval)
+	find := directory.New(userAgent()).WithCountries(strings.Split(cfg.ExploreCountries, ",")...).WithPodcastIndex(cfg.PodcastIndexKey, cfg.PodcastIndexSecret) // one for the web page, the API and the scheduler: they remember the same answers
+	sched := scheduler.New(db, files, logger, userAgent(), cfg.RefreshInterval).WithDirectory(find)
 	downloads := downloader.New(db, files, logger, downloader.Options{
 		UserAgent: userAgent(), MinFreeBytes: cfg.MinFreeBytes,
 	})
@@ -181,7 +183,6 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 		lib.WithLocalClients()
 	}
 	defer lib.Close()
-	find := directory.New(userAgent()).WithCountries(strings.Split(cfg.ExploreCountries, ",")...).WithPodcastIndex(cfg.PodcastIndexKey, cfg.PodcastIndexSecret) // one for the web page and the API: they remember the same searches
 	handler, err := server.NewHandler(version, cfg.PublicURL, server.Routes{
 		LocalRSS: localrss.NewHandler(db, files, logger, cfg.PublicURL),
 		API:      api.NewHandler(lib, accounts, find, logger, version),
