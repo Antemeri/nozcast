@@ -8,6 +8,16 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [server-v0.15.0] — 2026-12-23
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.14.0 can be put back without a backup.
+
+#### Added
+- **The shape of the sound of an episode** (`GET /api/v1/episodes/{id}/waveform`), which the Android app draws as its progress bar: 240 levels, from the calmest passage to the loudest. For the MP3 files that the server keeps. It is worked out the first time an episode is opened, without decoding the sound, then kept in the data folder; nothing is computed ahead for the library.
+
+---
+
 ### [server-v0.14.0] — 2026-12-22
 
 #### Before updating
@@ -137,6 +147,18 @@ The server and the Android app are versioned independently in this repository (`
 ---
 
 ## Android App
+
+### [android-v0.7.0] — 2026-12-23
+
+#### Added
+- **Notifications of new episodes**, for your favourites or all your subscriptions, with an exception for any podcast in its menu. A single notification gathers them and fills up without a sound; an episode you have already played, skipped or queued is not announced. The server is asked every 3 hours at most and never at night, or once a day at the time you choose. Off until you choose, and without any Google service.
+- **A progress bar in the shape of the sound:** the calm and the lively passages, the jingles and the silences can be seen before you get there, with a dot for each chapter. For the episodes downloaded on the server as MP3 files; the others keep the plain bar. It needs server 0.15.0, stays on the phone for offline listening, and can be switched off in *Settings → Appearance*.
+- **The background of the player follows the voice**, barely. Only while the player is open and plays: it rests when the animations of Android are off or when the phone saves its battery, and can be switched off in *Settings → Appearance*.
+
+#### Changed
+- The playback notification carries the logo of Nozcast instead of a plain moon.
+
+---
 
 ### [android-v0.6.0] — 2026-12-22
 

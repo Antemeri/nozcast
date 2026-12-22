@@ -1,0 +1,5 @@
+- Notifications of new episodes: your favourites, all your subscriptions, or none, and a choice for each podcast. A single one, never at night.
+- A progress bar in the shape of the sound, for the episodes on your server (server 0.15.0).
+- The background of the player follows the voice, barely.
+- Each can be switched off in the settings.
+- The playback notification carries the logo.

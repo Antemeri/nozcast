@@ -80,8 +80,16 @@ Keeping a copy also means knowing when the source stops. When the feed of a podc
 
 If you set `NOZCAST_NOTIFY_URL`, the server also sends a sentence (in English) as a `POST` (plain text) to that address, once per outage: it is the format of [ntfy](https://ntfy.sh), but any address that receives the text will do. The address is a secret (a public ntfy topic can be guessed): it goes neither in the logs nor in the error messages, and stays in `deploy/.env`. If sending fails, it is retried a little later. A successful check resets everything, and a new outage is announced again.
 
+## The player of the Android app
+
+- **A progress bar in the shape of the sound:** the calm and the lively passages of an episode, its jingles and its silences can be seen at a glance, and dots mark the chapters. This is for the episodes downloaded on the server as MP3 files, with server 0.15.0 or later; the others keep the plain bar. The shape stays on the phone once it has been seen, and comes along with an episode downloaded on the phone: it is there offline too.
+- **A background that follows the voice:** the color behind the cover swells by 3% at most as people speak, just as much when the recording is quiet. Nothing is measured unless the player is open and plays, with the phone upright. It rests when the animations of Android are off or when the phone saves its battery.
+
+Each has its switch in *Settings → Appearance*.
+
 ## The Android app, outside its own screens
 
+- **Notifications of new episodes:** off until you choose, on the home page or in *Settings → Notifications*, between your favourites and all your subscriptions. The menu of a podcast can set it apart (*Always* or *Never*, on this phone only). A single notification gathers everything, and fills up without a sound while it is displayed. Only what comes out after your choice is announced, never an episode played, started, skipped, queued or put in a playlist; those also leave the notification at the next check. The app asks the server every 3 hours at most and never during the quiet hours (22:00 to 08:00 at first), or once a day at the time you choose; Android may delay a check to save the battery. An episode alone can be played or queued from its notification, without opening the app. No Google service is involved, and nothing runs when no notification is expected.
 - **Shortcuts:** a long press on the icon offers *Resume listening*, *Queue*, *Inbox* and *Search*.
 - **Quick settings tile:** it plays and pauses without opening the app, and shows the title (from Android 10). Add it with the pencil of the quick settings; a long press on it opens the app. When the app is closed and the phone is locked, Android asks to unlock it before the sound starts; a pause works right away.
 - **Sharing a page to Nozcast:** from a browser or another app, share the page of a podcast on Apple Podcasts, its website or its feed. *Search* opens with the address, and the podcast is added when you press *Add*, never before. A member, who cannot add podcasts, can send the address to an administrator instead. A text without an address is searched.
@@ -141,6 +149,7 @@ The personal words to block (domain, first name, paths…) are not in the reposi
 | `internal/library` | what the API and the web share; rebuilding and checking the downloaded files |
 | `internal/directory` | searching for new podcasts across Apple Podcasts, fyyd and optional Podcast Index; the feed behind a page of Apple Podcasts |
 | `internal/extras` | reading Podcasting 2.0 chapters/transcripts and embedded MP3/MP4 chapters |
+| `internal/waveform` | the shape of the sound of an MP3, read from the headers of its frames |
 | `internal/relay` | streaming: relays the audio of an episode not yet downloaded |
 | `internal/localrss` | local RSS feeds |
 | `internal/server` | HTTP router, CSRF protection, `/healthz` and graceful shutdown |
