@@ -1,6 +1,6 @@
 VERSION ?= dev
 
-.PHONY: help dev run test check build hooks hooks-test scan
+.PHONY: help dev run test check screens build hooks hooks-test scan
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
@@ -20,7 +20,11 @@ test: ## Run the tests
 check: ## Formatting, go vet and tests: run it at the end of each step
 	@fmt="$$(gofmt -l cmd internal)"; test -z "$$fmt" || { echo "gofmt needed on:"; echo "$$fmt"; exit 1; }
 	go vet ./...
+	go vet -tags screens ./internal/web
 	go test ./...
+
+screens: ## Open every page in Chrome, on a phone and on a computer (SCREENS_DIR=dir keeps the pictures)
+	SCREENS_DIR="$(if $(SCREENS_DIR),$(abspath $(SCREENS_DIR)))" go test -tags screens -run TestScreens -count=1 ./internal/web
 
 build: ## Build the binary into bin/nozcast (VERSION=x.y.z for the number)
 	CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$(VERSION)" -o bin/nozcast ./cmd/nozcast

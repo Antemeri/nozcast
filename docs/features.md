@@ -86,6 +86,7 @@ make run ARGS="password"
 | --- | --- |
 | `make dev` | starts the server |
 | `make check` | formatting, `go vet` and tests |
+| `make screens` | opens every page in Chrome or Chromium, at the size of a phone and of a computer, and fails when something is out of the screen; `SCREENS_DIR=folder` keeps the pictures |
 | `make build VERSION=0.1.0` | builds `bin/nozcast` |
 | `make run ARGS="help"` | lists the commands of Nozcast |
 | `make hooks` | enables the Git guard (once per copy of the repository) |

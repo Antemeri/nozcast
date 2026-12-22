@@ -120,6 +120,7 @@ You need Go 1.27 or newer. There is no C dependency.
 ```bash
 make dev                      # first run creates .env from .env.example, then starts the server on :8080
 make check                    # gofmt, go vet and the tests
+make screens                  # opens every page in Chrome, at the size of a phone and of a computer
 make build VERSION=0.1.0      # static binary in bin/nozcast
 ```
 

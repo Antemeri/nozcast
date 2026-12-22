@@ -41,9 +41,9 @@ func newFakeDirectory(t *testing.T) *fakeDirectory {
 			fmt.Fprint(w, body)
 		case "/marketing/api/v2/fr/podcasts/top/100/podcasts.json":
 			d.charts.Add(1)
-			fmt.Fprint(w, `{"feed":{"results":[
-{"id":"11","name":"Nouveau Podcast","artistName":"Une Autrice","artworkUrl100":"https://is1-ssl.mzstatic.com/a/100x100bb.png","genres":[{"name":"Histoire"}],"url":"https://podcasts.apple.com/fr/podcast/x/id11"},
-{"id":"12","name":"Pod","artistName":"Radio","genres":[{"name":"Actualités"}]}]}}`)
+			fmt.Fprintf(w, `{"feed":{"results":[
+{"id":"11","name":"Nouveau Podcast","artistName":"Une Autrice","artworkUrl100":"%s/cover.jpg","genres":[{"name":"Histoire"}],"url":"https://podcasts.apple.com/fr/podcast/x/id11"},
+{"id":"12","name":"Pod","artistName":"Radio","genres":[{"name":"Actualités"}]}]}}`, "http://"+r.Host)
 		case "/fr/rss/toppodcasts/limit=50/genre=1487/json":
 			d.charts.Add(1)
 			fmt.Fprint(w, `{"feed":{"entry":[{"im:name":{"label":"Nouveau Podcast"},"id":{"attributes":{"im:id":"11"}},"im:artist":{"label":"Une Autrice"},"category":{"attributes":{"label":"Histoire"}}}]}}`)
