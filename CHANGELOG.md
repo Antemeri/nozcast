@@ -8,6 +8,24 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [Unreleased]
+
+#### Added
+- **`make screens` opens every page in Chrome**, at the size of a small phone, of a phone and of a computer, in both languages. It fails when something is out of the screen, when the menu or the player is out of sight, when a text is squeezed or when the console reports an error. GitHub runs it on every change of the server and keeps the pictures for a week.
+
+#### Fixed
+- **The site fits in a phone:** the home page, the library, an episode, the inbox, the statistics and the bookmarks were wider than the screen, which pushed the bottom menu and the player out of sight. The home page was also a little too wide on a computer.
+- **The selected tab can be told from the others** in *Search*, *Statistics* and *System*.
+- **The home page announces as many episodes to sort as the inbox shows:** it counted the whole back catalogue.
+- **Errors of downloads and feeds are written in the language of the page.** The API still gives them in English.
+- The playback settings are saved with *Save*, no longer *Save the language*, and the welcome page no longer says that there can be only one account.
+- The wave of the small player is no longer cut into dots, and the *Continue listening* row lines up with the rest of the page on a computer.
+
+#### Changed
+- **Pages, lists of the API, feeds, styles and scripts are sent compressed (gzip):** 200 episodes take 10 KB instead of 106. Audio and pictures are sent as before.
+
+---
+
 ### [server-v0.13.0] — 2026-12-22
 
 #### Before updating
@@ -109,6 +127,14 @@ The server and the Android app are versioned independently in this repository (`
 ---
 
 ## Android App
+
+### [Unreleased]
+
+#### Fixed
+- **The tiles of the Library have icons:** they had the initials of French words in every language, such as *Tr* (*triage*) for the inbox.
+- **A long value no longer cuts the words of its name** in the settings, on a narrow screen or with a large font: it goes below.
+
+---
 
 ### [android-v0.5.0] — 2026-12-22
 
