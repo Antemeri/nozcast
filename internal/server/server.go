@@ -39,7 +39,7 @@ func NewHandler(version, publicURL string, routes Routes) (http.Handler, error) 
 	if err := protection.AddTrustedOrigin(origin(publicURL)); err != nil {
 		return nil, err
 	}
-	return protection.Handler(mux), nil
+	return compress(protection.Handler(mux)), nil
 }
 
 // origin keeps the scheme and the host of an address, already checked by the configuration.
