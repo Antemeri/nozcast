@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -39,6 +38,7 @@ import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.Chapter
 import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.player.PendingSeek
 import io.github.antemeri.nozcast.player.PlaybackService
 import io.github.antemeri.nozcast.player.toEpisodeUi
 import io.github.antemeri.nozcast.player.toMediaItem
@@ -127,7 +127,7 @@ class PlayerViewModel(private val context: Application, private val container: A
 
     private var controller: MediaController? = null
     private var playerListener: PlayerListener? = null
-    private var pendingSeek: Pair<Player, Player.Listener>? = null
+    private val pendingSeek = PendingSeek()
     private val connecting = Mutex()
 
     init {
@@ -164,7 +164,7 @@ class PlayerViewModel(private val context: Application, private val container: A
     }
 
     fun play(episode: EpisodeUi) = command { player ->
-        clearPendingSeek()
+        pendingSeek.cancel()
         if (player.currentMediaItem?.mediaId != episode.id.toString()) load(player, episode)
         Util.handlePlayButtonAction(player)
     }
@@ -179,7 +179,7 @@ class PlayerViewModel(private val context: Application, private val container: A
             val finished = player?.currentMediaItem == null || player.playbackState == Player.STATE_ENDED
             val episode = if (finished) container.finder.toResume() else null
             if (player == null || (finished && episode == null)) return@launch onDone(false)
-            clearPendingSeek()
+            pendingSeek.cancel()
             if (episode != null) load(player, episode)
             Util.handlePlayButtonAction(player)
             onDone(true)
@@ -195,42 +195,12 @@ class PlayerViewModel(private val context: Application, private val container: A
         }
     }
 
-    /**
-     * Lit l'épisode à partir de [seconds] (un chapitre, un passage de la transcription). Le service
-     * choisit lui-même la position de départ d'un épisode qu'il charge : on saute une fois qu'il est prêt.
-     */
+    /** Lit l'épisode à partir de [seconds] : un chapitre, un passage de la transcription. */
     fun playAt(episode: EpisodeUi, seconds: Int) = command { player ->
-        clearPendingSeek()
-        val target = seconds * 1000L
-        val wantedId = episode.id.toString()
-        if (player.currentMediaItem?.mediaId == wantedId) {
-            player.seekTo(target)
-        } else {
-            load(player, episode)
-            val listener = object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState != Player.STATE_READY) return
-                    if (player.currentMediaItem?.mediaId == wantedId) player.seekTo(target)
-                    clearPendingSeek()
-                }
-
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    if (mediaItem?.mediaId != wantedId) clearPendingSeek()
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    clearPendingSeek()
-                }
-            }
-            pendingSeek = player to listener
-            player.addListener(listener)
-        }
+        val loading = player.currentMediaItem?.mediaId != episode.id.toString()
+        if (loading) load(player, episode)
+        pendingSeek.seek(player, seconds * 1000L, loading)
         Util.handlePlayButtonAction(player)
-    }
-
-    private fun clearPendingSeek() {
-        pendingSeek?.let { (p, l) -> p.removeListener(l) }
-        pendingSeek = null
     }
 
     fun togglePlaying() = command { player ->
@@ -243,11 +213,12 @@ class PlayerViewModel(private val context: Application, private val container: A
     fun seekTo(positionMs: Long) {
         val duration = (state.value ?: return).episode.durationSeconds * 1000L
         command { player ->
-            if (player.currentMediaItem == null) {
+            val loading = player.currentMediaItem == null
+            if (loading) {
                 load(player, suggestion.value ?: return@command)
                 player.prepare()
             }
-            player.seekTo(seekTarget(positionMs, if (duration > 0) duration else player.duration))
+            pendingSeek.seek(player, seekTarget(positionMs, if (duration > 0) duration else player.duration), loading)
         }
     }
 
@@ -282,7 +253,7 @@ class PlayerViewModel(private val context: Application, private val container: A
     }
 
     override fun onCleared() {
-        clearPendingSeek()
+        pendingSeek.cancel()
         playerListener?.stop()
         playerListener = null
         controller?.release()
@@ -297,6 +268,7 @@ class PlayerViewModel(private val context: Application, private val container: A
         episode.withLocal(localProgress.value[episode.id]).positionSeconds * 1000L
 
     private fun currentPosition(): Long {
+        pendingSeek.targetMs?.let { return it }
         val player = controller
         if (player?.currentMediaItem != null) return player.currentPosition
         // Déjà la plus récente entre celle du téléphone et celle du serveur.
@@ -314,7 +286,7 @@ class PlayerViewModel(private val context: Application, private val container: A
         val future = MediaController.Builder(context, token)
             .setListener(object : MediaController.Listener {
                 override fun onDisconnected(controller: MediaController) {
-                    clearPendingSeek()
+                    pendingSeek.cancel()
                     playerListener?.stop()
                     playerListener = null
                     this@PlayerViewModel.controller = null
