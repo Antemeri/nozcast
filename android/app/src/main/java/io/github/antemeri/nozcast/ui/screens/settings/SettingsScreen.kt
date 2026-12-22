@@ -75,6 +75,7 @@ import io.github.antemeri.nozcast.ui.components.ActionButton
 import io.github.antemeri.nozcast.ui.components.ChoiceOption
 import io.github.antemeri.nozcast.ui.components.ChoiceRow
 import io.github.antemeri.nozcast.ui.components.ChoiceSheet
+import io.github.antemeri.nozcast.ui.components.NameAndValue
 import io.github.antemeri.nozcast.ui.components.OptionRow
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
@@ -293,17 +294,23 @@ private fun FactRow(label: Int, value: String, warning: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            stringResource(label), Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium, color = NozcastColors.TextSecondary,
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (warning) FontWeight.Bold else FontWeight.Medium,
-            color = if (warning) NozcastColors.TerracottaLight else MaterialTheme.colorScheme.onSurface,
+        NameAndValue(
+            Modifier.weight(1f).padding(vertical = 4.dp),
+            name = {
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.bodyMedium, color = NozcastColors.TextSecondary,
+                )
+            },
+            value = {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (warning) FontWeight.Bold else FontWeight.Medium,
+                    color = if (warning) NozcastColors.TerracottaLight else MaterialTheme.colorScheme.onSurface,
+                )
+            },
         )
     }
 }

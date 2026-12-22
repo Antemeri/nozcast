@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -91,18 +93,25 @@ fun CoverArt(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        // Les initiales font partie du dessin : leur taille ne suit pas la police du système.
-        val fontSize = with(LocalDensity.current) { tagSize.toSp() }
-        Text(
-            cover.tag,
-            Modifier.align(tagAlignment).padding(tagPadding),
-            color = cover.foreground,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = fontSize,
-                lineHeight = fontSize * 0.95f,
-                letterSpacing = if (tagSize > 30.dp) (-0.04).em else 0.em,
-            ),
-        )
+        if (cover.icon != null) {
+            Icon(
+                painterResource(cover.icon), contentDescription = null,
+                Modifier.align(tagAlignment).padding(tagPadding).size(tagSize * 1.25f), tint = cover.foreground,
+            )
+        } else {
+            // Les initiales font partie du dessin : leur taille ne suit pas la police du système.
+            val fontSize = with(LocalDensity.current) { tagSize.toSp() }
+            Text(
+                cover.tag,
+                Modifier.align(tagAlignment).padding(tagPadding),
+                color = cover.foreground,
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontSize = fontSize,
+                    lineHeight = fontSize * 0.95f,
+                    letterSpacing = if (tagSize > 30.dp) (-0.04).em else 0.em,
+                ),
+            )
+        }
         // La petite image, souvent déjà en cache, patiente sous la grande.
         listOfNotNull(cover.smallImage, cover.largeImage.takeIf { large }).forEach { image ->
             AsyncImage(

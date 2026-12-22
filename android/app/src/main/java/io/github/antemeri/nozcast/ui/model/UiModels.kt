@@ -1,5 +1,6 @@
 package io.github.antemeri.nozcast.ui.model
 
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
@@ -20,6 +21,8 @@ data class CoverStyle(
     val smallImage: String? = null,
     /** Image d'origine, pour les grandes pochettes. */
     val largeImage: String? = null,
+    /** Icône à la place des initiales : la tuile d'une page de l'appli, pas d'un podcast. */
+    @DrawableRes val icon: Int? = null,
 )
 
 /** Ce que « Plus de détails » montre d'un podcast, prêt à afficher. Les textes vides ne sont pas écrits. */

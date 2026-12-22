@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
@@ -130,32 +133,64 @@ fun ChoiceRow(title: Int, onClick: () -> Unit, value: String = "", subtitle: Int
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-            Text(
-                stringResource(title),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            if (subtitle != null) {
-                Text(
-                    stringResource(subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (value.isNotEmpty()) {
-            Text(
-                value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = NozcastColors.TextSecondary,
-            )
-        }
+        NameAndValue(
+            Modifier.weight(1f).padding(vertical = 4.dp),
+            name = {
+                Column {
+                    Text(
+                        stringResource(title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            stringResource(subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
+            value = {
+                if (value.isEmpty()) {
+                    Spacer(Modifier) // rien à lire pour TalkBack
+                } else {
+                    Text(value, style = MaterialTheme.typography.bodyMedium, color = NozcastColors.TextSecondary)
+                }
+            },
+        )
         // Décoratif : la ligne entière est déjà annoncée comme un bouton.
         Icon(
             painterResource(R.drawable.ic_chevron_right), contentDescription = null,
             Modifier.size(18.dp), tint = NozcastColors.TextTertiary,
         )
+    }
+}
+
+/**
+ * Un nom à gauche, sa valeur à droite. Le nom garde au moins les trois cinquièmes de la ligne, ou
+ * ce qu'il lui faut s'il est plus court. Si la valeur ne tient pas dans le reste, elle passe
+ * dessous : sinon elle couperait les mots du nom sur un écran étroit ou avec une grande police.
+ */
+@Composable
+fun NameAndValue(modifier: Modifier, name: @Composable () -> Unit, value: @Composable () -> Unit) {
+    Layout({ name(); value() }, modifier) { (nameBox, valueBox), constraints ->
+        val width = constraints.maxWidth
+        val gap = 12.dp.roundToPx()
+        val nameWidth = minOf(nameBox.maxIntrinsicWidth(Constraints.Infinity), width * 3 / 5)
+        val beside = nameWidth + gap + valueBox.maxIntrinsicWidth(Constraints.Infinity) <= width
+        val right = valueBox.measure(Constraints(maxWidth = width))
+        val left = nameBox.measure(Constraints(maxWidth = if (beside) width - gap - right.width else width))
+        val height = if (beside) maxOf(left.height, right.height) else left.height + right.height
+        layout(width, height) {
+            if (beside) {
+                left.placeRelative(0, (height - left.height) / 2)
+                right.placeRelative(width - right.width, (height - right.height) / 2)
+            } else {
+                left.placeRelative(0, 0)
+                right.placeRelative(0, left.height)
+            }
+        }
     }
 }
 

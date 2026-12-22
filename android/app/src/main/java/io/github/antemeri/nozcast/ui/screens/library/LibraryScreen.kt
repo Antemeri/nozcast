@@ -313,11 +313,11 @@ private fun LibraryRow(
     }
 }
 
-private val InboxCover = CoverStyle("Tr", Color(0xFF8A4630), Color(0xFFF6C2A3))
-private val FoldersCover = CoverStyle("Do", Color(0xFF2F463A), Color(0xFFB1DBC0))
-private val BookmarksCover = CoverStyle("Si", Color(0xFF6E5220), Color(0xFFF2CF85))
-private val PlaylistsCover = CoverStyle("Pl", Color(0xFF4A5530), Color(0xFFD7E2A8))
-private val HistoryCover = CoverStyle("Hi", Color(0xFF2F4148), Color(0xFFAFCFD8))
+private val InboxCover = CoverStyle("", Color(0xFF8A4630), Color(0xFFF6C2A3), icon = R.drawable.ic_inbox)
+private val FoldersCover = CoverStyle("", Color(0xFF2F463A), Color(0xFFB1DBC0), icon = R.drawable.ic_folder)
+private val BookmarksCover = CoverStyle("", Color(0xFF6E5220), Color(0xFFF2CF85), icon = R.drawable.ic_bookmark)
+private val PlaylistsCover = CoverStyle("", Color(0xFF4A5530), Color(0xFFD7E2A8), icon = R.drawable.ic_queue)
+private val HistoryCover = CoverStyle("", Color(0xFF2F4148), Color(0xFFAFCFD8), icon = R.drawable.ic_history)
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
