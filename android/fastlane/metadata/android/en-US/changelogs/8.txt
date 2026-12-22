@@ -1,0 +1,7 @@
+- Long-press the icon to resume, or to open the queue, the inbox or the search.
+- A quick settings tile plays and pauses.
+- Share a podcast page or website to Nozcast to add it.
+- "Play The Lighthouse Hour": by voice, on the phone and in the car. Android Auto can search too.
+- Shorter silences and boosted voices, only for the podcasts you choose.
+- A small step back when you resume after a pause.
+- Library, settings and bottom bar easier to read.

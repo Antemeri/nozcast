@@ -8,7 +8,10 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
-### [Unreleased]
+### [server-v0.14.0] — 2026-12-22
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.13.0 can be put back without a backup.
 
 #### Added
 - **The menu leads to every page:** the inbox, the playlists, the folders, the bookmarks, the history and the statistics had to be found from another page. On a phone, the bar at the bottom has *Home*, *Search*, *Library* and *Queue*, and its *Menu* button opens the rest.
@@ -135,7 +138,7 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Android App
 
-### [Unreleased]
+### [android-v0.6.0] — 2026-12-22
 
 #### Added
 - **Shortcuts on the icon:** a long press resumes the last episode, or opens the queue, the inbox or the search.
