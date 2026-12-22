@@ -13,7 +13,14 @@ import (
 	"github.com/Antemeri/nozcast/internal/store"
 )
 
-var backupFileName = regexp.MustCompile(`^nozcast-.*\.db$`)
+var (
+	backupFileName = regexp.MustCompile(`^nozcast-.*\.db$`)
+	// manualBackupName matches what TriggerBackup writes, and nothing else: only those files are ever removed here.
+	manualBackupName = regexp.MustCompile(`^nozcast-manual-\d{8}-\d{6}\.db$`)
+)
+
+// maxManualBackups is how many of the backups asked for by hand are kept.
+const maxManualBackups = 10
 
 // CheckState describes the running or latest on-demand download integrity check.
 type CheckState struct {
@@ -128,7 +135,27 @@ func (l *Library) TriggerBackup(ctx context.Context) (string, error) {
 		At: now, Category: store.ActivitySystem, Level: store.LevelInfo,
 		Event: "backup.manual", Summary: name,
 	})
-	return name, nil
+	return name, removeOldManualBackups(dir)
+}
+
+// removeOldManualBackups keeps the last ones. The date in the name sorts like the date itself.
+func removeOldManualBackups(dir string) error {
+	entries, err := os.ReadDir(dir) // sorted by name
+	if err != nil {
+		return err
+	}
+	var names []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && manualBackupName.MatchString(e.Name()) {
+			names = append(names, e.Name())
+		}
+	}
+	for _, name := range names[:max(len(names)-maxManualBackups, 0)] {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // IntegrityCheckState returns a snapshot of the running or latest integrity check.
@@ -146,16 +173,20 @@ func (l *Library) IntegrityCheckState() CheckState {
 // already running, and returns true if a new check started.
 func (l *Library) StartIntegrityCheck(parent context.Context) bool {
 	l.checkMu.Lock()
-	if l.checkState.Running {
+	if l.checkState.Running || l.closing.Err() != nil {
 		l.checkMu.Unlock()
 		return false
 	}
 	started := l.now()
 	l.checkState = CheckState{Running: true, StartedAt: started}
+	l.checks.Add(1)
 	l.checkMu.Unlock()
 
 	go func() {
-		ctx := context.WithoutCancel(parent)
+		defer l.checks.Done()
+		ctx, cancel := context.WithCancel(context.WithoutCancel(parent)) // it goes on after the request that asked for it
+		defer cancel()
+		defer context.AfterFunc(l.closing, cancel)()
 		checked, problems, err := CheckDownloads(ctx, l.DB, l.Files, func(done, total int) {
 			l.checkMu.Lock()
 			l.checkState.Checked, l.checkState.Total = done, total
@@ -171,6 +202,9 @@ func (l *Library) StartIntegrityCheck(parent context.Context) bool {
 			l.checkState.Err = err.Error()
 		}
 		l.checkMu.Unlock()
+		if ctx.Err() != nil {
+			return // the server is stopping: nothing was found out
+		}
 
 		level, summary := store.LevelInfo, fmt.Sprintf("%d files checked, all intact", checked)
 		if err != nil {

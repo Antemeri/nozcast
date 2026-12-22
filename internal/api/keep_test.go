@@ -72,6 +72,9 @@ func TestARuleThatWouldDeleteFilesNeedsTheAgreementOfTheCaller(t *testing.T) {
 	if msg, _ := got["error"].(string); msg == "" || !strings.Contains(msg, "3 audio files") || !strings.Contains(msg, "confirm_deletion") {
 		t.Errorf("error = %q, want how many files would go and how to agree", msg)
 	}
+	if got["would_delete_count"] != 3.0 || got["would_delete_bytes"] == nil {
+		t.Errorf("refusal = %v, want what would be deleted as numbers too", got)
+	}
 	if got := f.call("GET", "/podcasts/1", "", 200); got["keep_last"] != 0.0 {
 		t.Errorf("keep_last = %v, want nothing saved without the agreement", got["keep_last"])
 	}

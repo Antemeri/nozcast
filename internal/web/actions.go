@@ -149,7 +149,7 @@ func (w *web) unsubscribe(r *http.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return translator(r).T("msg.unsubscribed", p.Title), w.DB.Unsubscribe(r.Context(), p.ID)
+	return translator(r).T("msg.unsubscribed", p.Title), w.Unsubscribe(r.Context(), p.ID)
 }
 
 // downloadError explains why a download cannot be asked for.
@@ -225,7 +225,7 @@ func (w *web) markPlayed(r *http.Request) (string, error) {
 		return "", err
 	}
 	played := r.PostFormValue("ecoute") == "oui"
-	_, err = w.SaveProgress(r.Context(), store.Listening{EpisodeID: id, Played: played, UpdatedAt: time.Now()})
+	_, err = w.SaveProgress(r.Context(), store.Listening{EpisodeID: id, Played: played, Marked: true, UpdatedAt: time.Now()})
 	if played {
 		return translator(r).T("msg.marked_played"), err
 	}
@@ -342,7 +342,7 @@ func (w *web) saveSettings(r *http.Request) (string, error) {
 	if set.Mode == store.ModeAuto { // the rule that limits the copies only lives in the automatic mode
 		set.KeepLast, set.DeletePlayedOnly = p.KeepLast, p.DeletePlayedOnly
 	}
-	err = w.DB.UpdateSettings(r.Context(), p.ID, set)
+	err = w.UpdateSettings(r.Context(), p.ID, set)
 	if errors.Is(err, store.ErrInvalidSettings) {
 		return "", refused
 	}

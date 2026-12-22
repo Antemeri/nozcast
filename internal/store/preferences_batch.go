@@ -154,9 +154,10 @@ WHERE e.podcast_id = ?2
 	for _, t := range targets {
 		dur := float64(max(t.dur, 0))
 		if _, err := tx.ExecContext(ctx, `
-INSERT INTO listening (user_id, episode_id, position_seconds, duration_seconds, played, updated_at, revision)
-VALUES (?1, ?2, ?3, ?3, 1, ?4, (SELECT coalesce(max(revision), 0) + 1 FROM listening))
+INSERT INTO listening (user_id, episode_id, position_seconds, duration_seconds, played, updated_at, revision, marked)
+VALUES (?1, ?2, ?3, ?3, 1, ?4, (SELECT coalesce(max(revision), 0) + 1 FROM listening), 1)
 ON CONFLICT (user_id, episode_id) DO UPDATE SET
+    marked = CASE WHEN played THEN marked ELSE 1 END,
     played = 1,
     position_seconds = CASE WHEN duration_seconds > 0 THEN duration_seconds ELSE excluded.position_seconds END,
     updated_at = excluded.updated_at,
@@ -223,9 +224,10 @@ func (s *Store) BatchEpisodes(ctx context.Context, ids []int64, action string, n
 		case "mark_played":
 			d := float64(max(dur, 0))
 			if _, err := tx.ExecContext(ctx, `
-INSERT INTO listening (user_id, episode_id, position_seconds, duration_seconds, played, updated_at, revision)
-VALUES (?1, ?2, ?3, ?3, 1, ?4, (SELECT coalesce(max(revision), 0) + 1 FROM listening))
+INSERT INTO listening (user_id, episode_id, position_seconds, duration_seconds, played, updated_at, revision, marked)
+VALUES (?1, ?2, ?3, ?3, 1, ?4, (SELECT coalesce(max(revision), 0) + 1 FROM listening), 1)
 ON CONFLICT (user_id, episode_id) DO UPDATE SET
+    marked = CASE WHEN played THEN marked ELSE 1 END,
     played = 1,
     position_seconds = CASE WHEN duration_seconds > 0 THEN duration_seconds ELSE excluded.position_seconds END,
     updated_at = excluded.updated_at,

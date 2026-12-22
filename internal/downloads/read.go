@@ -17,7 +17,7 @@ import (
 type StoredPodcast struct {
 	Slug     string
 	Podcast  store.Podcast
-	Feed     []byte // last snapshot, nil when there is none
+	Feed     []byte // last snapshot that can be read, nil when there is none
 	Episodes []StoredEpisode
 }
 
@@ -54,8 +54,9 @@ func (a *Folder) Read() (podcasts []StoredPodcast, problems []error, err error) 
 		p := StoredPodcast{Slug: folder.Name(), Podcast: store.Podcast{
 			Title: meta.Title, FeedURL: meta.FeedURL, Description: meta.Description, Author: meta.Author,
 			Link: meta.Link, Language: meta.Language, ImageURL: meta.ImageURL,
+			Subscribed: meta.Follow == followSubscribed, Discovery: meta.Follow == followPreview, DownloadMode: meta.DownloadMode,
 		}}
-		if p.Feed, err = a.lastSnapshot(filepath.Join(p.Slug, "feed-snapshots")); err != nil {
+		if p.Feed, err = a.lastReadableSnapshot(filepath.Join(p.Slug, "feed-snapshots")); err != nil {
 			return nil, nil, err
 		}
 		years, err := a.readDir(p.Slug)

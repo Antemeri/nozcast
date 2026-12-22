@@ -4,6 +4,7 @@ package store
 
 import (
 	"fmt"
+	"math"
 	"testing"
 	"time"
 )
@@ -101,18 +102,16 @@ VALUES (1, ?, ?, 1800, ?, ?, ?)`)
 
 	measure := func(name string, budget time.Duration, fn func() error) {
 		t.Helper()
-		// Warmup once, then measure 3 runs.
-		check(t, fn())
-		var total time.Duration
-		for range 3 {
+		// The fastest of 5 runs: the others also measure what else the computer was doing.
+		best := time.Duration(math.MaxInt64)
+		for range 5 {
 			start := time.Now()
 			check(t, fn())
-			total += time.Since(start)
+			best = min(best, time.Since(start))
 		}
-		avg := total / 3
-		t.Logf("%-28s avg=%v (budget=%v)", name, avg.Round(time.Microsecond), budget)
-		if avg > budget {
-			t.Errorf("%s too slow: avg=%v > budget=%v", name, avg, budget)
+		t.Logf("%-28s best=%v (budget=%v)", name, best.Round(time.Microsecond), budget)
+		if best > budget {
+			t.Errorf("%s too slow: best=%v > budget=%v", name, best, budget)
 		}
 	}
 

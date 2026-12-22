@@ -670,3 +670,33 @@ func TestMembersReadChaptersToo(t *testing.T) {
 	f.user = f.member
 	f.call("GET", f.path("/episodes/%d/chapters", f.ep), "", 404) // not 403: it is part of listening
 }
+
+func TestMarkingAsPlayedThroughTheAPIIsNotListening(t *testing.T) {
+	f := newFixture(t)
+	path := f.path("/episodes/%d/progress", f.ep)
+	f.call("PUT", path, `{"played":true,"position_seconds":1800,"duration_seconds":1800,"marked":true}`, 200)
+	if e := f.call("GET", f.path("/episodes/%d", f.ep), "", 200); e["listening"] != "played" {
+		t.Errorf("listening = %v, want played", e["listening"])
+	}
+	if got := f.call("GET", "/episodes?listening=played&order=listened", "", 200); got["total"] != 0.0 {
+		t.Errorf("history = %v, want nothing", got["total"])
+	}
+	if got := f.call("GET", "/stats", "", 200); got["episodes_finished"] != 0.0 || got["listened_seconds"] != 0.0 {
+		t.Errorf("stats = %v", got)
+	}
+}
+
+// The reason holds the path of the downloads folder on the server.
+func TestOnlyAnAdministratorSeesWhyTheDownloadsFolderFails(t *testing.T) {
+	f := newFixture(t)
+	if err := os.RemoveAll(f.lib.Files.Path("")); err != nil {
+		t.Fatal(err)
+	}
+	if s := f.call("GET", "/status", "", 200); !strings.Contains(s["downloads_error"].(string), f.lib.Files.Path("")) {
+		t.Errorf("administrator: %v", s["downloads_error"])
+	}
+	f.user = f.member
+	if s := f.call("GET", "/status", "", 200); s["downloads_error"] != "the downloads folder is unavailable" {
+		t.Errorf("member: %v", s["downloads_error"])
+	}
+}

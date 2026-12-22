@@ -180,6 +180,7 @@ func (d *Downloader) RunOnce(ctx context.Context) (int, error) {
 type podcast struct {
 	slug     string
 	imageURL string
+	err      error // why its folder cannot be used: its downloads fail, those of the other podcasts go on
 }
 
 // preparePodcast creates the folder of a podcast, with its metadata and cover.
@@ -193,12 +194,15 @@ func (d *Downloader) preparePodcast(ctx context.Context, id int64) (podcast, err
 		return podcast{}, err
 	}
 	if err := d.files.WritePodcast(slug, p); err != nil {
-		return podcast{}, err
+		if down := d.files.CheckWritable(); down != nil {
+			return podcast{}, down
+		}
+		return podcast{slug: slug, err: err}, nil
 	}
 	if _, err := d.saveImage(ctx, filepath.Join(slug, "cover"), p.ImageURL); err != nil {
 		d.log.Warn("podcast cover not saved", "podcast", slug, "error", err)
 	}
-	return podcast{slug, p.ImageURL}, nil
+	return podcast{slug: slug, imageURL: p.ImageURL}, nil
 }
 
 // handle downloads one episode and records the outcome. It only returns the
@@ -277,6 +281,9 @@ func (d *Downloader) extractEmbeddedChapters(ctx context.Context, dl store.Downl
 // download brings the files of an episode into the downloads folder and fills dl. Files
 // that are already there are kept as they are.
 func (d *Downloader) download(ctx context.Context, dl *store.Download, p podcast) error {
+	if p.err != nil {
+		return p.err
+	}
 	e := dl.Episode
 	if dl.BasePath == "" {
 		base, err := d.files.Reserve(p.slug, e)

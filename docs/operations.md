@@ -95,7 +95,7 @@ To stop deleting, set the variable back to `false` (or choose "Keep everything" 
 
 The downloads folder is self-sufficient: audio, metadata and copies of the feeds are in its subfolders. The accounts, the listening positions, the queue, the tokens and the podcasts without files are only in the database.
 
-**Automatic backup.** Nozcast copies the database once a day, while the server runs, into `NOZCAST_DATA_DIR/backups/` (`nozcast-YYYY-MM-DD.db`). It does so at startup if there is no copy of the day yet, then whenever the date changes. It keeps the `NOZCAST_BACKUP_KEEP` most recent ones (7 by default) and removes the oldest. Only files with that name are removed, never another file of the folder, and never audio. `NOZCAST_BACKUP_KEEP=0` turns the automatic backup off. The copies are on the same disk as the database: they protect against a mistake or a failed migration, not against the loss of the disk.
+**Automatic backup.** Nozcast copies the database once a day, while the server runs, into `NOZCAST_DATA_DIR/backups/` (`nozcast-YYYY-MM-DD.db`). It does so at startup if there is no copy of the day yet, then whenever the date changes. It keeps the `NOZCAST_BACKUP_KEEP` most recent ones (7 by default) and removes the oldest. Only files with that name are removed, never another file of the folder, and never audio. The backups asked for on the **System** page (`nozcast-manual-<date>-<time>.db`) are counted apart: the last 10 are kept, and an older one is removed when a new one is made. To keep one for good, copy or rename it. `NOZCAST_BACKUP_KEEP=0` turns the automatic backup off. The copies are on the same disk as the database: they protect against a mistake or a failed migration, not against the loss of the disk.
 
 **Backup on demand**, for instance before an update:
 
@@ -121,6 +121,8 @@ docker compose run --rm nozcast rebuild
 
 Then create the account again. The addresses of the local feeds will have changed: subscribe again in your podcast app.
 
+Each podcast comes back the way it was followed: subscribed or not, and with its download mode, which are written in its `podcast.json`. A folder that does not say so (written by a version before 0.13.0 and never seen by a later one) comes back unsubscribed, so that nothing is downloaded by mistake. The other settings of a podcast (check interval, "keep the N most recent" rule, groups) go back to their default.
+
 ## Checking the downloads
 
 Reads every audio file again and compares its fingerprint with the one of the download. Nothing is modified. Run it once a month, for instance:
@@ -131,7 +133,7 @@ docker compose exec -T nozcast /nozcast check
 
 ## Updating
 
-1. Back up the database: migrations are applied at startup and cannot be undone (migration 0015 adds playlists, 0016 the rule that limits the copies of a podcast, 0017 SQLite FTS5 full-text search, 0018 listening statistics and activity log).
+1. Back up the database: migrations are applied at startup and cannot be undone. The [changelog](../CHANGELOG.md) names the ones of each version.
 2. Change `NOZCAST_VERSION` in `.env`.
 3. With the published image (`NOZCAST_IMAGE` in `.env`): `docker compose pull && docker compose up -d --no-build`. Built from the source: `docker compose up -d --build`.
 

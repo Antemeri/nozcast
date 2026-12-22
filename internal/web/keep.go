@@ -64,7 +64,7 @@ func (w *web) saveKeep(rw http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	err = w.DB.UpdateSettings(r.Context(), p.ID, store.Settings{
+	err = w.UpdateSettings(r.Context(), p.ID, store.Settings{
 		Mode: p.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEvery: p.CheckEvery, KeepLast: keep, DeletePlayedOnly: playedOnly,
 	})
 	back(translator(r).T("msg.keep_saved"), err)

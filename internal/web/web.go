@@ -256,7 +256,7 @@ func (w *web) explain(r *http.Request, err error) (status int, text string) {
 		return http.StatusBadRequest, tr.T("err.last_admin")
 	case errors.Is(err, store.ErrUserNotFound):
 		return http.StatusNotFound, tr.T("err.not_found")
-	case errors.Is(err, errNotFound), errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrFolderNotFound):
+	case errors.Is(err, errNotFound), errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrFolderNotFound), errors.Is(err, store.ErrBookmarkNotFound):
 		return http.StatusNotFound, tr.T("err.not_found")
 	case errors.Is(err, store.ErrPlaylistName):
 		return http.StatusBadRequest, tr.T("err.playlist_name", store.MaxPlaylistName)

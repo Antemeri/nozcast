@@ -507,3 +507,33 @@ func TestAudioExtension(t *testing.T) {
 		}
 	}
 }
+
+func TestAFolderThatCannotBeWrittenDoesNotStopTheOtherPodcasts(t *testing.T) {
+	f := newFixture(t, 1)
+	saved, err := f.db.SavePodcast(t.Context(), store.Podcast{FeedURL: "https://x.example/bad", Title: "Bad"},
+		[]store.Episode{{Identity: "b", Title: "B", PublishedAt: start, EnclosureURL: f.host.URL + "/1.mp3", EnclosureType: "audio/mpeg"}}, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Stands for a folder owned by somebody else: the tests may run as root, who ignores permissions.
+	if err := os.WriteFile(filepath.Join(f.root, "bad"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.queue(saved.AddedIDs...)
+	if n, err := f.d.RunOnce(t.Context()); n != 2 || err != nil {
+		t.Errorf("RunOnce() = %d, %v, want the two downloads handled", n, err)
+	}
+	ds, err := f.db.ListDownloads(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range ds {
+		want := store.Download{Status: store.DownloadDone}
+		if d.Episode.PodcastID == saved.PodcastID {
+			want = store.Download{Status: store.DownloadPending, Attempts: 1}
+		}
+		if d.Status != want.Status || d.Attempts != want.Attempts || (d.LastError == "") != (want.Attempts == 0) {
+			t.Errorf("%s: %s after %d failures (%q), want %s after %d", d.Episode.Title, d.Status, d.Attempts, d.LastError, want.Status, want.Attempts)
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -85,6 +86,17 @@ func (a *Folder) Check() error {
 	return err
 }
 
+// CheckWritable tells why nothing can be written in the downloads folder: a full disk, one mounted read-only, the
+// folder of another user. It returns nil when a file can be made there.
+func (a *Folder) CheckWritable() error {
+	f, err := os.CreateTemp(a.root, ".nozcast-write-test-*")
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString("test")
+	return errors.Join(err, f.Close(), os.Remove(f.Name()))
+}
+
 // Path returns the path of a file of the downloads folder, usable from the working directory.
 func (a *Folder) Path(rel string) string { return filepath.Join(a.root, rel) }
 
@@ -96,6 +108,26 @@ type podcastFile struct {
 	Link        string `json:"link,omitempty"`
 	Language    string `json:"language,omitempty"`
 	ImageURL    string `json:"image_url,omitempty"`
+	// Follow and DownloadMode are what the owner chose, for a database rebuilt from this folder.
+	Follow       string             `json:"follow,omitempty"` // empty in the files of the first versions
+	DownloadMode store.DownloadMode `json:"download_mode,omitempty"`
+}
+
+// The values of podcastFile.Follow.
+const (
+	followSubscribed   = "subscribed"
+	followUnsubscribed = "unsubscribed"
+	followPreview      = "preview"
+)
+
+func followOf(p store.Podcast) string {
+	switch {
+	case p.Discovery:
+		return followPreview
+	case p.Subscribed:
+		return followSubscribed
+	}
+	return followUnsubscribed
 }
 
 type episodeFile struct {
@@ -130,6 +162,7 @@ func (a *Folder) WritePodcast(slug string, p store.Podcast) error {
 	return a.writeJSON(filepath.Join(slug, "podcast.json"), podcastFile{
 		Title: p.Title, FeedURL: p.FeedURL, Description: p.Description, Author: p.Author,
 		Link: p.Link, Language: p.Language, ImageURL: p.ImageURL,
+		Follow: followOf(p), DownloadMode: p.DownloadMode,
 	})
 }
 
@@ -178,30 +211,57 @@ func (a *Folder) SaveSnapshot(slug string, feed []byte, now time.Time) (saved bo
 // lastSnapshot returns the content of the newest snapshot, or nil when there is
 // none. A damaged snapshot counts as none, so that a new one is taken.
 func (a *Folder) lastSnapshot(dir string) ([]byte, error) {
-	entries, err := a.readDir(dir) // sorted by name, hence by date
-	if err != nil {
-		return nil, err
-	}
-	for _, entry := range slices.Backward(entries) {
-		if !strings.HasSuffix(entry.Name(), snapshotSuffix) {
-			continue
-		}
-		f, err := os.Open(a.Path(filepath.Join(dir, entry.Name())))
-		if err != nil {
-			return nil, err
-		}
-		defer f.Close()
-		zr, err := gzip.NewReader(f)
-		if err != nil {
-			return nil, nil
-		}
-		feed, err := io.ReadAll(zr)
-		if err != nil {
-			return nil, nil
-		}
-		return feed, nil
+	for feed, err := range a.snapshots(dir) {
+		return feed, err
 	}
 	return nil, nil
+}
+
+// lastReadableSnapshot returns the content of the newest snapshot that is not damaged, or nil when there is none.
+func (a *Folder) lastReadableSnapshot(dir string) ([]byte, error) {
+	for feed, err := range a.snapshots(dir) {
+		if feed != nil || err != nil {
+			return feed, err
+		}
+	}
+	return nil, nil
+}
+
+// snapshots goes through the snapshots of a podcast, the newest first. A damaged one is nil.
+func (a *Folder) snapshots(dir string) iter.Seq2[[]byte, error] {
+	return func(yield func([]byte, error) bool) {
+		entries, err := a.readDir(dir) // sorted by name, hence by date
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		for _, entry := range slices.Backward(entries) {
+			if !strings.HasSuffix(entry.Name(), snapshotSuffix) {
+				continue
+			}
+			packed, err := os.ReadFile(a.Path(filepath.Join(dir, entry.Name())))
+			if err != nil {
+				yield(nil, err)
+				return
+			}
+			if !yield(unpack(packed), nil) {
+				return
+			}
+		}
+	}
+}
+
+// unpack returns nil for a damaged snapshot.
+func unpack(packed []byte) []byte {
+	zr, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		return nil
+	}
+	feed, err := io.ReadAll(zr)
+	if err != nil {
+		return nil
+	}
+	return feed
 }
 
 // Reserve chooses the base path of an episode (its files without extension) and
