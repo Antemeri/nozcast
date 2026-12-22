@@ -44,7 +44,7 @@
     <string name="action_search_episodes">Search episodes</string>
     <string name="action_collapse_player">Collapse player</string>
     <string name="action_open_player">Open player</string>
-    <string name="action_speed">Playback speed: %1$s</string>
+    <string name="action_speed">Speed and sound: %1$s</string>
     <string name="action_skip_back">Back %1$d seconds</string>
     <string name="action_skip_forward">Forward %1$d seconds</string>
     <string name="playback_progress">Playback progress</string>
@@ -532,11 +532,15 @@
     <string name="settings_module_history_hint">Show in-progress and finished history</string>
 
     <!-- Playback speed picker -->
-    <string name="speed_sheet_title">Playback speed</string>
+    <string name="speed_sheet_title">Speed and sound</string>
     <string name="speed_sheet_podcast">Saved for %1$s</string>
     <string name="speed_decrease">Decrease by 0.1×</string>
     <string name="speed_increase">Increase by 0.1×</string>
     <string name="speed_reset">Reset to 1×</string>
+    <string name="sound_trim_silence">Shorten silences</string>
+    <string name="sound_trim_silence_hint">Trims the gaps between sentences</string>
+    <string name="sound_boost_voice">Boost voices</string>
+    <string name="sound_boost_voice_hint">Lifts voices that are too quiet</string>
 
     <!-- Inbox time window -->
     <string name="settings_inbox_window">Inbox time window</string>

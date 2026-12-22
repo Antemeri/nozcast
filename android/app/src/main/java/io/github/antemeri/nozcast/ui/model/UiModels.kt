@@ -3,6 +3,7 @@ package io.github.antemeri.nozcast.ui.model
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import io.github.antemeri.nozcast.settings.Sound
 
 // Ce que les écrans affichent. Ils ne connaissent ni le serveur ni le lecteur audio :
 // on peut donc les dessiner avec de fausses données, et brancher les vraies plus tard.
@@ -166,6 +167,7 @@ data class PlayerUiState(
     /** Le son sort vraiment : la barre ondule. */
     val moving: Boolean = playing,
     val speed: Float,
+    val sound: Sound = Sound(),
     val upNext: List<EpisodeUi> = emptyList(),
     val status: PlayerStatus = PlayerStatus.Ok,
     /** Durées des boutons de saut, d'après les réglages. */

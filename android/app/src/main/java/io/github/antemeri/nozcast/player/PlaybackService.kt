@@ -1,6 +1,7 @@
 package io.github.antemeri.nozcast.player
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.annotation.OptIn
@@ -10,13 +11,16 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.CacheBitmapLoader
@@ -54,6 +58,7 @@ import io.github.antemeri.nozcast.data.repository.AudioFiles
 import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ServerConnection
+import io.github.antemeri.nozcast.settings.soundOf
 import io.github.antemeri.nozcast.widget.NozcastWidgetProvider
 
 /**
@@ -73,6 +78,7 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var player: ExoPlayer
     private var recorder: ProgressRecorder? = null
     private var session: MediaLibrarySession? = null
+    private val voice = VoiceBoost()
 
     /** File d'attente, tenue à jour par la base du téléphone. */
     private var queue = emptyList<QueueItem>()
@@ -154,7 +160,7 @@ class PlaybackService : MediaLibraryService() {
     )
 
     /**
-     * Suit les réglages sans jamais toucher à la lecture en cours : les sauts de l'ExoPlayer et les boutons
+     * Suit les réglages sans jamais couper la lecture en cours : le son, les sauts de l'ExoPlayer et les boutons
      * de la notification changent à chaud, et l'enchaînement est simplement recalculé.
      */
     private suspend fun followSettings() {
@@ -167,6 +173,7 @@ class PlaybackService : MediaLibraryService() {
                 session?.setMediaButtonPreferences(skipButtons(back, fwd))
             }
         }
+        scope.launch { settings.collect(::applySound) }
         // Coupé : plus rien après l'épisode en cours. Rallumé : la suite est replacée.
         settings.map { it.autoAdvance }.distinctUntilChanged().collect { lineUpNext() }
     }
@@ -177,7 +184,18 @@ class PlaybackService : MediaLibraryService() {
         val source = ResolvingDataSource.Factory(
             DefaultDataSource.Factory(this, http), LocalAudio(container.audioFiles),
         )
-        return ExoPlayer.Builder(this)
+        // Le lecteur habituel, avec le renfort des voix devant la coupe des silences et la vitesse.
+        val renderers = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean) =
+                DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioProcessorChain(
+                        DefaultAudioSink.DefaultAudioProcessorChain(arrayOf(voice), silenceCut(), SonicAudioProcessor())
+                    )
+                    .build()
+        }
+        return ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(source, extractors)
                     .setLoadErrorHandlingPolicy(PatientRetryPolicy())
@@ -441,6 +459,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val last = mediaItem?.toLastEpisode() ?: return
             applySpeed(mediaItem.speed)
+            container.appSettings.state.value?.let(::applySound)
             container.mainScope.launch { container.lastEpisodes.put(last) }
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 if (mediaItem.startMs > 0) player.seekTo(mediaItem.startMs)
@@ -481,6 +500,14 @@ class PlaybackService : MediaLibraryService() {
         if (player.playbackParameters.speed == speed) return // aucun écho à attendre
         appliedSpeed = speed
         player.setPlaybackSpeed(speed)
+    }
+
+    /** Son choisi pour le podcast en cours. */
+    private fun applySound(settings: AppSettings) {
+        val item = player.currentMediaItem ?: return
+        val sound = settings.soundOf(item.server, item.podcastId)
+        player.skipSilenceEnabled = sound.trimSilence
+        voice.enabled = sound.boostVoice
     }
 
     /** Un appui sur la notification ouvre l'appli sur le lecteur. */

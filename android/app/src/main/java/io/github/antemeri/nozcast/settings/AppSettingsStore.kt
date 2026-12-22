@@ -25,6 +25,8 @@ data class AppSettings(
     val skipForwardSeconds: Int = 30,
     /** Vitesse des podcasts dont la vitesse n'a jamais été choisie. */
     val defaultSpeed: Float = 1f,
+    /** Son choisi podcast par podcast, voir [soundOf]. Aucun réglage ne le change pour tous à la fois. */
+    val podcastSounds: Map<String, Sound> = emptyMap(),
     /** Passer à l'épisode suivant de la file à la fin de chaque épisode. */
     val autoAdvance: Boolean = true,
     /** Reculer un peu quand l'écoute reprend après une longue pause. */
@@ -70,6 +72,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             it[SKIP_BACK] = new.skipBackSeconds
             it[SKIP_FORWARD] = new.skipForwardSeconds
             it[SPEED] = new.defaultSpeed
+            it[PODCAST_SOUNDS] = writeSounds(new.podcastSounds)
             it[AUTO_ADVANCE] = new.autoAdvance
             it[REWIND_ON_RESUME] = new.rewindOnResume
             it[WIFI_ONLY] = new.wifiOnly
@@ -93,6 +96,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             skipBackSeconds = saved[SKIP_BACK] ?: default.skipBackSeconds,
             skipForwardSeconds = saved[SKIP_FORWARD] ?: default.skipForwardSeconds,
             defaultSpeed = saved[SPEED] ?: default.defaultSpeed,
+            podcastSounds = readSounds(saved[PODCAST_SOUNDS]),
             autoAdvance = saved[AUTO_ADVANCE] ?: default.autoAdvance,
             rewindOnResume = saved[REWIND_ON_RESUME] ?: default.rewindOnResume,
             wifiOnly = saved[WIFI_ONLY] ?: default.wifiOnly,
@@ -114,6 +118,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
         val SKIP_BACK = intPreferencesKey("skip_back")
         val SKIP_FORWARD = intPreferencesKey("skip_forward")
         val SPEED = floatPreferencesKey("default_speed")
+        val PODCAST_SOUNDS = stringPreferencesKey("podcast_sounds")
         val AUTO_ADVANCE = booleanPreferencesKey("auto_advance")
         val REWIND_ON_RESUME = booleanPreferencesKey("rewind_on_resume")
         val WIFI_ONLY = booleanPreferencesKey("wifi_only")

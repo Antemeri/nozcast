@@ -96,9 +96,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.api.Chapter
+import io.github.antemeri.nozcast.settings.Sound
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
@@ -593,7 +593,7 @@ private fun Controls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        SpeedButton(state.speed, onOpenSpeed)
+        SpeedButton(state.speed, changed = state.speed != 1f || state.sound != Sound(), onOpenSpeed)
         SkipButton(
             R.drawable.ic_skip_back, state.skipBackSeconds,
             stringResource(R.string.action_skip_back, state.skipBackSeconds),
@@ -688,18 +688,18 @@ private fun AnimatedPlayPauseButton(
     }
 }
 
+/** @param changed la vitesse ou le son de ce podcast ne sont pas ceux d'origine. */
 @Composable
-private fun SpeedButton(speed: Float, onClick: () -> Unit) {
+private fun SpeedButton(speed: Float, changed: Boolean, onClick: () -> Unit) {
     val text = speedText(speed)
     val description = stringResource(R.string.action_speed, text)
-    val active = abs(speed - 1.0f) > 0.01f
     val bg by animateColorAsState(
-        if (active) NozcastColors.Terracotta.copy(alpha = 0.22f) else Color.Transparent,
+        if (changed) NozcastColors.Terracotta.copy(alpha = 0.22f) else Color.Transparent,
         tween(180),
         label = "speedButtonBg",
     )
     val fg by animateColorAsState(
-        if (active) NozcastColors.TerracottaLight else NozcastColors.Text,
+        if (changed) NozcastColors.TerracottaLight else NozcastColors.Text,
         tween(180),
         label = "speedButtonFg",
     )

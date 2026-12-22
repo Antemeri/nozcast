@@ -548,8 +548,10 @@ fun NozcastApp(
             player?.let { current ->
                 SpeedSheet(
                     speed = current.speed,
+                    sound = current.sound,
                     podcastTitle = current.episode.podcastTitle,
                     onSelectSpeed = playerViewModel::setSpeed,
+                    onChangeSound = playerViewModel::changeSound,
                     onDismiss = { speedOpen = false },
                 )
             }

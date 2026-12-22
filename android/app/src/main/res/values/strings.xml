@@ -46,7 +46,7 @@
     <string name="action_search_episodes">Rechercher dans les épisodes</string>
     <string name="action_collapse_player">Réduire le lecteur</string>
     <string name="action_open_player">Ouvrir le lecteur</string>
-    <string name="action_speed">Vitesse de lecture : %1$s</string>
+    <string name="action_speed">Vitesse et son : %1$s</string>
     <string name="action_skip_back">Reculer de %1$d secondes</string>
     <string name="action_skip_forward">Avancer de %1$d secondes</string>
     <string name="playback_progress">Progression de la lecture</string>
@@ -534,11 +534,15 @@
     <string name="settings_module_history_hint">Afficher l\'historique des épisodes en cours et terminés</string>
 
     <!-- Sélecteur de vitesse -->
-    <string name="speed_sheet_title">Vitesse de lecture</string>
-    <string name="speed_sheet_podcast">Enregistrée pour %1$s</string>
+    <string name="speed_sheet_title">Vitesse et son</string>
+    <string name="speed_sheet_podcast">Enregistrés pour %1$s</string>
     <string name="speed_decrease">Ralentir de 0,1×</string>
     <string name="speed_increase">Accélérer de 0,1×</string>
     <string name="speed_reset">Rétablir à 1×</string>
+    <string name="sound_trim_silence">Raccourcir les silences</string>
+    <string name="sound_trim_silence_hint">Coupe les blancs entre les phrases</string>
+    <string name="sound_boost_voice">Renforcer les voix</string>
+    <string name="sound_boost_voice_hint">Remonte les voix trop basses</string>
 
     <!-- Fenêtre récente de la boîte de réception -->
     <string name="settings_inbox_window">Période de la boîte de réception</string>
