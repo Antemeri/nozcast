@@ -18,7 +18,7 @@
       {{if and $e.CanDownload (or (eq $e.State "missing") (eq $e.State "failed"))}}<form method="post" action="/episodes/{{$e.Episode.ID}}/telecharger" hx-swap="outerHTML show:none"><button class="button{{if not $e.Playable}} primary{{end}}">{{icon "download"}}{{if eq $e.State "failed"}}{{t "episode.retry_download"}}{{else}}{{t "episode.download"}}{{end}}</button></form>{{end}}
     </div>
     {{if and $e.Playable (ne $e.State "downloaded")}}<p class="hint stream-note">{{icon "stream"}}<span>{{if or (eq $e.State "pending") (eq $e.State "downloading")}}{{t "episode.stream_waiting"}}{{else}}{{t "episode.stream_note"}}{{end}}</span></p>{{end}}
-    {{if and $e.LastError (ne $e.State "downloaded")}}<p class="form-error">{{$e.LastError}}</p>{{end}}
+    {{if and $e.LastError (ne $e.State "downloaded")}}<p class="form-error">{{capital (reason $e.LastError)}}</p>{{end}}
   </div>
 </header>
 {{if $d.Chapters.Announced}}{{if or (not $d.Chapters.Asked) $d.Chapters.Failed $d.Chapters.List}}<section id="chapters" class="chapters" aria-labelledby="chapters-title"{{if not $d.Chapters.Asked}} hx-get="/episodes/{{$e.Episode.ID}}?chapitres=1" hx-trigger="load" hx-target="this" hx-select="#chapters" hx-swap="outerHTML" hx-push-url="false" aria-busy="true"{{end}}>
@@ -55,5 +55,5 @@
 {{if eq $e.State "downloaded"}}<section class="proof"><h2>{{icon "check"}}{{t "episode.copy"}}</h2><dl>
   <div><dt>{{t "episode.copy.size"}}</dt><dd>{{size $e.Size}}</dd></div><div><dt>{{t "episode.copy.downloaded"}}</dt><dd>{{moment $e.CompletedAt}}</dd></div>
   <div class="wide"><dt>{{t "episode.copy.file"}}</dt><dd><code>{{$e.AudioPath}}</code></dd></div></dl>
-  {{with $e.LastError}}<p class="hint">{{.}}</p>{{end}}</section>{{end}}
+  {{with $e.LastError}}<p class="hint">{{capital (reason .)}}</p>{{end}}</section>{{end}}
 {{end}}

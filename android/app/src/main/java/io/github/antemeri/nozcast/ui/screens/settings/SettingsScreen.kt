@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -38,10 +36,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +75,7 @@ import io.github.antemeri.nozcast.ui.components.ActionButton
 import io.github.antemeri.nozcast.ui.components.ChoiceOption
 import io.github.antemeri.nozcast.ui.components.ChoiceRow
 import io.github.antemeri.nozcast.ui.components.ChoiceSheet
+import io.github.antemeri.nozcast.ui.components.NameAndValue
 import io.github.antemeri.nozcast.ui.components.OptionRow
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
@@ -91,6 +92,7 @@ import io.github.antemeri.nozcast.ui.model.TimerUiState
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 import io.github.antemeri.nozcast.ui.theme.PinchedCorner
+import kotlinx.coroutines.flow.first
 
 /** Tout ce que l'écran peut demander. Les valeurs par défaut (ne rien faire) servent aux aperçus. */
 class SettingsActions(
@@ -117,6 +119,7 @@ private enum class Choice { SkipBack, SkipForward, Speed, AutoComplete, TimerDur
 
 private val SPEED_CHOICES = listOf(0.8f, 1f, 1.2f, 1.5f, 1.8f, 2f, 2.5f, 3f)
 
+/** D'abord ce qu'on règle souvent. Le serveur est en bas, et passe en tête quand il a besoin de la personne. */
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
@@ -129,9 +132,23 @@ fun SettingsScreen(
     actions: SettingsActions,
     autoCompletePercent: Int = AccountRepository.DEFAULT_AUTO_COMPLETE,
 ) {
+    // Le temps de lire les réglages, rien : une section montrée trop tôt changerait aussitôt de place.
+    if (!state.loaded) return
     val scroll = rememberScrollState()
     // rememberSaveable : le panneau ouvert survit à une rotation.
     var choice by rememberSaveable { mutableStateOf<Choice?>(null) }
+    // Une fois en tête, il y reste jusqu'à ce qu'on quitte l'écran : la carte « Connecté » ne disparaît
+    // pas sous les yeux de la personne qui vient de se connecter.
+    var serverOnTop by rememberSaveable { mutableStateOf(state.serverFirst) }
+    LaunchedEffect(state.serverFirst) {
+        if (state.serverFirst) {
+            // Plus bas dans la page, son arrivée décalerait ce qu'on est en train de toucher.
+            snapshotFlow { scroll.value }.first { it == 0 }
+            serverOnTop = true
+        }
+    }
+    val details = state.details
+    val statusOnTop = serverOnTop && details?.problem != null
     Box(Modifier.fillMaxSize().imePadding()) {
         Column(
             Modifier
@@ -143,20 +160,30 @@ fun SettingsScreen(
                 .padding(horizontal = 18.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            // Décoratif : le titre qui suit suffit à TalkBack.
-            Image(
-                painterResource(R.drawable.logo_nozcast), contentDescription = null,
-                Modifier.align(Alignment.CenterHorizontally).size(72.dp),
-            )
-            Text(
-                stringResource(R.string.tab_settings),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            ServerSection(state, token, actions)
-            val details = (state.check as? ServerCheck.Ok)?.details
-            if (details != null && !state.showForm) ServerStatusSection(details)
-            if (state.host != null && !state.showForm) {
+            // Un seul bloc : l'écart sous le titre s'ouvre avec la section au lieu de surgir d'un coup.
+            Column {
+                Text(
+                    stringResource(R.string.tab_settings),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                AnimatedVisibility(
+                    visible = serverOnTop,
+                    enter = expandVertically(tween(250)) + fadeIn(tween(250)),
+                ) {
+                    Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        ServerSection(state, token, actions)
+                        if (details != null && statusOnTop) ServerStatusSection(details)
+                    }
+                }
+            }
+            PlaybackSection(app, autoCompletePercent, showAutoComplete = state.host != null, actions, onChoose = { choice = it })
+            TimerSection(timer, actions, onChoose = { choice = it })
+            DownloadsSection(app, phoneEpisodes, phoneBytes, actions)
+            ModulesSection(app, actions, onChoose = { choice = it })
+            AppearanceSection(app, actions, onChoose = { choice = it })
+            // Là aussi pendant « Modifier » : la retirer ferait monter le formulaire qui s'ouvre dessous.
+            if (state.host != null) {
                 Section(R.string.stats_title) {
                     ChoiceRow(
                         title = R.string.stats_open,
@@ -166,11 +193,8 @@ fun SettingsScreen(
                     )
                 }
             }
-            PlaybackSection(app, autoCompletePercent, showAutoComplete = state.host != null, actions, onChoose = { choice = it })
-            TimerSection(timer, actions, onChoose = { choice = it })
-            DownloadsSection(app, phoneEpisodes, phoneBytes, actions)
-            ModulesSection(app, actions, onChoose = { choice = it })
-            AppearanceSection(app, actions, onChoose = { choice = it })
+            if (!serverOnTop) ServerSection(state, token, actions)
+            if (details != null && !statusOnTop) ServerStatusSection(details)
             AboutSection(state.update, actions.onCheckUpdate)
         }
         StatusBarScrim(visible = scroll.canScrollBackward)
@@ -198,12 +222,7 @@ private fun Section(title: Int, content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun ServerSection(state: SettingsUiState, token: TextFieldState, actions: SettingsActions) {
     Section(R.string.settings_server) {
-        when {
-            // Le temps de lire les réglages : une place vide plutôt qu'un formulaire qui clignote.
-            !state.loaded -> Spacer(Modifier.height(56.dp))
-            state.showForm -> ServerForm(state, token, actions)
-            else -> ServerSummary(state, actions)
-        }
+        if (state.showForm) ServerForm(state, token, actions) else ServerSummary(state, actions)
     }
 }
 
@@ -293,17 +312,23 @@ private fun FactRow(label: Int, value: String, warning: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            stringResource(label), Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium, color = NozcastColors.TextSecondary,
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (warning) FontWeight.Bold else FontWeight.Medium,
-            color = if (warning) NozcastColors.TerracottaLight else MaterialTheme.colorScheme.onSurface,
+        NameAndValue(
+            Modifier.weight(1f).padding(vertical = 4.dp),
+            name = {
+                Text(
+                    stringResource(label),
+                    style = MaterialTheme.typography.bodyMedium, color = NozcastColors.TextSecondary,
+                )
+            },
+            value = {
+                Text(
+                    value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (warning) FontWeight.Bold else FontWeight.Medium,
+                    color = if (warning) NozcastColors.TerracottaLight else MaterialTheme.colorScheme.onSurface,
+                )
+            },
         )
     }
 }
@@ -499,6 +524,9 @@ private fun PlaybackSection(
         }
         OptionRow(R.string.settings_auto_advance, R.string.settings_auto_advance_hint, app.autoAdvance) {
             actions.onChangeApp { it.copy(autoAdvance = !it.autoAdvance) }
+        }
+        OptionRow(R.string.settings_rewind, R.string.settings_rewind_hint, app.rewindOnResume) {
+            actions.onChangeApp { it.copy(rewindOnResume = !it.rewindOnResume) }
         }
     }
 }
@@ -752,7 +780,11 @@ private fun themeHint(theme: AppTheme): String = stringResource(
 private fun AboutSection(update: UpdateStatus, onCheckUpdate: () -> Unit) {
     val browser = LocalUriHandler.current
     Section(R.string.settings_section_about) {
-        FactRow(R.string.server_version, BuildConfig.VERSION_NAME)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Décoratif : la version, à côté, suffit à TalkBack.
+            Image(painterResource(R.drawable.logo_nozcast), contentDescription = null, Modifier.size(40.dp))
+            FactRow(R.string.server_version, BuildConfig.VERSION_NAME)
+        }
         when (update) {
             UpdateStatus.Idle -> Unit
             UpdateStatus.Checking -> Text(
@@ -822,7 +854,8 @@ private val ConnectedState = SettingsUiState(
     ),
 )
 
-@Preview(widthDp = 390, heightDp = 1400)
+@Preview(widthDp = 390, heightDp = 2000)
+@Preview(name = "Téléphone couché", widthDp = 852, heightDp = 393)
 @Composable
 private fun SettingsConnectedPreview() = SettingsPreview(ConnectedState)
 
@@ -831,11 +864,30 @@ private fun SettingsConnectedPreview() = SettingsPreview(ConnectedState)
 private fun SettingsErrorPreview() =
     SettingsPreview(ConnectedState.copy(check = ServerCheck.Failed(LoadError.Unauthorized)))
 
-@Preview(widthDp = 390, heightDp = 700)
+@Preview(widthDp = 390, heightDp = 900)
 @Composable
-private fun SettingsFormPreview() = SettingsPreview(
-    ConnectedState.copy(editing = true, result = TestResult.Failure(LoadError.Unreachable)),
+private fun SettingsServerProblemPreview() = SettingsPreview(
+    ConnectedState.copy(
+        check = ServerCheck.Ok(52, 6, ConnectedState.details?.copy(problem = "read-only file system")),
+    ),
 )
+
+/** Le bas de l'écran, que les autres aperçus ne montrent pas : « Modifier » ouvre le formulaire sur place. */
+@Preview(widthDp = 390)
+@Composable
+private fun SettingsFormPreview() {
+    NozcastTheme {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                ServerSection(
+                    ConnectedState.copy(editing = true, result = TestResult.Failure(LoadError.Unreachable)),
+                    TextFieldState(), SettingsActions(),
+                )
+                AboutSection(UpdateStatus.UpToDate, onCheckUpdate = {})
+            }
+        }
+    }
+}
 
 @Preview(widthDp = 390, heightDp = 700)
 @Composable

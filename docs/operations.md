@@ -42,6 +42,8 @@ Run the commands from the `deploy/` folder of the repository.
    - the authentication of the proxy must let at least `/rss/` and `/api/` through, otherwise podcast apps and the Android app stay out. Nozcast protects everything itself, except `/healthz` and the sign-in page;
    - the proxy must pass `X-Forwarded-For` and `X-Forwarded-Proto` (Traefik does), and you should set `NOZCAST_TRUSTED_PROXIES` in `deploy/.env` to the proxy's IP or CIDR (for instance `127.0.0.1,172.16.0.0/12`). Without `NOZCAST_TRUSTED_PROXIES`, Nozcast ignores `X-Forwarded-For` so LAN clients cannot spoof it, and all proxied visitors share the proxy IP for sign-in rate limiting.
 
+   Nozcast compresses its pages itself: there is nothing to turn on in the proxy for that.
+
    `NOZCAST_LISTEN=127.0.0.1:8088` assumes that the proxy runs on the same machine, outside Docker or on the host network. Otherwise, use the local address of the server.
 
 If the downloads folder is not mounted, Nozcast refuses to start instead of writing somewhere else: it looks for the `.nozcast-downloads` file at its root. A folder created by a previous version, with `.nozcast-archive`, is recognized and its file is renamed at startup.

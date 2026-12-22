@@ -238,7 +238,7 @@ private fun Menu(
             Line(R.drawable.ic_skip_forward, skipSummary, onOpenSkip)
         }
         if (showFolders) {
-            Line(R.drawable.ic_library, stringResource(R.string.folders_title), onOpenFolders)
+            Line(R.drawable.ic_folder, stringResource(R.string.folders_title), onOpenFolders)
         }
         // Sans adresse de flux (copie gardée par une version plus ancienne), pas de ligne qui ne ferait rien.
         if (details.feedUrl.isNotBlank()) Line(R.drawable.ic_rss, stringResource(R.string.podcast_menu_feed), onOpenFeed)

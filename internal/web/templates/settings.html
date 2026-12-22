@@ -11,7 +11,7 @@
     <option value="95"{{if eq .Data.AutoComplete 95}} selected{{end}}>{{t "settings.playback.auto_complete.pct" 95}}</option>
     <option value="98"{{if eq .Data.AutoComplete 98}} selected{{end}}>{{t "settings.playback.auto_complete.pct" 98}}</option>
   </select></label>
-  <button class="button">{{t "settings.language.save"}}</button></form></section>
+  <button class="button">{{t "settings.playback.save"}}</button></form></section>
 <section class="panel"><h2>{{t "settings.tokens"}}</h2>
 <p>{{t "settings.tokens.help"}}</p>
 {{with .Data.NewToken}}<div class="fresh-token" role="status"><p>{{h "settings.tokens.new" $.Data.NewName}}</p>

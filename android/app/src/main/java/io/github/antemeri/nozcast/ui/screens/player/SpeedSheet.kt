@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -42,7 +44,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.settings.Sound
 import io.github.antemeri.nozcast.ui.components.NozcastSheet
+import io.github.antemeri.nozcast.ui.components.OptionRow
 import io.github.antemeri.nozcast.ui.format.speedText
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 import io.github.antemeri.nozcast.ui.theme.NozcastTheme
@@ -57,12 +61,14 @@ private val SPEED_PRESETS = listOf(0.8f, 1.0f, 1.2f, 1.5f, 1.8f, 2.0f)
 private fun snapTenth(value: Float): Float =
     ((value.coerceIn(SPEED_MIN, SPEED_MAX) * 10f).roundToInt() / 10f)
 
-/** Sélecteur de vitesse de lecture élégant (curseur fin par 0,1× + raccourcis). */
+/** Vitesse (curseur fin par 0,1× et raccourcis) et son du podcast en cours. */
 @Composable
 fun SpeedSheet(
     speed: Float,
+    sound: Sound,
     podcastTitle: String,
     onSelectSpeed: (Float) -> Unit,
+    onChangeSound: ((Sound) -> Sound) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -72,6 +78,7 @@ fun SpeedSheet(
         Column(
             Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState()) // téléphone couché
                 .padding(start = 22.dp, top = 16.dp, end = 22.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -247,6 +254,15 @@ fun SpeedSheet(
                     }
                 }
             }
+
+            Column(Modifier.padding(top = 16.dp)) {
+                OptionRow(R.string.sound_trim_silence, R.string.sound_trim_silence_hint, sound.trimSilence) {
+                    onChangeSound { it.copy(trimSilence = !it.trimSilence) }
+                }
+                OptionRow(R.string.sound_boost_voice, R.string.sound_boost_voice_hint, sound.boostVoice) {
+                    onChangeSound { it.copy(boostVoice = !it.boostVoice) }
+                }
+            }
         }
     }
 }
@@ -282,8 +298,10 @@ private fun SpeedSheetPreview() {
     NozcastTheme {
         SpeedSheet(
             speed = 1.2f,
+            sound = Sound(trimSilence = true),
             podcastTitle = "L'Heure du Phare",
             onSelectSpeed = {},
+            onChangeSound = {},
             onDismiss = {},
         )
     }

@@ -44,6 +44,9 @@ import io.github.antemeri.nozcast.player.toEpisodeUi
 import io.github.antemeri.nozcast.player.toMediaItem
 import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.ConnectionState
+import io.github.antemeri.nozcast.settings.Sound
+import io.github.antemeri.nozcast.settings.soundOf
+import io.github.antemeri.nozcast.settings.withSound
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
 import io.github.antemeri.nozcast.ui.model.PlayerStatus
 import io.github.antemeri.nozcast.ui.model.PlayerUiState
@@ -78,7 +81,7 @@ class PlayerViewModel(private val context: Application, private val container: A
     /** Chapitres chargés pour chaque épisode écouté. */
     private val chaptersByEpisode = MutableStateFlow<Map<Long, List<Chapter>>>(emptyMap())
 
-    val state: StateFlow<PlayerUiState?> = combine(
+    private val shown = combine(
         loaded, suggestion, localProgress, speeds, container.appSettings.state,
     ) { loaded, suggestion, local, speeds, settings ->
         val defaults = settings ?: AppSettings() // réglages pas encore lus
@@ -88,14 +91,20 @@ class PlayerViewModel(private val context: Application, private val container: A
                 speed = speeds[it.podcastId] ?: defaults.defaultSpeed,
             )
         })?.copy(skipBackSeconds = defaults.skipBackSeconds, skipForwardSeconds = defaults.skipForwardSeconds)
-    }.combine(episodeMeta) { state, meta ->
-        state?.let {
+    }
+
+    val state: StateFlow<PlayerUiState?> = combine(
+        shown, episodeMeta, container.appSettings.state, container.connections.state,
+    ) { shown, meta, settings, connection ->
+        shown?.let {
             val known = meta[it.episode.id]
+            val server = (connection as? ConnectionState.Ready)?.connection?.key
             it.copy(
                 episode = it.episode.copy(
                     downloaded = known?.downloaded ?: it.episode.downloaded,
                     link = known?.link?.takeIf { url -> url.isNotBlank() } ?: it.episode.link,
-                )
+                ),
+                sound = (settings ?: AppSettings()).soundOf(server, it.episode.podcastId),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -231,6 +240,15 @@ class PlayerViewModel(private val context: Application, private val container: A
         val speed = SPEEDS.firstOrNull { it > current + 0.01f } ?: SPEEDS.first()
         if (player.currentMediaItem == null) load(player, suggestion.value ?: return@command)
         player.setPlaybackSpeed(speed)
+    }
+
+    /** Change le son de ce podcast et de lui seul. Le service l'applique aussitôt. */
+    fun changeSound(change: (Sound) -> Sound) {
+        val podcastId = state.value?.episode?.podcastId ?: return
+        viewModelScope.launch {
+            val server = container.connections.current()?.key ?: return@launch
+            container.appSettings.update { it.withSound(server, podcastId, change(it.soundOf(server, podcastId))) }
+        }
     }
 
     /** Enregistre un signet horodaté sur l'épisode en cours. */

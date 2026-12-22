@@ -44,7 +44,7 @@
     <string name="action_search_episodes">Search episodes</string>
     <string name="action_collapse_player">Collapse player</string>
     <string name="action_open_player">Open player</string>
-    <string name="action_speed">Playback speed: %1$s</string>
+    <string name="action_speed">Speed and sound: %1$s</string>
     <string name="action_skip_back">Back %1$d seconds</string>
     <string name="action_skip_forward">Forward %1$d seconds</string>
     <string name="playback_progress">Playback progress</string>
@@ -340,7 +340,6 @@
     <string name="explore_popular">Popular podcasts</string>
     <string name="explore_episodes">Trending episodes</string>
     <string name="playlists_title">Playlists</string>
-    <string name="playlists_subtitle">Your personal listening lists</string>
     <plurals name="playlists_count">
         <item quantity="one">%1$d playlist</item>
         <item quantity="other">%1$d playlists</item>
@@ -417,7 +416,6 @@
     <string name="library_favorites">Favourites</string>
     <string name="library_all_podcasts">All podcasts</string>
     <string name="history_title">History</string>
-    <string name="history_subtitle">In-progress and finished episodes</string>
     <string name="history_tab_in_progress">In progress</string>
     <string name="history_tab_played">Finished</string>
     <string name="history_empty_in_progress">No episodes in progress.</string>
@@ -461,19 +459,16 @@
     <string name="podcast_skip_off">Off</string>
     <string name="inbox_title">Inbox</string>
     <string name="inbox_short">Inbox</string>
-    <string name="inbox_subtitle">Triage incoming episodes</string>
     <string name="inbox_tab_to_triage">To triage</string>
     <string name="inbox_tab_dismissed">Dismissed</string>
     <string name="inbox_empty_to_triage">Inbox zero! No new episodes waiting for triage.</string>
     <string name="inbox_empty_dismissed">No dismissed episodes yet.</string>
-    <string name="bookmarks_subtitle">All your timestamped notes</string>
     <string name="bookmarks_export_md">Export Markdown</string>
     <string name="bookmarks_export_heading">Nozcast Bookmarks</string>
     <string name="bookmarks_search_hint">Search bookmarks…</string>
     <string name="bookmarks_no_match">No bookmark matches.</string>
     <string name="bookmarks_all_empty">No bookmarks saved yet.</string>
     <string name="folders_title">Folders</string>
-    <string name="folders_subtitle">Organise podcasts by topic</string>
     <plurals name="folders_count">
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folders</item>
@@ -532,11 +527,15 @@
     <string name="settings_module_history_hint">Show in-progress and finished history</string>
 
     <!-- Playback speed picker -->
-    <string name="speed_sheet_title">Playback speed</string>
+    <string name="speed_sheet_title">Speed and sound</string>
     <string name="speed_sheet_podcast">Saved for %1$s</string>
     <string name="speed_decrease">Decrease by 0.1×</string>
     <string name="speed_increase">Increase by 0.1×</string>
     <string name="speed_reset">Reset to 1×</string>
+    <string name="sound_trim_silence">Shorten silences</string>
+    <string name="sound_trim_silence_hint">Trims the gaps between sentences</string>
+    <string name="sound_boost_voice">Boost voices</string>
+    <string name="sound_boost_voice_hint">Lifts voices that are too quiet</string>
 
     <!-- Inbox time window -->
     <string name="settings_inbox_window">Inbox time window</string>

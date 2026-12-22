@@ -13,7 +13,7 @@
     <div><dt>{{t "system.feeds_errors"}}</dt><dd>{{$h.FeedErrors}}</dd></div>
     <div><dt>{{t "system.downloads_failed"}}</dt><dd>{{$h.Failed}}</dd></div>
   </dl>
-  {{if $h.DownloadsError}}<p class="flash flash-error" role="alert">{{$h.DownloadsError}}</p>{{end}}
+  {{if $h.DownloadsError}}<p class="flash flash-error" role="alert">{{t "downloads.unreachable" $h.DownloadsError}}</p>{{end}}
   <p class="meta">
     {{if $h.LastBackupName}}{{t "system.last_backup" $h.LastBackupName (moment $h.LastBackupAt) (size $h.LastBackupBytes) $h.BackupCount}}
     {{else}}{{t "system.no_backup"}}{{end}}
@@ -36,7 +36,7 @@
     <p class="meta">{{t "system.check.summary" $h.Check.Checked (len $h.Check.Problems) (moment $h.Check.FinishedAt)}}</p>
     {{if $h.Check.Problems}}
     <ul class="activity-list">
-    {{range $h.Check.Problems}}<li><div><code>{{.Path}}</code><p class="meta">{{.Reason}}</p></div></li>{{end}}
+    {{range $h.Check.Problems}}<li><div><code>{{.Path}}</code><p class="meta">{{capital (reason .Reason)}}</p></div></li>{{end}}
     </ul>
     {{end}}
   {{end}}
@@ -45,7 +45,7 @@
 
 <section class="panel">
   <h2>{{t "system.activity"}}</h2>
-  <nav class="pills" aria-label="{{t "system.activity"}}">{{range $d.Filters}}<a class="pill{{if .Selected}} is-on{{end}}" href="{{.URL}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+  <nav class="chips" aria-label="{{t "system.activity"}}">{{range $d.Filters}}<a href="{{.URL}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
   {{if $d.Events}}
   <ul class="activity-list">
   {{range $d.Events}}<li class="level-{{.Level}}">

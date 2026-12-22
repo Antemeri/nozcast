@@ -88,7 +88,7 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 	}
 	d.Fresh, _ = list(fresh)
 	_, d.Queued = list(store.EpisodeFilter{Queued: true, Limit: 1})
-	_, d.InboxCount = list(store.EpisodeFilter{Inbox: true, Limit: 1})
+	_, d.InboxCount = list(store.EpisodeFilter{Inbox: true, PublishedSince: inboxSince(defaultInboxDays), Limit: 1})
 	if err != nil {
 		return page{}, err
 	}

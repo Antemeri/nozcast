@@ -277,7 +277,7 @@ func (w *web) explain(r *http.Request, err error) (status int, text string) {
 	case errors.Is(err, auth.ErrNoName):
 		return http.StatusForbidden, tr.T("err.no_name")
 	case errors.As(err, &feed):
-		return http.StatusUnprocessableEntity, tr.T("err.feed_unreadable", err.Error())
+		return http.StatusUnprocessableEntity, tr.T("err.feed_unreadable", reason(tr, err.Error()))
 	}
 	if r.Context().Err() == nil {
 		w.log.Error("web request failed", "method", r.Method, "path", r.URL.Path, "error", err)

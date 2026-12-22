@@ -11,7 +11,7 @@
       {{else}}<span class="state {{if $p.Stats.Downloaded}}state-ok{{else}}state-none{{end}}">{{n "podcast.downloaded" $p.Stats.Downloaded}}</span>
       {{if $p.Stats.Pending}}<span class="state state-busy">{{t "podcast.pending" $p.Stats.Pending}}</span>{{end}}
       {{if $p.Stats.Failed}}<span class="state state-error">{{t "podcast.failed" $p.Stats.Failed}}</span>{{end}}{{end}}</p>{{end}}
-    {{if $p.LastError}}<p class="form-error">{{t "podcast.last_error" $p.LastError (moment $p.NextFetchAt)}}</p>{{end}}
+    {{if $p.LastError}}<p class="form-error">{{t "podcast.last_error" (reason $p.LastError) (moment $p.NextFetchAt)}}</p>{{end}}
     <div class="actions">
       {{with $p.Next}}<button type="button" class="button primary big" {{player .}}>{{icon "play"}}<span>{{if eq .Listening "in_progress"}}{{t "episode.resume"}}{{else}}{{t "episode.listen"}}{{end}}</span></button>{{end}}
       <form method="post" action="/podcasts/{{$p.ID}}/favori" hx-swap="outerHTML show:none"><button class="button{{if $p.Favorite}} primary{{end}}" name="favori" value="{{if $p.Favorite}}non{{else}}oui{{end}}">{{icon "star"}}{{if $p.Favorite}}{{t "podcast.favorite.remove"}}{{else}}{{t "podcast.favorite.add"}}{{end}}</button></form>

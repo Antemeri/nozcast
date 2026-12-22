@@ -40,7 +40,7 @@ import io.github.antemeri.nozcast.ui.theme.NozcastColors
 import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 
 /** « Pochette » des épisodes gardés sur le téléphone, dans l'accueil et la bibliothèque. */
-val PhoneCover = CoverStyle("↓", Color(0xFF2F4148), Color(0xFFAFCFD8))
+val PhoneCover = CoverStyle("", Color(0xFF2F4148), Color(0xFFAFCFD8), icon = R.drawable.ic_phone)
 
 /** « 3 épisodes · 72 Mo ». */
 @Composable

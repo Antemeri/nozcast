@@ -59,6 +59,8 @@ func (w *web) funcs(tr *i18n.Translator, now func() time.Time) template.FuncMap 
 			return *g.Mode
 		},
 		"minGroup": func() int { return store.MinGroupEpisodes },
+		"reason":   func(failure string) string { return reason(tr, failure) },
+		"capital":  capital,
 	}
 	for name, f := range messageFuncs(tr) {
 		funcs[name] = f
