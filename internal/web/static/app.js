@@ -5,6 +5,7 @@
   const player = document.getElementById("player");
   const full = document.getElementById("full");
   const timerDialog = document.getElementById("timer");
+  const menu = document.getElementById("menu"); // of a phone: a computer has room for all of it
   const audio = new Audio();
   audio.preload = "metadata";
 
@@ -346,6 +347,7 @@
     next: () => { next(); },
     open: () => { full.showModal(); showNext(); },
     timer: () => timerDialog.showModal(),
+    menu: () => menu.showModal(),
     bookmark: async () => {
       if (!episode) return;
       const at = Math.floor(position());
@@ -373,7 +375,7 @@
       return;
     }
     if (target.dataset.do === "leave") { // htmx follows the link
-      full.close();
+      target.closest("dialog").close();
     } else if (target.dataset.do) {
       actions[target.dataset.do]?.(target);
     } else if (target.dataset.timer) {
@@ -472,10 +474,14 @@
 
   function mark() {
     const section = document.getElementById("section")?.dataset.name; // inside the page, hence replaced with it
-    all("#nav [data-section]").forEach((a) => {
+    all("#nav [data-section], #menu [data-section]").forEach((a) => {
       if (a.dataset.section === section) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    // On a phone, the button of the menu stands for the places the bar has no room for.
+    const button = document.querySelector('#nav [data-do="menu"]');
+    if (document.querySelector('#nav .wide-only[aria-current]')) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
     syncBatch();
     refresh();
   }

@@ -59,7 +59,7 @@ func (w *web) historyPage(rw http.ResponseWriter, r *http.Request) (page, error)
 	return page{
 		template: "history",
 		Title:    translator(r).T("history.title"),
-		Section:  "library",
+		Section:  "history",
 		Data: historyData{
 			Tab:             tab,
 			InProgressCount: inProgressCount,

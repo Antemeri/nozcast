@@ -139,7 +139,7 @@ func (w *web) statsPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 		d.DiskBars = withFiles
 	}
 
-	return page{template: "stats", Title: tr.T("stats.title"), Section: "settings", Data: d}, nil
+	return page{template: "stats", Title: tr.T("stats.title"), Section: "stats", Data: d}, nil
 }
 
 func weekdayLabels(tr *i18n.Translator) [7]string {

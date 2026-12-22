@@ -10,13 +10,16 @@
       {{if $e.Playable}}<button type="button" class="button primary big" {{player $e}}>{{icon "play"}}<span>{{if eq $e.Listening "in_progress"}}{{t "episode.resume"}}{{else}}{{t "episode.listen"}}{{end}}</span></button>
       <form method="post" action="/file" hx-swap="outerHTML show:none"><input type="hidden" name="episode" value="{{$e.Episode.ID}}">
         {{if $e.Queued}}<button class="button" name="action" value="retirer">{{icon "check"}}{{t "episode.in_queue"}}</button>{{else}}<button class="button" name="action" value="ajouter">{{icon "queue-add"}}{{t "episode.add_queue"}}</button>{{end}}</form>
-      {{with $d.Playlists}}<form class="to-playlist" method="post" action="/episodes/{{$e.Episode.ID}}/playlist" hx-swap="outerHTML show:none"><select name="playlist" aria-label="{{t "episode.playlist"}}">{{range .}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select><button class="button">{{icon "queue-add"}}{{t "episode.playlist.add"}}</button></form>{{end}}
-      <form method="post" action="/episodes/{{$e.Episode.ID}}/ecoute" hx-swap="outerHTML show:none"><button class="button" name="ecoute" value="{{if $e.Played}}non{{else}}oui{{end}}">{{if $e.Played}}{{t "episode.mark_unplayed"}}{{else}}{{t "episode.mark_played"}}{{end}}</button></form>
-      <form method="post" action="/episodes/{{$e.Episode.ID}}/ignorer" hx-swap="outerHTML show:none"><button class="button" name="ignorer" value="{{if $e.Dismissed}}non{{else}}oui{{end}}">{{if $e.Dismissed}}{{t "inbox.restore"}}{{else}}{{t "inbox.dismiss"}}{{end}}</button></form>
-      <form method="post" action="/podcasts/{{$e.Episode.PodcastID}}/marquer-anciens" hx-swap="outerHTML show:none" hx-confirm="{{t "episode.mark_older.confirm"}}"><input type="hidden" name="episode_id" value="{{$e.Episode.ID}}"><button class="button">{{t "episode.mark_older"}}</button></form>
       {{end}}
       {{if and $e.CanDownload (or (eq $e.State "missing") (eq $e.State "failed"))}}<form method="post" action="/episodes/{{$e.Episode.ID}}/telecharger" hx-swap="outerHTML show:none"><button class="button{{if not $e.Playable}} primary{{end}}">{{icon "download"}}{{if eq $e.State "failed"}}{{t "episode.retry_download"}}{{else}}{{t "episode.download"}}{{end}}</button></form>{{end}}
+      {{if $e.Playable}}<button type="button" class="button more-actions" popovertarget="more" aria-label="{{t "episode.more"}}" title="{{t "episode.more"}}">{{icon "more"}}</button>{{end}}
     </div>
+    {{if $e.Playable}}<div class="menu" id="more" popover hx-swap="outerHTML show:none">
+      <form method="post" action="/episodes/{{$e.Episode.ID}}/ecoute"><button name="ecoute" value="{{if $e.Played}}non{{else}}oui{{end}}">{{icon "check"}}{{if $e.Played}}{{t "episode.mark_unplayed"}}{{else}}{{t "episode.mark_played"}}{{end}}</button></form>
+      <form method="post" action="/podcasts/{{$e.Episode.PodcastID}}/marquer-anciens" hx-confirm="{{t "episode.mark_older.confirm"}}"><input type="hidden" name="episode_id" value="{{$e.Episode.ID}}"><button>{{icon "history"}}{{t "episode.mark_older"}}</button></form>
+      <form method="post" action="/episodes/{{$e.Episode.ID}}/ignorer"><button name="ignorer" value="{{if $e.Dismissed}}non{{else}}oui{{end}}">{{icon "inbox"}}{{if $e.Dismissed}}{{t "inbox.restore"}}{{else}}{{t "inbox.dismiss"}}{{end}}</button></form>
+      {{with $d.Playlists}}<form method="post" action="/episodes/{{$e.Episode.ID}}/playlist" aria-labelledby="more-playlists"><p id="more-playlists">{{t "episode.playlist.add"}}</p>{{range .}}<button name="playlist" value="{{.ID}}">{{icon "playlist"}}{{.Name}}</button>{{end}}</form>{{end}}
+    </div>{{end}}
     {{if and $e.Playable (ne $e.State "downloaded")}}<p class="hint stream-note">{{icon "stream"}}<span>{{if or (eq $e.State "pending") (eq $e.State "downloading")}}{{t "episode.stream_waiting"}}{{else}}{{t "episode.stream_note"}}{{end}}</span></p>{{end}}
     {{if and $e.LastError (ne $e.State "downloaded")}}<p class="form-error">{{capital (reason $e.LastError)}}</p>{{end}}
   </div>

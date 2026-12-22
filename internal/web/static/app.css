@@ -114,7 +114,7 @@ progress::-moz-progress-bar{background:var(--accent);border-radius:2px}
 .shelf a{display:flex;align-items:center;gap:12px;height:60px;padding-right:12px;overflow:hidden;border-radius:18px 18px 18px 6px;background:rgb(42 35 28/.92);color:var(--text);text-decoration:none}
 .shelf a:hover{background:#372E24}
 .shelf .cover{width:60px;border-radius:0 22px 22px 0}
-.shelf-title{font-size:.9375rem;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.shelf-title{overflow-wrap:anywhere;font-size:.9375rem;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .shelf-title small{display:block;font-size:.8125rem;font-weight:400;color:var(--text-2)}
 .shelf .initials .icon{width:24px;height:24px}
 .tint-file .initials{inset:0;display:grid;place-items:center}
@@ -130,7 +130,7 @@ progress::-moz-progress-bar{background:var(--accent);border-radius:2px}
 .card-art progress::-webkit-progress-bar{background:rgb(18 16 13/.65)}
 .card-art progress::-webkit-progress-value{background:var(--text)}
 .card-art progress::-moz-progress-bar{background:var(--text)}
-.card-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700;line-height:1.3}
+.card-title{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700;line-height:1.3}
 .card:hover .card-title{text-decoration:underline}
 
 /* Episodes */
@@ -140,7 +140,7 @@ progress::-moz-progress-bar{background:var(--accent);border-radius:2px}
 .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .row-cover{width:52px;flex:none}
 .row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.row-title{color:var(--text);font-weight:700;line-height:1.3;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row-title{color:var(--text);overflow-wrap:anywhere;font-weight:700;line-height:1.3;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .row-title:hover{text-decoration:underline}
 .row progress{max-width:150px;margin-top:4px}
 .is-played .row-title{color:var(--text-3)}
@@ -280,15 +280,27 @@ tbody th a:hover{text-decoration:underline}
 
 /* Navigation */
 #nav{position:fixed;z-index:20;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;height:var(--nav);padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:var(--ground)}
-#nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--text-2);font-size:.75rem;text-decoration:none;border-radius:12px}
-#nav a>span{display:grid;place-items:center;width:52px;height:30px;border-radius:52% 48% 60% 40% / 55% 45% 55% 45%}
-#nav a:hover{color:var(--text)}
-#nav a[aria-current]{color:var(--text);font-weight:700}
-#nav a[aria-current]>span{background:var(--ember-dark);color:var(--accent-light)}
+#nav :is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;border:0;background:none;color:var(--text-2);font-size:.75rem;text-decoration:none;border-radius:12px}
+#nav :is(a,button)>span{display:grid;place-items:center;width:52px;height:30px;border-radius:52% 48% 60% 40% / 55% 45% 55% 45%}
+#nav :is(a,button):hover{color:var(--text)}
+#nav [aria-current]{color:var(--text);font-weight:700}
+#nav [aria-current]>span{background:var(--ember-dark);color:var(--accent-light)}
+#nav .nav-group{display:contents}
 #nav .brand,#nav .wide-only{display:none}
 .brand-mark{display:block;flex:none;width:40px;height:40px}
-body:not(.outside){--nav:calc(70px + env(safe-area-inset-bottom))}
-body:has(#player:not([hidden])){--player:78px}
+/* Everything the bar has no room for, in a sheet. */
+#menu{width:min(560px,100%);max-width:none;margin:auto auto 0;padding:0;background:var(--surface);border-radius:48px 32px 0 0 / 40px 28px 0 0}
+#menu nav{display:flex;flex-direction:column;gap:14px}
+#menu .nav-group{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+#menu .nav-group+.nav-group{padding-top:14px;border-top:1px solid var(--line-strong)}
+#menu a{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 10px;border-radius:18px 18px 18px 6px;color:var(--text);font-size:.9375rem;font-weight:600;line-height:1.2;text-decoration:none}
+#menu a .icon{width:22px;height:22px;flex:none;color:var(--text-2)}
+#menu a:hover{background:var(--surface-2)}
+#menu a[aria-current]{background:var(--ember-dark);font-weight:700}
+#menu a[aria-current] .icon{color:var(--accent-light)}
+/* On html, which scrolls: what gets the focus must not end up behind the bars. */
+html:has(body:not(.outside)){--nav:calc(70px + env(safe-area-inset-bottom))}
+html:has(#player:not([hidden])){--player:78px}
 
 /* Player */
 #player{position:fixed;z-index:19;left:10px;right:10px;bottom:calc(var(--nav) + 6px)}
@@ -399,10 +411,10 @@ body:not(.outside){overflow-x:clip}
 @media (min-width:640px){
   .podcast{flex-direction:row;align-items:flex-end;gap:28px}
   .podcast-art{width:220px}
-  #timer{margin:auto;border-radius:40px 32px 40px 14px}
+  :is(#timer,#menu){margin:auto;border-radius:40px 32px 40px 14px}
 }
-@media (max-width:359px){#nav a{font-size:.6875rem}#nav a>span{width:44px}}
-/* On a phone, a row gives its text enough room first: the buttons go under it. */
+@media (max-width:359px){#nav :is(a,button){font-size:.6875rem}#nav :is(a,button)>span{width:44px}#menu .nav-group{grid-template-columns:1fr}}
+/* On a phone, a row gives its text enough room first. */
 @media (max-width:479px){
   .queue .row{flex-wrap:wrap}
   .queue .order{order:1;flex-basis:100%;justify-content:flex-end}
@@ -416,21 +428,25 @@ body:not(.outside){overflow-x:clip}
   .find{max-width:none;flex-basis:100%}
 }
 @media (min-width:960px){
-  body:not(.outside){--nav:0px;padding-left:232px}
-  body:has(#player:not([hidden])){--player:96px}
+  html:has(body:not(.outside)){--nav:0px}
+  body:not(.outside){padding-left:232px}
+  html:has(#player:not([hidden])){--player:96px}
   #page{padding:32px 40px calc(var(--player) + 56px)}
   .cards,.chips{margin-inline:-40px;padding-inline:40px}
   .cards li{scroll-margin-left:40px}
   .chips{margin-left:0;padding-left:0}
-  #nav{right:auto;top:0;width:232px;height:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:4px;padding:24px 16px;background:var(--surface)}
-  #nav a{flex-direction:row;justify-content:flex-start;gap:12px;min-height:46px;padding:0 12px 0 4px;font-size:1rem;font-weight:600;border-radius:20px 20px 20px 7px}
+  #nav{right:auto;top:0;width:232px;height:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:0;padding:20px 16px calc(var(--player) + 12px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;background:var(--surface)}
+  #nav a{flex:none;flex-direction:row;justify-content:flex-start;gap:8px;min-height:42px;padding:0 8px 0 4px;font-size:.9375rem;font-weight:600;border-radius:20px 20px 20px 7px}
   #nav a>span{width:42px}
   #nav a:hover{background:var(--surface-2)}
   #nav a[aria-current]{background:var(--surface-2)}
-  #nav .brand{display:flex;margin-bottom:20px;padding-left:0;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;color:var(--text)}
+  #nav .brand{display:flex;margin-bottom:12px;padding-left:0;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;color:var(--text)}
   #nav .brand:hover{background:none}
   #nav .brand .brand-mark{width:44px;height:44px}
   #nav .wide-only{display:flex}
+  #nav .narrow-only{display:none}
+  #nav .nav-group{display:flex;flex:none;flex-direction:column;gap:2px}
+  #nav .nav-group+.nav-group{margin-top:10px;padding-top:10px;border-top:1px solid var(--line-strong)}
   #player{left:0;right:0;bottom:0;z-index:21}
   .bar{display:grid;grid-template-columns:minmax(200px,1fr) auto minmax(240px,2fr) auto;gap:24px;height:88px;padding:0 24px;border-radius:0}
   .now .cover{width:56px}
@@ -492,9 +508,30 @@ select{padding-right:12px}
 .plain{list-style:none;margin:0 0 12px;padding:0}
 .plain li{padding:6px 0;border-bottom:1px solid var(--line)}
 
-/* Adding an episode to a playlist: the choice and its button side by side. */
-.to-playlist{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.to-playlist select{min-height:44px;max-width:14em}
+/* What else can be done with an episode: under its button, or in a sheet on a phone. */
+.more-actions{width:52px;padding:0}
+@media (max-width:479px){ /* the three buttons on one line */
+  .episode .actions{gap:8px}
+  .episode .actions .button:not(.more-actions){padding-inline:14px}
+  .episode .actions [value=ajouter] .icon{display:none}
+}
+.menu{width:min(340px,calc(100vw - 24px));max-height:min(480px,70dvh);padding:8px;border:0;border-radius:24px 24px 24px 9px;background:var(--surface-2);color:var(--text);box-shadow:0 16px 48px rgb(11 9 7/.7);overflow-y:auto}
+.menu form+form{margin-top:4px}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:6px 14px;border:0;border-radius:18px 18px 18px 6px;background:none;font-weight:600;text-align:left;overflow-wrap:anywhere}
+.menu button:hover{background:#372E24}
+.menu button .icon{width:20px;height:20px;flex:none;color:var(--text-2)}
+.menu p{padding:12px 14px 6px;border-top:1px solid var(--line-strong);color:var(--text-2);font-size:.875rem;font-weight:600}
+.menu::backdrop{background:rgb(11 9 7/.35)}
+@media (min-width:640px){
+  @supports (position-area:bottom){
+    .menu{inset:auto;margin:8px 0;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline}
+    .menu::backdrop{background:none}
+  }
+}
+@media (max-width:639px){
+  .menu{width:100%;max-width:none;margin:auto auto 0;padding:14px 12px calc(16px + env(safe-area-inset-bottom));border-radius:40px 28px 0 0 / 34px 24px 0 0;background:var(--surface)}
+  .menu::backdrop{background:rgb(11 9 7/.75)}
+}
 
 /* Batch actions and per-podcast skip preferences */
 .batch-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 6px;padding:8px 12px;border-radius:16px;background:var(--surface-2)}

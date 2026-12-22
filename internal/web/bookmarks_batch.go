@@ -34,7 +34,7 @@ func (w *web) bookmarksPage(rw http.ResponseWriter, r *http.Request) (page, erro
 	return page{
 		template: "bookmarks",
 		Title:    translator(r).T("bookmarks.title"),
-		Section:  "library",
+		Section:  "bookmarks",
 		Data:     bookmarksPageData{Query: q, Bookmarks: items, ExportURL: exportURL},
 	}, nil
 }

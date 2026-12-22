@@ -20,7 +20,7 @@ func (w *web) foldersPage(rw http.ResponseWriter, r *http.Request) (page, error)
 	return page{
 		template: "folders",
 		Title:    translator(r).T("folders.title"),
-		Section:  "library",
+		Section:  "folders",
 		Data:     foldersData{List: list},
 	}, err
 }
@@ -64,7 +64,7 @@ func (w *web) folderPage(rw http.ResponseWriter, r *http.Request) (page, error) 
 	return page{
 		template: "folder",
 		Title:    f.Name,
-		Section:  "library",
+		Section:  "folders",
 		Data: folderData{
 			Folder:    f,
 			Podcasts:  assigned,

@@ -21,14 +21,19 @@
 <div id="loading" aria-hidden="true"></div>
 <nav id="nav" aria-label="{{t "nav.main"}}">
   <a class="brand" href="/" tabindex="-1" aria-hidden="true">{{template "mark" .}}Nozcast</a>
-  <a href="/" data-section="home"><span>{{icon "home"}}</span>{{t "nav.home"}}</a>
-  <a href="/chercher" data-section="search"><span>{{icon "search"}}</span>{{t "nav.search"}}</a>
-  {{if .Admin}}<a href="/explorer" data-section="explore" class="wide-only"><span>{{icon "compass"}}</span>{{t "nav.explore"}}</a>{{end}}
-  <a href="/bibliotheque" data-section="library"><span>{{icon "library"}}</span>{{t "nav.library"}}</a>
-  <a href="/file" data-section="queue" class="wide-only"><span>{{icon "queue"}}</span>{{t "nav.queue"}}</a>
-  {{if .Admin}}<a href="/telechargements" data-section="downloads"><span>{{icon "download"}}</span>{{t "nav.downloads"}}</a>{{end}}
-  <a href="/reglages" data-section="settings"><span>{{icon "settings"}}</span>{{t "nav.settings"}}</a>
+  {{range menu .Admin}}<div class="nav-group">{{range .}}
+    <a href="{{.Path}}" data-section="{{.Section}}"{{if not .Bar}} class="wide-only"{{end}}><span>{{icon .Icon}}</span>{{.Label}}</a>{{end}}
+  </div>{{end}}
+  <button type="button" class="narrow-only" data-do="menu" aria-haspopup="dialog"><span>{{icon "menu"}}</span>{{t "nav.menu"}}</button>
 </nav>
+<dialog id="menu" aria-labelledby="menu-title">
+  <div class="sheet">
+    <header><h2 id="menu-title">{{t "nav.menu"}}</h2><button type="button" class="quiet" data-do="close" aria-label="{{t "player.close"}}">{{icon "close"}}</button></header>
+    <nav aria-label="{{t "nav.menu"}}">{{range menu .Admin}}<div class="nav-group">{{range .}}
+      <a href="{{.Path}}" data-section="{{.Section}}" data-do="leave">{{icon .Icon}}{{.Label}}</a>{{end}}
+    </div>{{end}}</nav>
+  </div>
+</dialog>
 <main id="page" tabindex="-1" hx-history-elt>
 <span id="section" data-name="{{.Section}}" hidden></span>
 {{template "flash" .Flash}}

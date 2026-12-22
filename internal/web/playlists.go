@@ -14,7 +14,7 @@ type playlistsData struct{ List []store.Playlist }
 
 func (w *web) playlistsPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	list, err := w.DB.ListPlaylists(r.Context())
-	return page{template: "playlists", Title: translator(r).T("playlists.title"), Section: "library", Data: playlistsData{list}}, err
+	return page{template: "playlists", Title: translator(r).T("playlists.title"), Section: "playlists", Data: playlistsData{list}}, err
 }
 
 type playlistData struct {
@@ -32,7 +32,7 @@ func (w *web) playlistPage(rw http.ResponseWriter, r *http.Request) (page, error
 		return page{}, err
 	}
 	episodes, _, err := w.Episodes(r.Context(), store.EpisodeFilter{Playlist: id})
-	return page{template: "playlist", Title: p.Name, Section: "library", Data: playlistData{p, episodes}}, err
+	return page{template: "playlist", Title: p.Name, Section: "playlists", Data: playlistData{p, episodes}}, err
 }
 
 func (w *web) createPlaylist(rw http.ResponseWriter, r *http.Request) {

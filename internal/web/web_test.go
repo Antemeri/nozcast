@@ -1294,3 +1294,34 @@ func TestMaySetupRefusesProxyHeaders(t *testing.T) {
 		}
 	}
 }
+
+// An episode shows what one does with it most of the time. The rest is behind one button.
+func TestTheEpisodePageShowsFewButtons(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	road, err := v.lib.DB.CreatePlaylist(v.asFirst(), "Route")
+	v.check(err)
+	parts := func(title string) (shown, more string) {
+		t.Helper()
+		page := v.get(fmt.Sprint("/episodes/", v.ids[title]), 200)
+		_, shown, _ = strings.Cut(page, `<div class="actions">`)
+		shown, _, _ = strings.Cut(shown, "</header>")
+		shown, more, _ = strings.Cut(shown, `<div class="menu" id="more" popover`)
+		return shown, more
+	}
+	shown, more := parts("Archivé")
+	has(t, shown, "<span>Écouter</span>", "Ajouter à la file", `popovertarget="more"`, `aria-label="Autres actions"`)
+	if n := strings.Count(shown, "<button"); n != 3 {
+		t.Errorf("%d buttons are shown, want 3:\n%s", n, shown)
+	}
+	has(t, more, "Ajouter à une playlist", fmt.Sprintf(`name="playlist" value="%d"`, road.ID), "Route", "Marquer comme écouté", "Ignorer", "Marquer les plus anciens comme écoutés", "hx-confirm=")
+	hasNot(t, more, "<select")
+
+	// Nothing can be done with one that cannot be played, except download it.
+	shown, more = parts("Raté")
+	has(t, shown, "/telecharger")
+	hasNot(t, shown, "popovertarget")
+	if more != "" {
+		t.Errorf("an episode that cannot be played has more actions:\n%s", more)
+	}
+}

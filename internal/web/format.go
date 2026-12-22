@@ -38,6 +38,7 @@ func (w *web) funcs(tr *i18n.Translator, now func() time.Time) template.FuncMap 
 		"left":         func(total int, shares ...int) int { return total - sum(shares) },
 		"player":       playerData,
 		"dict":         dict,
+		"menu":         func(admin bool) [][]place { return menu(tr, admin) },
 		"numbering":    func(e store.Episode) string { return numbering(tr, e) },
 		"modes":        func() any { return downloadModes(tr) },
 		"intervals":    func() any { return checkIntervals(tr) },
