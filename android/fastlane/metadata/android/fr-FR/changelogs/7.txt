@@ -1,0 +1,5 @@
+- Les pochettes s'affichent dans Android Auto.
+- Le saut de fin passe bien à la suite : l'épisode suivant garde sa position et le minuteur est respecté.
+- Le widget marche avec l'appli fermée.
+- Les commandes du lecteur restent visibles en paysage et en écran partagé.
+- Votre jeton n'est jamais envoyé à un autre serveur.

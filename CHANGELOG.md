@@ -8,7 +8,10 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
-### [Unreleased]
+### [server-v0.13.0] — 2026-12-22
+
+#### Before updating
+- **Back up the database first:** the migration `0025` cannot be undone, and an older version refuses a database that went through it.
 
 #### Security
 - **A malformed MP4 file no longer stops the server:** reading the chapters of a downloaded file whose boxes announce an absurd size crashed the whole process.
@@ -107,7 +110,7 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Android App
 
-### [Unreleased]
+### [android-v0.5.0] — 2026-12-22
 
 #### Fixed
 - **Covers in Android Auto:** the lists and the player of the car had none, because Android Auto only reads covers through a content provider of the app and never sees the token of the server. The provider gives covers and nothing else.

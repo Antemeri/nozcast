@@ -1,0 +1,5 @@
+- Covers now show in Android Auto.
+- Skipping the outro moves on properly: the next episode keeps its position and the sleep timer is respected.
+- The widget works with the app closed.
+- Player controls stay visible in landscape and split screen.
+- Your token is never sent to another server.
