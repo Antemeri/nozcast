@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 7.1 seulement, qui ne connaît pas les icônes adaptatives de drawable-v26 : l'icône de l'appli. -->
+    <drawable name="shortcut_resume">@mipmap/ic_launcher</drawable>
+    <drawable name="shortcut_queue">@mipmap/ic_launcher</drawable>
+    <drawable name="shortcut_inbox">@mipmap/ic_launcher</drawable>
+    <drawable name="shortcut_search">@mipmap/ic_launcher</drawable>
+</resources>

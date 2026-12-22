@@ -1,5 +1,6 @@
 package io.github.antemeri.nozcast
 
+import android.app.SearchManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -9,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,8 +21,8 @@ import io.github.antemeri.nozcast.ui.components.LocalCoverTints
 import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 
 class MainActivity : ComponentActivity() {
-    /** Augmente à chaque appui sur la notification, pour que l'écran ouvre le lecteur. */
-    private var openPlayerRequests by mutableIntStateOf(0)
+    /** Ce que demande un raccourci, un partage, une commande vocale ou la notification, tant que l'écran n'a pas suivi. */
+    private var request by mutableStateOf<Launch?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,7 +45,7 @@ class MainActivity : ComponentActivity() {
                 }
                 NozcastTheme(current.theme) {
                     CompositionLocalProvider(LocalCoverTints provides current.coverTints) {
-                        NozcastApp(openPlayerRequests)
+                        NozcastApp(request, onRequestDone = { request = null })
                     }
                 }
             }
@@ -58,8 +59,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
-        if (intent?.action == ACTION_OPEN_PLAYER) openPlayerRequests++
+        // Rouverte depuis les applis récentes, l'activité reçoit encore sa première demande : elle a déjà été suivie.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        launchOf(
+            intent.action,
+            sharedText = intent.text(Intent.EXTRA_TEXT),
+            spokenWords = intent.text(SearchManager.QUERY),
+        )?.let { request = it }
     }
+
+    /** N'importe quelle appli remplit ces champs : un contenu illisible ne doit pas arrêter celle-ci. */
+    private fun Intent.text(name: String): String? =
+        runCatching { getCharSequenceExtra(name)?.toString() }.getOrNull()
 
     companion object {
         const val ACTION_OPEN_PLAYER = "io.github.antemeri.nozcast.OPEN_PLAYER"

@@ -39,6 +39,13 @@ internal val MediaItem.skipOutroMs: Long get() = (mediaMetadata.extras?.getInt(K
 
 internal val MediaItem.durationMs: Long get() = mediaMetadata.durationMs ?: 0
 
+/**
+ * Ce qu'une commande vocale demande au lecteur, ou null pour un épisode choisi dans une liste. Vide pour « joue
+ * Nozcast » : Android Auto et l'Assistant envoient alors un morceau sans numéro.
+ */
+internal val MediaItem.spokenWords: String?
+    get() = if (mediaId.isEmpty() && requestMetadata.mediaUri == null) requestMetadata.searchQuery.orEmpty() else null
+
 internal inline fun MediaItem.withExtras(change: Bundle.() -> Unit): MediaItem {
     val extras = Bundle(mediaMetadata.extras ?: Bundle.EMPTY).apply(change)
     return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras).build()).build()

@@ -1,6 +1,7 @@
 package io.github.antemeri.nozcast.data
 
 import kotlinx.coroutines.runBlocking
+import io.github.antemeri.nozcast.data.api.NewPodcast
 import io.github.antemeri.nozcast.data.api.ServerClient
 import io.github.antemeri.nozcast.settings.ServerConnection
 import mockwebserver3.MockResponse
@@ -11,6 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Parle à un faux serveur lancé sur le PC le temps du test. */
 class ServerClientTest {
@@ -107,6 +110,30 @@ class ServerClientTest {
         other.enqueue(MockResponse(code = 200, body = "<html>"))
         assertEquals(LoadError.NotNozcast, statusError())
         assertNull(other.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun `attend plus longtemps quand le serveur va lire une page`() = runBlocking {
+        val podcast = """{"id":9,"title":"P","cover_url":"/c","episode_count":0,"downloaded_count":0,"to_hear_count":0}"""
+        fun late(body: String) =
+            server.enqueue(MockResponse.Builder().headersDelay(900, TimeUnit.MILLISECONDS).body(body).build())
+        val api = ServerClient(answerWithin = 300.milliseconds).api(connection)
+        val page = NewPodcast("https://example.org/phare")
+
+        late(podcast)
+        assertEquals(9L, api.addPodcast(page).id)
+        late(podcast)
+        assertEquals(9L, api.previewPodcast(page).id)
+        repeat(2) {
+            val names = server.takeRequest().headers.names()
+            assertEquals("rien de plus n'est envoyé", emptyList<String>(), names.filter { it.contains("patience", ignoreCase = true) })
+        }
+
+        // Toutes les autres demandes gardent le délai habituel.
+        late("""{"version":"1","podcast_count":1,"episode_count":2,"downloaded_count":0}""")
+        var error: LoadError? = null
+        loading(onError = { error = it }) { api.status() }
+        assertEquals(LoadError.Timeout, error)
     }
 
     @Test

@@ -33,10 +33,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +53,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.CoverArt
@@ -65,6 +70,7 @@ import io.github.antemeri.nozcast.ui.model.EpisodeUi
 import io.github.antemeri.nozcast.ui.model.PodcastUi
 import io.github.antemeri.nozcast.ui.model.SampleData
 import io.github.antemeri.nozcast.ui.model.ShelfUi
+import io.github.antemeri.nozcast.ui.model.matching
 import io.github.antemeri.nozcast.ui.screens.library.PodcastRow
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 import io.github.antemeri.nozcast.ui.theme.NozcastTheme
@@ -94,6 +100,10 @@ fun SearchScreen(
     onOpenExplore: (() -> Unit)? = null,
     onToggleQueue: (EpisodeUi) -> Unit = {},
     onTogglePlayed: (EpisodeUi) -> Unit = {},
+    onShareAddress: (String) -> Unit = {},
+    /** Vrai pour ouvrir le clavier tout de suite. [onTyping] suit dès que c'est fait. */
+    readyToType: Boolean = false,
+    onTyping: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val focus = LocalFocusManager.current
@@ -107,14 +117,22 @@ fun SearchScreen(
 
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = contentPadding) {
-            item(key = "header") { Header(state.query, onQueryChange, onSearch = { focus.clearFocus() }) }
-            // Une adresse collée ne se cherche pas : elle s'ajoute telle quelle.
-            state.feedAddress?.takeIf { state.canAdd }?.let { address ->
+            item(key = "header") {
+                Header(state.query, onQueryChange, onSearch = { focus.clearFocus() }, readyToType, onTyping)
+            }
+            // Une adresse collée ou partagée ne se cherche pas : elle s'ajoute telle quelle.
+            state.feedAddress?.let { address ->
                 item(key = "feed") {
-                    FeedAddressCard(
-                        address, adding = address in state.adding, addedId = state.added[address],
-                        onAdd = { onAddAddress(address) }, onOpen = onOpenPodcast,
-                    )
+                    if (state.canAdd) {
+                        FeedAddressCard(
+                            address, adding = address in state.adding, addedId = state.added[address],
+                            onAdd = { onAddAddress(address) }, onOpen = onOpenPodcast,
+                        )
+                    } else {
+                        AddressCard(address, stringResource(R.string.search_feed_member)) {
+                            Button({ onShareAddress(address) }) { Text(stringResource(R.string.action_share)) }
+                        }
+                    }
                 }
                 state.feedError?.takeIf { it.first == address }?.let { (_, error) ->
                     item(key = "feed-error") {
@@ -243,7 +261,22 @@ private fun directorySourceLabel(source: String): String = when (source) {
 }
 
 @Composable
-private fun Header(query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit) {
+private fun Header(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    readyToType: Boolean,
+    onTyping: () -> Unit,
+) {
+    val field = remember { FocusRequester() }
+    val window = LocalWindowInfo.current
+    LaunchedEffect(readyToType) {
+        if (!readyToType) return@LaunchedEffect
+        // Appli fermée, Android n'ouvre pas le clavier avant que la fenêtre soit active.
+        snapshotFlow { window.isWindowFocused }.first { it }
+        field.requestFocus()
+        onTyping()
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -261,7 +294,7 @@ private fun Header(query: String, onQueryChange: (String) -> Unit, onSearch: () 
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            modifier = Modifier.fillMaxWidth().focusRequester(field).semantics { contentDescription = label },
             placeholder = { Text(label) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, Modifier.size(22.dp)) },
             trailingIcon = if (query.isEmpty()) null else {
@@ -290,7 +323,7 @@ private fun Header(query: String, onQueryChange: (String) -> Unit, onSearch: () 
     }
 }
 
-/** Propose d'ajouter le flux dont l'adresse a été collée, puis d'ouvrir le podcast créé. */
+/** Propose d'ajouter le podcast de cette adresse, puis de l'ouvrir. */
 @Composable
 private fun FeedAddressCard(
     address: String,
@@ -298,7 +331,40 @@ private fun FeedAddressCard(
     addedId: Long?,
     onAdd: () -> Unit,
     onOpen: (Long) -> Unit,
-) {
+) = AddressCard(address, stringResource(R.string.search_feed_hint)) {
+    when {
+        adding -> {
+            val label = stringResource(R.string.search_adding)
+            CircularProgressIndicator(
+                Modifier.size(28.dp).semantics { contentDescription = label },
+                trackColor = NozcastColors.SurfaceHigh, strokeWidth = 3.dp,
+            )
+        }
+        addedId != null -> Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                Modifier.weight(1f).padding(end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), NozcastColors.OnSageContainer)
+                Text(
+                    stringResource(R.string.search_feed_added), color = NozcastColors.OnSageContainer,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            Button({ onOpen(addedId) }) { Text(stringResource(R.string.search_feed_open)) }
+        }
+        else -> Button(onAdd) { Text(stringResource(R.string.search_add)) }
+    }
+}
+
+/** Adresse collée ou partagée, et ce qu'on peut en faire. */
+@Composable
+private fun AddressCard(address: String, hint: String, action: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
         shape = MaterialTheme.shapes.large,
@@ -317,38 +383,11 @@ private fun FeedAddressCard(
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stringResource(R.string.search_feed_hint),
+                hint,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            when {
-                adding -> {
-                    val label = stringResource(R.string.search_adding)
-                    CircularProgressIndicator(
-                        Modifier.size(28.dp).semantics { contentDescription = label },
-                        trackColor = NozcastColors.SurfaceHigh, strokeWidth = 3.dp,
-                    )
-                }
-                addedId != null -> Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        Modifier.weight(1f).padding(end = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), NozcastColors.OnSageContainer)
-                        Text(
-                            stringResource(R.string.search_feed_added), color = NozcastColors.OnSageContainer,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                    Button({ onOpen(addedId) }) { Text(stringResource(R.string.search_feed_open)) }
-                }
-                else -> Button(onAdd) { Text(stringResource(R.string.search_add)) }
-            }
+            action()
         }
     }
 }
@@ -452,11 +491,18 @@ private fun SearchPreview() {
 
 @Preview(widthDp = 390, heightDp = 500)
 @Composable
-private fun FeedAddressPreview() {
+private fun FeedAddressPreview() = AddressPreview(canAdd = true)
+
+@Preview(widthDp = 390, heightDp = 500)
+@Composable
+private fun MemberAddressPreview() = AddressPreview(canAdd = false)
+
+@Composable
+private fun AddressPreview(canAdd: Boolean) {
     NozcastTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             SearchScreen(
-                SearchUiState("https://example.org/radio-phare/feed.xml"),
+                SearchUiState("https://example.org/radio-phare/feed.xml", canAdd = canAdd),
                 emptyList(), SampleData.shelf, PaddingValues(0.dp), {}, {}, {}, {}, {}, {}, {}, {}, {},
             )
         }

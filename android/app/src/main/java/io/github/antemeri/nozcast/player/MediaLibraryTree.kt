@@ -1,16 +1,19 @@
 package io.github.antemeri.nozcast.player
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaConstants
 import kotlinx.coroutines.flow.first
 import io.github.antemeri.nozcast.AppContainer
 import io.github.antemeri.nozcast.R
-import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.playable
 import io.github.antemeri.nozcast.data.db.Download
 import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.ui.model.PodcastUi
 import io.github.antemeri.nozcast.ui.model.toUi
 
 /**
@@ -73,6 +76,24 @@ internal class MediaLibraryTree(
         return ep.toUi(conn).toMediaItem()
     }
 
+    /** Dernière recherche : Android Auto l'annonce d'abord, puis en demande les pages. */
+    private var lastSearch: Pair<String, List<MediaItem>>? = null
+
+    /** Podcasts, puis épisodes, sous leur propre titre. */
+    suspend fun search(query: String): List<MediaItem> {
+        val (podcasts, episodes) = container.finder.search(query)
+        val found = podcasts.map { podcastFolder(it).under(R.string.search_podcasts) } +
+            episodes.map { it.toMediaItem().under(R.string.search_episodes) }
+        lastSearch = query to found
+        return found
+    }
+
+    suspend fun found(query: String): List<MediaItem> = lastSearch?.takeIf { it.first == query }?.second ?: search(query)
+
+    @OptIn(UnstableApi::class)
+    private fun MediaItem.under(title: Int) =
+        withExtras { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, context.getString(title)) }
+
     private suspend fun resumeItems(): List<MediaItem> {
         val catalog = loading(onError = {}) { container.podcasts.catalog() }
             ?: loading(onError = {}) { container.podcasts.savedCatalog() }
@@ -98,17 +119,16 @@ internal class MediaLibraryTree(
         val catalog = loading(onError = {}) { container.podcasts.catalog() }
             ?: loading(onError = {}) { container.podcasts.savedCatalog() }
             ?: return emptyList()
-        return catalog.podcasts.map { p ->
-            val ui = p.toUi(catalog.server)
-            folderItem(
-                id = "$NODE_PODCAST_PREFIX${p.id}",
-                title = p.title,
-                subtitle = p.author.takeIf { it.isNotBlank() },
-                artworkUri = sharedCover(ui.cover.smallImage),
-                mediaType = MediaMetadata.MEDIA_TYPE_PODCAST,
-            )
-        }
+        return catalog.podcasts.map { podcastFolder(it.toUi(catalog.server)) }
     }
+
+    private fun podcastFolder(podcast: PodcastUi) = folderItem(
+        id = "$NODE_PODCAST_PREFIX${podcast.id}",
+        title = podcast.title,
+        subtitle = podcast.details?.author?.takeIf { it.isNotBlank() },
+        artworkUri = sharedCover(podcast.cover.smallImage),
+        mediaType = MediaMetadata.MEDIA_TYPE_PODCAST,
+    )
 
     private suspend fun podcastEpisodes(podcastId: Long): List<MediaItem> {
         val (server, page) = loading(onError = {}) {

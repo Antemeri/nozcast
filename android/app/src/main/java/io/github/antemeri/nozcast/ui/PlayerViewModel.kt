@@ -151,11 +151,7 @@ class PlayerViewModel(private val context: Application, private val container: A
         viewModelScope.launch {
             container.connections.state.collectLatest { state ->
                 suggestion.value = null
-                val server = (state as? ConnectionState.Ready)?.connection?.key ?: return@collectLatest
-                val last = container.lastEpisodes.find(server) ?: return@collectLatest
-                if (container.progress.find(server, last.episodeId)?.played != true) {
-                    suggestion.value = last.toEpisodeUi()
-                }
+                if (state is ConnectionState.Ready) suggestion.value = container.finder.last()
             }
         }
     }
@@ -171,6 +167,32 @@ class PlayerViewModel(private val context: Application, private val container: A
         clearPendingSeek()
         if (player.currentMediaItem?.mediaId != episode.id.toString()) load(player, episode)
         Util.handlePlayButtonAction(player)
+    }
+
+    /**
+     * Relance ce qui est chargé, sinon le dernier épisode écouté, et ne met jamais en pause. [onDone] dit si quelque
+     * chose joue.
+     */
+    fun resume(onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val player = connect()
+            val finished = player?.currentMediaItem == null || player.playbackState == Player.STATE_ENDED
+            val episode = if (finished) container.finder.toResume() else null
+            if (player == null || (finished && episode == null)) return@launch onDone(false)
+            clearPendingSeek()
+            if (episode != null) load(player, episode)
+            Util.handlePlayButtonAction(player)
+            onDone(true)
+        }
+    }
+
+    /** Écoute ce que désigne une phrase dite à voix haute. Rien trouvé : ce qui joue continue. */
+    fun listen(words: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val episode = container.finder.named(words)
+            if (episode != null) play(episode)
+            onDone(episode != null)
+        }
     }
 
     /**

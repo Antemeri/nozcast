@@ -7,7 +7,7 @@
 
     <!-- Recherche -->
     <string name="search_field">Podcast or episode</string>
-    <string name="search_hint">Search your podcasts and their episodes, find new podcasts, or paste the address of an RSS feed.</string>
+    <string name="search_hint">Search your podcasts and their episodes, find new podcasts, or paste an address: an RSS feed, an Apple Podcasts page or the podcast\'s website.</string>
     <string name="search_podcasts">My podcasts</string>
     <string name="search_episodes">Episodes</string>
     <string name="search_more">The %1$d most recent of %2$d. Refine your search to see the others.</string>
@@ -21,7 +21,7 @@
     <string name="search_adding">Adding</string>
     <string name="search_resume">Resume</string>
     <string name="search_followed">Following</string>
-    <string name="search_added">Podcast added. Your server is downloading the latest episodes.</string>
+    <string name="search_added">Podcast added. Your server will download its next episodes.</string>
     <string name="action_clear">Clear</string>
 
     <!-- Actions (read by TalkBack when a button only has an icon) -->
@@ -91,7 +91,7 @@
     <string name="error_forbidden_title">Administrators only</string>
     <string name="error_forbidden">Your account can listen, but not change the library. Ask a server administrator.</string>
     <string name="error_bad_feed_title">Podcast feed unreadable</string>
-    <string name="error_bad_feed">The server could not read this feed. Check the address, or try again later.</string>
+    <string name="error_bad_feed">The server found no readable podcast feed. Check the address, or try again later.</string>
     <string name="error_bad_request_title">Request refused</string>
     <string name="error_bad_request">The server did not accept this request. The technical detail says why.</string>
     <string name="error_not_found_title">Not found on the server</string>
@@ -237,8 +237,9 @@
     <string name="timer_to">To</string>
     <string name="timer_from_title">Range start</string>
     <string name="timer_to_title">Range end</string>
-    <string name="search_feed_title">Add this RSS feed</string>
-    <string name="search_feed_hint">Your server reads the feed, then downloads the latest episodes.</string>
+    <string name="search_feed_title">Add this podcast</string>
+    <string name="search_feed_hint">Your server reads the list of its episodes, then downloads the next ones as they come out.</string>
+    <string name="search_feed_member">Only an administrator of your server can add a podcast. Send them this address.</string>
     <string name="search_feed_added">Added to your library</string>
     <string name="search_feed_open">Open the podcast</string>
     <string name="settings_server_status">Server status</string>
@@ -400,6 +401,9 @@
     <string name="widget_idle">Nothing playing</string>
     <string name="widget_skip_back">Skip back</string>
     <string name="widget_skip_forward">Skip forward</string>
+    <string name="shortcut_resume">Resume listening</string>
+    <string name="resume_nothing">Nothing to resume</string>
+    <string name="voice_nothing">Nothing to play for “%1$s”.</string>
 
     <!-- Home feed, Favourites, History & Bookmarks -->
     <string name="home_feed_title">Latest episodes</string>

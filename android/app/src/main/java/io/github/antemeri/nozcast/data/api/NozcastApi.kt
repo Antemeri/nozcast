@@ -3,6 +3,7 @@ package io.github.antemeri.nozcast.data.api
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Headers
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -27,7 +28,11 @@ interface NozcastApi {
     @GET("api/v1/podcasts/{id}")
     suspend fun podcast(@Path("id") id: Long): Podcast
 
-    /** S'abonne à un flux. Si le podcast est déjà suivi, le serveur le redonne sans rien changer. */
+    /**
+     * S'abonne au podcast de cette adresse : celle de son flux, de sa page Apple Podcasts ou de son site. S'il est
+     * déjà suivi, le serveur le redonne sans rien changer. Il laisse une minute à un flux, et plus à une page.
+     */
+    @Headers("$PATIENCE: 90")
     @POST("api/v1/podcasts")
     suspend fun addPodcast(@Body podcast: NewPodcast): Podcast
 
@@ -81,6 +86,7 @@ interface NozcastApi {
     suspend fun exploreEpisodes(@Query("country") country: String? = null): ExploreEpisodesResponse
 
     /** Charge un podcast pour l'explorer et l'écouter sans s'y abonner. */
+    @Headers("$PATIENCE: 90")
     @POST("api/v1/explore/preview")
     suspend fun previewPodcast(@Body podcast: NewPodcast): Podcast
 

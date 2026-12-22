@@ -29,10 +29,11 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
 
+        <!-- « singleTask » : un lien partagé rejoint l'appli déjà ouverte au lieu d'en ouvrir une seconde. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:label="@string/app_name"
             android:theme="@style/Theme.Nozcast"
             android:windowSoftInputMode="adjustResize">
@@ -41,6 +42,27 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Lien de podcast partagé par un navigateur ou une autre appli. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- « Joue L'Heure du Phare sur Nozcast », dit au téléphone. -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- Appui long sur la tuile des réglages rapides. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- « exported » : Android, Android Auto, le casque et la montre doivent pouvoir commander la lecture. -->
@@ -75,6 +97,21 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/nozcast_widget_info" />
         </receiver>
+
+        <!-- Tuile des réglages rapides : lecture et pause. La permission la réserve à Android. -->
+        <service
+            android:name=".tile.PlaybackTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
 
         <!-- Bouton lecture du casque quand l'appli est fermée : relance le dernier épisode. -->
         <receiver
