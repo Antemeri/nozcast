@@ -19,6 +19,7 @@ class LaunchTest {
         assertEquals(Launch.Resume, launchOf("io.github.antemeri.nozcast.RESUME"))
         assertEquals(Launch.Queue, launchOf("io.github.antemeri.nozcast.QUEUE"))
         assertEquals(Launch.Inbox, launchOf("io.github.antemeri.nozcast.INBOX"))
+        assertEquals(Launch.News, launchOf("io.github.antemeri.nozcast.NEWS"))
         assertEquals(Launch.Search(""), launchOf("io.github.antemeri.nozcast.SEARCH"))
     }
 
@@ -30,6 +31,7 @@ class LaunchTest {
         assertNull(launchOf("android.service.quicksettings.action.QS_TILE_PREFERENCES"))
         assertNull(launchOf("settings"))
         assertNull(launchOf("io.github.antemeri.nozcast.PODCAST/12"))
+        assertNull(launchOf("io.github.antemeri.nozcast.NEWS/12"))
     }
 
     /** Un nom mal recopié entre les deux fichiers ne se verrait qu'en touchant le raccourci. */

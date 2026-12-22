@@ -63,7 +63,9 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.LoadError
+import io.github.antemeri.nozcast.settings.AlertScope
 import io.github.antemeri.nozcast.ui.Loadable
+import io.github.antemeri.nozcast.ui.components.AlertsCard
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
 import io.github.antemeri.nozcast.ui.components.CoverEpisodeRow
@@ -116,6 +118,8 @@ fun HomeScreen(
     onOpenMenu: (EpisodeUi) -> Unit,
     onToggleQueue: (EpisodeUi) -> Unit,
     onTogglePlayed: (EpisodeUi) -> Unit,
+    /** Réponse à la question sur les notifications ; null quand elle n'est pas à poser. */
+    onChooseAlerts: ((AlertScope) -> Unit)? = null,
     hour: Int = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
 ) {
     val listState = rememberLazyListState()
@@ -177,6 +181,11 @@ fun HomeScreen(
                             onOpenHistory = onOpenHistory,
                             modifier = Modifier.padding(top = 18.dp),
                         )
+                    }
+                }
+                if (onChooseAlerts != null) {
+                    item(key = "alerts") {
+                        AlertsCard(onChooseAlerts, Modifier.padding(start = ScreenPadding, top = 20.dp, end = ScreenPadding))
                     }
                 }
                 stickyHeader(key = "feed-header") {

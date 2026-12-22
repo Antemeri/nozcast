@@ -11,8 +11,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -26,6 +29,12 @@ import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.data.serverError
 import io.github.antemeri.nozcast.data.repository.PodcastPage
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
+import io.github.antemeri.nozcast.settings.AppSettingsStore
+import io.github.antemeri.nozcast.settings.ConnectionState
+import io.github.antemeri.nozcast.settings.ConnectionStore
+import io.github.antemeri.nozcast.settings.PodcastAlert
+import io.github.antemeri.nozcast.settings.of
+import io.github.antemeri.nozcast.settings.with
 import io.github.antemeri.nozcast.ui.container
 import io.github.antemeri.nozcast.ui.components.title
 import io.github.antemeri.nozcast.ui.model.DownloadChoice
@@ -88,6 +97,8 @@ class PodcastViewModel(
     private val podcastId: Long,
     private val repository: PodcastRepository,
     network: NetworkMonitor,
+    private val connections: ConnectionStore,
+    private val appSettings: AppSettingsStore,
     private val writeScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PodcastUiState())
@@ -104,6 +115,11 @@ class PodcastViewModel(
     private val _notices = MutableSharedFlow<PodcastNotice>(extraBufferCapacity = 4)
     val notices = _notices.asSharedFlow()
 
+    /** Notifications de ce podcast, ou null s'il suit les réglages. Ce choix reste sur le téléphone. */
+    val alert = combine(appSettings.state, connections.state) { settings, connection ->
+        settings?.alerts?.of((connection as? ConnectionState.Ready)?.connection?.key, podcastId)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** Nombre d'épisodes déjà reçus du serveur pour le filtre en cours. */
     private var offset = 0
 
@@ -117,6 +133,13 @@ class PodcastViewModel(
         _state.update { it.copy(refreshing = true) }
         loadHeader()
         loadPage(first = true)
+    }
+
+    fun setAlert(alert: PodcastAlert?) {
+        (writeScope ?: viewModelScope).launch {
+            val server = connections.current()?.key ?: return@launch
+            appSettings.update { it.copy(alerts = it.alerts.with(server, podcastId, alert)) }
+        }
     }
 
     fun choose(filter: EpisodeFilter) {
@@ -444,7 +467,7 @@ class PodcastViewModel(
         /** Fabrique liée à l'identifiant du podcast ouvert. */
         fun factory(id: Long) = viewModelFactory {
             initializer {
-                container().run { PodcastViewModel(id, podcasts, network, mainScope) }
+                container().run { PodcastViewModel(id, podcasts, network, connections, appSettings, mainScope) }
             }
         }
     }

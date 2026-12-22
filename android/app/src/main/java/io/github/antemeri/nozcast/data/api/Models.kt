@@ -256,6 +256,10 @@ data class Chapter(
     @SerialName("image_url") val imageUrl: String? = null,
 )
 
+/** Forme du son d'un épisode : son volume du début à la fin, de 0 (le plus calme) à 100 (le plus fort). */
+@Serializable
+data class Waveform(val levels: List<Int>)
+
 @Serializable
 data class TranscriptList(val segments: List<TranscriptSegment>)
 

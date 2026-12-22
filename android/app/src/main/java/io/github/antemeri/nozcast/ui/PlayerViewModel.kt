@@ -18,6 +18,7 @@ import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ import kotlinx.coroutines.sync.withLock
 import io.github.antemeri.nozcast.AppContainer
 import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.Chapter
+import io.github.antemeri.nozcast.data.api.Waveform
 import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.player.PendingSeek
@@ -81,6 +83,12 @@ class PlayerViewModel(private val context: Application, private val container: A
     /** Chapitres chargés pour chaque épisode écouté. */
     private val chaptersByEpisode = MutableStateFlow<Map<Long, List<Chapter>>>(emptyMap())
 
+    /** Dernière forme du son trouvée, avec son épisode : elle ne doit pas s'afficher sur le suivant. */
+    private val lastWaveform = MutableStateFlow<Pair<Long, Waveform>?>(null)
+
+    /** Ouvertures du lecteur. La place d'avance permet de les noter sans attendre. */
+    private val openings = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     private val shown = combine(
         loaded, suggestion, localProgress, speeds, container.appSettings.state,
     ) { loaded, suggestion, local, speeds, settings ->
@@ -117,12 +125,23 @@ class PlayerViewModel(private val context: Application, private val container: A
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), 0)
 
+    /** Niveau de la voix, de 0 à 1. Mesuré seulement tant qu'un écran le demande. */
+    fun voiceLevel(): Float = container.voiceLevel.read()
+
     /** Chapitres de l'épisode en cours (vide s'il n'en a pas ou qu'ils ne sont pas encore chargés). */
     val chapters: StateFlow<List<Chapter>> = combine(
         state.map { it?.episode?.id }.distinctUntilChanged(),
         chaptersByEpisode,
     ) { id, map ->
         if (id == null) emptyList() else map[id].orEmpty()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Forme du son de l'épisode en cours, vide si elle est inconnue ou si la barre droite est préférée. */
+    val soundLevels: StateFlow<List<Int>> = combine(
+        state.map { it?.episode?.id }.distinctUntilChanged(),
+        lastWaveform,
+    ) { id, last ->
+        last?.takeIf { it.first == id }?.second?.levels.orEmpty()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private var controller: MediaController? = null
@@ -149,11 +168,32 @@ class PlayerViewModel(private val context: Application, private val container: A
             }
         }
         viewModelScope.launch {
+            // Une première fois sans attendre la réponse du serveur, pour la forme déjà gardée ; puis quand il a dit
+            // s'il a l'épisode.
+            combine(
+                state.map { it?.episode?.id }.distinctUntilChanged(),
+                episodeMeta,
+                container.appSettings.state.map { it?.soundBar == true },
+            ) { id, meta, wanted ->
+                id?.takeIf { wanted }?.let { it to (meta[it]?.downloaded == true) }
+            }.distinctUntilChanged().collectLatest { episode ->
+                val (id, downloaded) = episode ?: return@collectLatest lastWaveform.update { null }
+                container.waveforms.watch(id, downloaded, openings).collect { found ->
+                    lastWaveform.value = found?.let { id to it }
+                }
+            }
+        }
+        viewModelScope.launch {
             container.connections.state.collectLatest { state ->
                 suggestion.value = null
                 if (state is ConnectionState.Ready) suggestion.value = container.finder.last()
             }
         }
+    }
+
+    /** À appeler quand le lecteur s'ouvre ou que l'appli revient : ce qu'une panne a empêché se retente. */
+    fun onOpened() {
+        openings.tryEmit(Unit)
     }
 
     /** Dernier épisode écouté d'après le serveur. Une écoute faite hors ligne reste prioritaire. */

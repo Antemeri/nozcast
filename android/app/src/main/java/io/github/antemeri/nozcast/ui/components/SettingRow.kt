@@ -266,7 +266,7 @@ fun <T> ChoiceSheet(
     }
 }
 
-/** Heure de début ou de fin. Un appui ouvre l'horloge pour la changer. */
+/** Une heure, par exemple de début ou de fin. Un appui ouvre l'horloge, sous le titre [title], pour la changer. */
 @Composable
 fun TimeField(
     label: Int,
@@ -274,11 +274,12 @@ fun TimeField(
     onChange: (Int) -> Unit,
     corner: PinchedCorner,
     modifier: Modifier,
+    title: Int = if (label == R.string.timer_from) R.string.timer_from_title else R.string.timer_to_title,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     if (choosing) {
         TimeDialog(
-            title = if (label == R.string.timer_from) R.string.timer_from_title else R.string.timer_to_title,
+            title = title,
             minuteOfDay = minuteOfDay,
             onDismiss = { choosing = false },
             onConfirm = {

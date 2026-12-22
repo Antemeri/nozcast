@@ -142,6 +142,10 @@ interface NozcastApi {
     @GET("api/v1/episodes/{id}/chapters")
     suspend fun chapters(@Path("id") id: Long): ChapterList
 
+    @Headers("$PATIENCE: 90")
+    @GET("api/v1/episodes/{id}/waveform")
+    suspend fun waveform(@Path("id") id: Long): Waveform
+
     @GET("api/v1/episodes/{id}/transcript")
     suspend fun transcript(@Path("id") id: Long): TranscriptList
 

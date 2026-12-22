@@ -18,6 +18,7 @@ import androidx.room3.Upsert
 import androidx.room3.migration.AutoMigrationSpec
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 
 // Room : une base SQLite sur le téléphone. Chaque classe « @Entity » est une table, et Room
 // écrit le code des requêtes à la compilation, en vérifiant le SQL au passage.
@@ -76,6 +77,7 @@ data class SavedPage(
 data class ProgressRevision(@PrimaryKey val server: String, val revision: Long)
 
 /** De quoi afficher et lancer un épisode sans demander au serveur. */
+@Serializable
 data class EpisodeCard(
     val episodeId: Long,
     val podcastId: Long,

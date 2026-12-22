@@ -45,8 +45,12 @@
     <string name="settings_theme_black_hint">Pour écran OLED</string>
     <string name="settings_theme_brown">Brun</string>
     <string name="settings_theme_brown_hint">Plus chaud</string>
+    <string name="settings_sound_bar">Barre en forme de son</string>
+    <string name="settings_sound_bar_hint">Montre les passages calmes et animés des épisodes téléchargés sur le serveur</string>
     <string name="settings_cover_tints">Teintes des pochettes</string>
     <string name="settings_cover_tints_hint">Colore le haut des écrans avec la pochette</string>
+    <string name="settings_living_player">Fond qui suit la voix</string>
+    <string name="settings_living_player_hint">Fait bouger doucement la couleur du lecteur</string>
     <string name="settings_language">Langue</string>
     <string name="settings_language_system">Langue du système</string>
     <string name="settings_language_french">Français</string>

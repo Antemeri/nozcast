@@ -179,6 +179,7 @@ fun SettingsScreen(
             }
             PlaybackSection(app, autoCompletePercent, showAutoComplete = state.host != null, actions, onChoose = { choice = it })
             TimerSection(timer, actions, onChoose = { choice = it })
+            AlertsSection(app.alerts) { change -> actions.onChangeApp { it.copy(alerts = change(it.alerts)) } }
             DownloadsSection(app, phoneEpisodes, phoneBytes, actions)
             ModulesSection(app, actions, onChoose = { choice = it })
             AppearanceSection(app, actions, onChoose = { choice = it })
@@ -204,7 +205,7 @@ fun SettingsScreen(
 
 /** Un titre, puis une carte qui réunit les lignes de la section. */
 @Composable
-private fun Section(title: Int, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: Int, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(title),
@@ -626,8 +627,14 @@ private fun ModulesSection(app: AppSettings, actions: SettingsActions, onChoose:
 private fun AppearanceSection(app: AppSettings, actions: SettingsActions, onChoose: (Choice) -> Unit) {
     Section(R.string.settings_section_appearance) {
         ChoiceRow(R.string.settings_theme, { onChoose(Choice.Theme) }, value = themeLabel(app.theme))
+        OptionRow(R.string.settings_sound_bar, R.string.settings_sound_bar_hint, app.soundBar) {
+            actions.onChangeApp { it.copy(soundBar = !it.soundBar) }
+        }
         OptionRow(R.string.settings_cover_tints, R.string.settings_cover_tints_hint, app.coverTints) {
             actions.onChangeApp { it.copy(coverTints = !it.coverTints) }
+        }
+        OptionRow(R.string.settings_living_player, R.string.settings_living_player_hint, app.livingPlayer) {
+            actions.onChangeApp { it.copy(livingPlayer = !it.livingPlayer) }
         }
         // Android 13+ seulement : en dessous, l'appli suit la langue du téléphone.
         if (AppLanguage.isSupported) {

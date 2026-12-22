@@ -113,7 +113,7 @@ class ServerClientTest {
     }
 
     @Test
-    fun `attend plus longtemps quand le serveur va lire une page`() = runBlocking {
+    fun `attend plus longtemps quand le serveur va lire une page ou tout un episode`() = runBlocking {
         val podcast = """{"id":9,"title":"P","cover_url":"/c","episode_count":0,"downloaded_count":0,"to_hear_count":0}"""
         fun late(body: String) =
             server.enqueue(MockResponse.Builder().headersDelay(900, TimeUnit.MILLISECONDS).body(body).build())
@@ -124,7 +124,9 @@ class ServerClientTest {
         assertEquals(9L, api.addPodcast(page).id)
         late(podcast)
         assertEquals(9L, api.previewPodcast(page).id)
-        repeat(2) {
+        late("""{"levels":[5]}""")
+        assertEquals(listOf(5), api.waveform(7).levels)
+        repeat(3) {
             val names = server.takeRequest().headers.names()
             assertEquals("rien de plus n'est envoyé", emptyList<String>(), names.filter { it.contains("patience", ignoreCase = true) })
         }

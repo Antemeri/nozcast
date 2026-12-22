@@ -12,12 +12,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.alerts.AlertWorker
+import io.github.antemeri.nozcast.alerts.isNewsShown
+import io.github.antemeri.nozcast.alerts.showNews
 import io.github.antemeri.nozcast.data.CoverCache
 import io.github.antemeri.nozcast.data.DownloadWorker
 import io.github.antemeri.nozcast.data.NetworkMonitor
@@ -28,15 +33,18 @@ import io.github.antemeri.nozcast.data.db.Download
 import io.github.antemeri.nozcast.data.db.NozcastDatabase
 import io.github.antemeri.nozcast.data.repository.AudioFiles
 import io.github.antemeri.nozcast.data.repository.DownloadRepository
+import io.github.antemeri.nozcast.data.repository.NewsRepository
 import io.github.antemeri.nozcast.data.repository.PageCache
 import io.github.antemeri.nozcast.data.repository.AccountRepository
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.QueueRepository
+import io.github.antemeri.nozcast.data.repository.WaveformRepository
 import io.github.antemeri.nozcast.player.EpisodeFinder
 import io.github.antemeri.nozcast.player.NowPlaying
 import io.github.antemeri.nozcast.player.OnPhone
 import io.github.antemeri.nozcast.player.SleepTimer
+import io.github.antemeri.nozcast.player.VoiceLevel
 import io.github.antemeri.nozcast.player.toEpisodeUi
 import io.github.antemeri.nozcast.settings.AppSettingsStore
 import io.github.antemeri.nozcast.settings.ConnectionState
@@ -51,13 +59,15 @@ class AppContainer(val application: Application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val client = ServerClient()
     private val database = NozcastDatabase.open(application)
+    private val pages = PageCache(database.savedPages())
 
     /** Travaux du lecteur, qui se commande depuis le fil principal. Survit aux écrans et au service. */
     val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val connections = ConnectionStore(application, scope)
     val server = ServerAccess(client, connections::current)
-    val podcasts = PodcastRepository(server, client, PageCache(database.savedPages()))
+    val podcasts = PodcastRepository(server, client, pages)
+    val waveforms = WaveformRepository(server, pages)
     val progress = ProgressRepository(server, database.progress())
     val lastEpisodes = database.lastEpisode()
     val speeds = database.podcastSpeed()
@@ -78,10 +88,15 @@ class AppContainer(val application: Application) {
 
     val downloads = DownloadRepository(
         server, database.downloads(), audioFiles, httpClient, onAdded = { DownloadWorker.schedule(application) },
+        // Prise avec l'audio : hors ligne aussi, la barre de lecture a la forme du son.
+        onArrived = { if (appSettings.current().soundBar) waveforms.find(it, downloaded = true) },
     )
 
     /** Ce que le lecteur a chargé, ou null. Écrit par le service, montré par la tuile et le widget. */
     val nowPlaying = MutableStateFlow<NowPlaying?>(null)
+
+    /** Niveau de la voix. Mesuré par le service, montré par le fond du lecteur. */
+    internal val voiceLevel = VoiceLevel()
 
     /** Choisit l'épisode que lancent un raccourci, la tuile ou une commande vocale. */
     internal val finder = EpisodeFinder(podcasts, ::onPhone)
@@ -96,6 +111,16 @@ class AppContainer(val application: Application) {
         )
     }
 
+    /** Nouveaux épisodes à signaler. Hors des sauvegardes Google : l'état ne vaut que pour ce téléphone. */
+    val news = NewsRepository(
+        server, File(application.noBackupFilesDir, "news.json"), application::isNewsShown, application::showNews,
+    )
+
+    /** À appeler quand Android a pu permettre ou couper les notifications. */
+    fun refreshAlerts() {
+        scope.launch { AlertWorker.refresh(this@AppContainer, changed = false) }
+    }
+
     init {
         // « Wi-Fi seulement » change : les téléchargements en attente repartent avec la nouvelle contrainte.
         // La première valeur lue est l'état au démarrage, pas un changement : on l'ignore.
@@ -103,6 +128,14 @@ class AppContainer(val application: Application) {
             appSettings.state.filterNotNull().map { it.wifiOnly }.distinctUntilChanged().drop(1).collect {
                 if (downloads.hasWaiting()) DownloadWorker.schedule(application)
             }
+        }
+        // Le réglage des notifications ou le serveur change : les passages sont reprogrammés, ou arrêtés.
+        scope.launch {
+            val server = connections.state.filter { it != ConnectionState.Loading }
+                .map { (it as? ConnectionState.Ready)?.connection?.key }
+            combine(appSettings.state.filterNotNull().map { it.alerts }, server, ::Pair)
+                .distinctUntilChanged().drop(1)
+                .collect { AlertWorker.refresh(this@AppContainer, changed = true) }
         }
     }
 }

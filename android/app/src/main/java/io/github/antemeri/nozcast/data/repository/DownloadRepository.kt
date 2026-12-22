@@ -53,6 +53,8 @@ class DownloadRepository(
     private val files: AudioFiles,
     private val http: Call.Factory,
     private val onAdded: () -> Unit,
+    /** Prend ce qui accompagne l'audio d'un épisode, une fois toutes les copies arrivées. */
+    private val onArrived: suspend (episodeId: Long) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val running = Mutex()
@@ -86,15 +88,18 @@ class DownloadRepository(
     suspend fun run(): Boolean = running.withLock {
         val server = server.current()
         val postponed = mutableSetOf<Long>()
+        val asked = mutableListOf<Long>()
         while (true) {
             // Relu à chaque tour : un épisode a pu être ajouté pendant le précédent.
             val next = dao.waiting(server.key).firstOrNull { it.episode.episodeId !in postponed } ?: break
+            asked += next.episode.episodeId
             try {
                 withContext(Dispatchers.IO) { fetch(server, next) }
             } catch (_: IOException) {
                 postponed += next.episode.episodeId
             }
         }
+        asked.filter { dao.find(server.key, it)?.state == Download.DONE }.forEach { onArrived(it) }
         postponed.isEmpty()
     }
 

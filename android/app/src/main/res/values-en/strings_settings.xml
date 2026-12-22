@@ -45,8 +45,12 @@
     <string name="settings_theme_black_hint">For OLED screens</string>
     <string name="settings_theme_brown">Brown</string>
     <string name="settings_theme_brown_hint">Warmer</string>
+    <string name="settings_sound_bar">Waveform progress bar</string>
+    <string name="settings_sound_bar_hint">Shows the quiet and lively parts of episodes downloaded on the server</string>
     <string name="settings_cover_tints">Cover tints</string>
     <string name="settings_cover_tints_hint">Colors the top of screens with the cover</string>
+    <string name="settings_living_player">Background that follows the voice</string>
+    <string name="settings_living_player_hint">Gently moves the player\'s color</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System language</string>
     <string name="settings_language_french">Français</string>

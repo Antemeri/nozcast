@@ -102,6 +102,7 @@ import io.github.antemeri.nozcast.settings.Sound
 import io.github.antemeri.nozcast.ui.components.ActionIcon
 import io.github.antemeri.nozcast.ui.components.CoverArt
 import io.github.antemeri.nozcast.ui.components.CoverBlobs
+import io.github.antemeri.nozcast.ui.components.LivingBackground
 import io.github.antemeri.nozcast.ui.components.NozcastCard
 import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.PlaybackProgressBar
@@ -126,6 +127,7 @@ import io.github.antemeri.nozcast.ui.theme.tabularNumbers
 /**
  * @param positionMs fonction et non nombre : la position change sans cesse, et seule la barre de
  * progression doit alors se redessiner.
+ * @param voiceLevel niveau de la voix, que suit le fond ; null pour qu'il reste immobile.
  */
 @Composable
 fun PlayerScreen(
@@ -145,9 +147,11 @@ fun PlayerScreen(
     onOpenQueue: () -> Unit,
     onOpenMenu: () -> Unit,
     chapters: List<Chapter> = emptyList(),
+    soundLevels: List<Int> = emptyList(),
     onOpenChapters: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onAddBookmark: (() -> Unit)? = null,
+    voiceLevel: (() -> Float)? = null,
     hideCover: Boolean = false,
     onCoverPositioned: ((Rect) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -170,7 +174,7 @@ fun PlayerScreen(
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
-            Progress(state, chapters, positionMs, onSeek)
+            Progress(state, chapters, soundLevels, positionMs, onSeek)
             Controls(
                 state = state,
                 timerActive = timerSeconds != null,
@@ -191,16 +195,15 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .onGloballyPositioned { rootCoords = it },
         ) {
-            val background = Modifier
-                .organicBackground(OrganicBlob.Player, tint)
-                .statusBarsPadding()
-                .navigationBarsPadding()
+            val insideBars = Modifier.statusBarsPadding().navigationBarsPadding()
             if (maxWidth >= 560.dp && maxHeight < 480.dp) {
                 // Téléphone couché : au-dessus, la pochette pousserait les commandes hors de l'écran.
+                // La couleur remplit alors tout, et son bord ne se voit pas : la faire bouger ne servirait à rien.
                 Row(
                     Modifier
                         .fillMaxSize()
-                        .then(background)
+                        .organicBackground(OrganicBlob.Player, tint)
+                        .then(insideBars)
                         .displayCutoutPadding()
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -217,32 +220,33 @@ fun PlayerScreen(
                 }
             } else {
                 // Défile seulement si tout ne tient pas : petit écran ou grande police.
-                Column(
-                    Modifier
-                        .verticalScroll(scroll)
-                        .then(background)
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                ) {
-                    // Poignée discrète indiquant qu'on peut tirer le lecteur vers le bas.
-                    Box(
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(top = 2.dp, bottom = 6.dp)
-                            .width(38.dp)
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(NozcastColors.Text.copy(alpha = 0.22f)),
+                Box(Modifier.verticalScroll(scroll)) {
+                    // À part et derrière : il bouge sans faire retracer le reste.
+                    LivingBackground(
+                        tint, voiceLevel?.takeIf { state.moving && !hideCover }, Modifier.matchParentSize(),
                     )
-                    topBar()
-                    LivingCover(
-                        state, tint, hideCover, { rootCoords }, onCoverPositioned,
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(start = 10.dp, top = 16.dp, end = 10.dp)
-                            .widthIn(max = coverMaxWidth(this@BoxWithConstraints.maxHeight))
-                            .fillMaxWidth(),
-                    )
-                    details()
+                    Column(insideBars.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                        // Poignée discrète indiquant qu'on peut tirer le lecteur vers le bas.
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(top = 2.dp, bottom = 6.dp)
+                                .width(38.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(NozcastColors.Text.copy(alpha = 0.22f)),
+                        )
+                        topBar()
+                        LivingCover(
+                            state, tint, hideCover, { rootCoords }, onCoverPositioned,
+                            Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(start = 10.dp, top = 16.dp, end = 10.dp)
+                                .widthIn(max = coverMaxWidth(this@BoxWithConstraints.maxHeight))
+                                .fillMaxWidth(),
+                        )
+                        details()
+                    }
                 }
             }
             StatusBarScrim(visible = scroll.canScrollBackward)
@@ -444,6 +448,7 @@ private fun EpisodeTitle(episode: EpisodeUi, onOpen: () -> Unit, modifier: Modif
 private fun Progress(
     state: PlayerUiState,
     chapters: List<Chapter>,
+    soundLevels: List<Int>,
     positionMs: () -> Long,
     onSeek: (Long) -> Unit,
 ) {
@@ -490,6 +495,7 @@ private fun Progress(
             PlaybackProgressBar(
                 progress = { target ?: if (duration > 0) positionMs() / 1000f / duration else 0f },
                 chapterFractions = chapterFractions,
+                soundLevels = soundLevels,
                 valueText = stringResource(R.string.player_position, formatClock(position), formatClock(duration)),
                 onScrubbingChange = { scrubbing = it },
                 onSeek = { target = it },
@@ -536,7 +542,8 @@ private fun Progress(
             exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.92f, animationSpec = tween(110)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = (-30).dp)
+                // Posée par son bas : en grande police, elle ne descend pas sur les bâtonnets.
+                .graphicsLayer { translationY = -size.height - 2.dp.toPx() }
                 .zIndex(2f),
         ) {
             Surface(
@@ -991,5 +998,10 @@ private fun UpNext(
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun PlayerPreview() {
-    NozcastTheme { PlayerScreen(SampleData.player, { 2_472_000 }, 1122, true, {}, {}, {}, {}, {}, {}, {}, {}, false, {}, {}) }
+    NozcastTheme {
+        PlayerScreen(
+            SampleData.player, { 2_472_000 }, 1122, true, {}, {}, {}, {}, {}, {}, {}, {}, false, {}, {},
+            soundLevels = SampleData.soundLevels,
+        )
+    }
 }

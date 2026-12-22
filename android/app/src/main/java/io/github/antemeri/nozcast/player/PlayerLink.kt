@@ -9,13 +9,14 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.Util
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.antemeri.nozcast.data.db.EpisodeCard
 import java.util.concurrent.ExecutionException
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
-// Le widget et la tuile commandent le lecteur sans écran, le temps d'un appui.
+// Le widget, la tuile et la notification commandent le lecteur sans écran, le temps d'un appui.
 
 /** Android laisse une dizaine de secondes à un widget pour répondre à un appui. */
 private val START_WITHIN = 8.seconds
@@ -43,6 +44,13 @@ internal suspend fun withPlayer(app: Application, use: suspend (MediaController)
 internal suspend fun MediaController.togglePlaying() {
     Util.handlePlayPauseButtonAction(this)
     if (playWhenReady) withTimeoutOrNull(START_WITHIN) { awaitSound() }
+}
+
+/** Lance cet épisode, et attend le son pour la même raison. */
+internal suspend fun MediaController.playEpisode(episode: EpisodeCard) {
+    if (currentMediaItem?.mediaId != episode.episodeId.toString()) setMediaItem(episode.toMediaItem())
+    Util.handlePlayButtonAction(this)
+    withTimeoutOrNull(START_WITHIN) { awaitSound() }
 }
 
 internal suspend fun Player.awaitSound() {
