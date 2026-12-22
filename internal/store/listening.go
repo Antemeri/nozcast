@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -150,6 +151,61 @@ func (s *Store) Dequeue(ctx context.Context, episodeID int64) error {
 	}
 	_, err := s.db.ExecContext(ctx, "DELETE FROM play_queue WHERE user_id = ? AND episode_id = ?", user, episodeID)
 	return err
+}
+
+// MoveInQueue puts an episode of the play queue of the user just before another one, or at the end
+// when before is 0. If one of the two has left the queue meanwhile, the order does not change.
+func (s *Store) MoveInQueue(ctx context.Context, episodeID, before int64) error {
+	user := UserID(ctx)
+	if user == 0 {
+		return ErrNoUser
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := moveInList(ctx, tx, "play_queue", "user_id", user, episodeID, before); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// moveInList moves an episode of an ordered list, the rows of a table whose column owner is ownerID.
+func moveInList(ctx context.Context, tx *sql.Tx, table, owner string, ownerID, episodeID, before int64) error {
+	rows, err := tx.QueryContext(ctx, "SELECT episode_id FROM "+table+" WHERE "+owner+" = ? ORDER BY place", ownerID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	from := slices.Index(ids, episodeID)
+	if from < 0 || episodeID == before {
+		return nil
+	}
+	ids = slices.Delete(ids, from, from+1)
+	to := len(ids)
+	if before != 0 {
+		if to = slices.Index(ids, before); to < 0 {
+			return nil
+		}
+	}
+	for i, id := range slices.Insert(ids, to, episodeID) {
+		if _, err := tx.ExecContext(ctx, "UPDATE "+table+" SET place = ? WHERE "+owner+" = ? AND episode_id = ?", i+1, ownerID, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ReplaceQueue sets the whole play queue of the user.

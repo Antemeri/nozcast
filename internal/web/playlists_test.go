@@ -66,6 +66,18 @@ func TestEpisodesGoIntoAPlaylistFromTheirPageAndComeOut(t *testing.T) {
 	if strings.Index(list, "Archivé") > strings.Index(list, "Absent") {
 		t.Error("moving up must put the episode before the previous one")
 	}
+	drop := func(id int64, before string) string {
+		return v.do(path+"/episodes", url.Values{"action": {"deplacer"}, "episode": {fmt.Sprint(id)}, "avant": {before}}, path)
+	}
+	list = drop(absent, fmt.Sprint(archive))
+	if strings.Index(list, "Archivé") < strings.Index(list, "Absent") {
+		t.Error("an episode dropped on another one must come just before it")
+	}
+	list = drop(absent, "")
+	if strings.Index(list, "Archivé") > strings.Index(list, "Absent") {
+		t.Error("an episode dropped at the bottom must come last")
+	}
+	has(t, list, fmt.Sprintf(`data-sort="%s/episodes"`, path))
 	hasNot(t, move("retirer", archive), "Archivé")
 	has(t, v.get(fmt.Sprintf("/episodes/%d", archive), 200), "Archivé") // the episode itself is untouched
 }

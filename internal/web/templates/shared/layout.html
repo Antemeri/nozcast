@@ -111,3 +111,17 @@
 {{range .Episodes}}{{$ep := .}}{{if $matches}}{{with index $matches $ep.Episode.ID}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Triage" $triage "Match" .}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Triage" $triage}}{{end}}{{else}}{{template "row" dict "E" $ep "Where" $where "Selectable" $sel "Triage" $triage}}{{end}}
 {{end}}{{if .More}}<li class="more"><a class="button" href="{{.More}}" hx-get="{{.More}}" hx-target="closest li" hx-select="#episodes > li" hx-swap="outerHTML" hx-push-url="false">{{t "episodes.more"}}</a></li>{{end}}
 </ul>{{end}}
+
+{{/* ordered is a list whose rows can be moved: by dragging them, or with two buttons that only show up
+under the keyboard and for screen readers. To is where the changes are sent. */}}
+{{define "ordered"}}{{$to := .To}}{{$all := .Episodes}}{{$playlist := .Playlist}}<ol class="rows ordered" data-sort="{{$to}}">{{range $i, $e := $all}}
+<li class="row" data-episode="{{$e.Episode.ID}}">{{if gt (len $all) 1}}<span class="grip" data-grip title="{{t "queue.drag"}}" aria-hidden="true">{{icon "grip"}}</span>{{end}}
+  <a class="row-cover" href="/episodes/{{$e.Episode.ID}}" tabindex="-1" aria-hidden="true">{{template "episode-cover" $e}}</a>
+  <div class="row-text"><a class="row-title" href="/episodes/{{$e.Episode.ID}}">{{$e.Episode.Title}}</a>
+  <p class="meta"><a href="/podcasts/{{$e.Episode.PodcastID}}">{{$e.PodcastTitle}}</a>{{if eq $e.Listening "in_progress"}}<span class="accent">{{t "row.left" (remaining $e)}}</span>{{else}}{{with duration $e.Length}}<span>{{.}}</span>{{end}}{{end}}{{if ne $e.State "downloaded"}}{{template "state" $e}}{{end}}</p></div>
+  <form class="order" method="post" action="{{$to}}" hx-swap="outerHTML show:none"><input type="hidden" name="episode" value="{{$e.Episode.ID}}">{{/* With their names, htmx gives the focus back to the button that was used. */}}
+    <button class="quiet step" id="up-{{$e.Episode.ID}}" name="action" value="monter" aria-label="{{t "queue.up" $e.Episode.Title}}"{{if eq $i 0}} disabled{{end}}>{{icon "up"}}</button>
+    <button class="quiet step" id="down-{{$e.Episode.ID}}" name="action" value="descendre" aria-label="{{t "queue.down" $e.Episode.Title}}"{{if eq (len (slice $all $i)) 1}} disabled{{end}}>{{icon "down"}}</button>
+    <button class="quiet" name="action" value="retirer" {{if $playlist}}aria-label="{{t "playlist.remove" $e.Episode.Title}}" title="{{t "playlist.remove.short"}}"{{else}}aria-label="{{t "queue.remove" $e.Episode.Title}}" title="{{t "row.queue.remove"}}"{{end}}>{{icon "close"}}</button></form>
+  {{if $e.Playable}}{{template "play" $e}}{{end}}</li>{{end}}
+</ol>{{end}}

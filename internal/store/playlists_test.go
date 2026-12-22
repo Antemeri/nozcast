@@ -107,6 +107,36 @@ func TestAPlaylistIsReorderedAndEmptied(t *testing.T) {
 	}
 }
 
+func TestAnEpisodeMovesInAPlaylist(t *testing.T) {
+	s, _, eps := library(t)
+	_, alice := newUser(t, s, "alice", true)
+	_, bob := newUser(t, s, "bob", false)
+	p, err := s.CreatePlaylist(alice, "Soirée")
+	check(t, err)
+	other, err := s.CreatePlaylist(alice, "Matin")
+	check(t, err)
+	order := []int64{eps[1], eps[2], eps[3]}
+	check(t, s.ReplacePlaylist(alice, p.ID, order))
+	check(t, s.ReplacePlaylist(alice, other.ID, order))
+	expect := func(step string, playlist int64, want ...int64) {
+		t.Helper()
+		views, _, err := s.ListEpisodeViews(alice, EpisodeFilter{Playlist: playlist})
+		check(t, err)
+		if got := ids(views); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", step, got, want)
+		}
+	}
+	check(t, s.MoveInPlaylist(alice, p.ID, eps[3], eps[1]))
+	expect("to the start", p.ID, eps[3], eps[1], eps[2])
+	check(t, s.MoveInPlaylist(alice, p.ID, eps[3], 0))
+	expect("to the end", p.ID, eps[1], eps[2], eps[3])
+	expect("the other playlist", other.ID, order...)
+	if err := s.MoveInPlaylist(bob, p.ID, eps[3], eps[1]); !errors.Is(err, ErrPlaylistNotFound) {
+		t.Errorf("bob moves an episode of alice: error = %v, want ErrPlaylistNotFound", err)
+	}
+	expect("after bob", p.ID, eps[1], eps[2], eps[3])
+}
+
 func TestSomeoneElsesPlaylistShowsNothing(t *testing.T) {
 	s, _, eps := library(t)
 	_, alice := newUser(t, s, "alice", true)

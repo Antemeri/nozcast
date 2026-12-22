@@ -447,6 +447,67 @@
   // An image that is missing leaves the initials behind it.
   document.addEventListener("error", (event) => { if (event.target.matches?.(".cover img")) event.target.remove(); }, true);
 
+  // Lists that have an order: a row is dragged by its grip. Its siblings make room for it, and the row
+  // itself stays where it is in the document: a finger would lose hold of it otherwise.
+  let drag = null; // {row, list, next: what it was above, hold: where in the row, pointer, y: on the screen, frame}
+
+  function follow() {
+    const { row, list } = drag;
+    const to = Math.min(Math.max(drag.y + scrollY - drag.hold, list.offsetTop), list.offsetTop + list.offsetHeight - row.offsetHeight);
+    const middle = (el) => el.offsetTop + el.offsetHeight / 2;
+    for (let above; (above = row.previousElementSibling) && to < middle(above);) row.after(above);
+    for (let below; (below = row.nextElementSibling) && to + row.offsetHeight > middle(below);) row.before(below);
+    row.style.transform = `translateY(${to - row.offsetTop}px)`;
+  }
+
+  // Near the edges of what the bars leave visible, the page scrolls under the row.
+  function creep() {
+    const edge = 72;
+    const bar = (player.hidden ? document.getElementById("nav") : player).getBoundingClientRect().top;
+    const bottom = bar > 0 ? bar : innerHeight; // the menu of a computer is on the side
+    const by = Math.min(0, drag.y - edge) + Math.max(0, drag.y - bottom + edge);
+    if (by) {
+      scrollBy(0, Math.max(-24, Math.min(24, by / 4)));
+      follow();
+    }
+    drag.frame = requestAnimationFrame(creep);
+  }
+
+  function drop(kept) {
+    const { row, list, next, frame } = drag;
+    const putBack = () => { if (row.isConnected) list.insertBefore(row, next); };
+    cancelAnimationFrame(frame);
+    drag = null;
+    row.classList.remove("is-dragged");
+    row.style.transform = "";
+    const now = row.nextElementSibling;
+    if (now === next) return;
+    if (!kept) { putBack(); return; }
+    htmx.ajax("POST", list.dataset.sort, {
+      target: "#page", select: "#page", swap: "outerHTML show:none",
+      values: { action: "deplacer", episode: row.dataset.episode, avant: now?.dataset.episode ?? "" },
+    }).catch(putBack);
+  }
+
+  document.addEventListener("pointerdown", (event) => {
+    const grip = event.target.closest("[data-grip]");
+    if (!grip || drag || event.button !== 0) return;
+    event.preventDefault();
+    grip.setPointerCapture(event.pointerId);
+    const row = grip.closest("[data-episode]");
+    row.classList.add("is-dragged");
+    drag = { row, list: row.parentElement, next: row.nextElementSibling, hold: event.clientY + scrollY - row.offsetTop, pointer: event.pointerId, y: event.clientY };
+    drag.frame = requestAnimationFrame(creep);
+  });
+  document.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== drag?.pointer) return;
+    drag.y = event.clientY;
+    follow();
+  });
+  document.addEventListener("pointerup", (event) => { if (event.pointerId === drag?.pointer) drop(true); });
+  document.addEventListener("pointercancel", (event) => { if (event.pointerId === drag?.pointer) drop(false); });
+  document.addEventListener("keydown", (event) => { if (drag && event.key === "Escape") drop(false); });
+
   // Batch selection on episode lists
   function syncBatch() {
     const form = document.getElementById("batch-form");

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -233,41 +234,59 @@ func (w *web) markPlayed(r *http.Request) (string, error) {
 }
 
 func (w *web) changeQueue(r *http.Request) (string, error) {
+	action := r.PostFormValue("action")
+	if action == "vider" {
+		return translator(r).T("msg.queue_emptied"), w.DB.ReplaceQueue(r.Context(), nil)
+	}
 	id, err := strconv.ParseInt(r.PostFormValue("episode"), 10, 64)
 	if err != nil {
 		return "", errNotFound
 	}
-	switch r.PostFormValue("action") {
+	switch action {
 	case "ajouter":
 		return translator(r).T("msg.queue_added"), w.DB.Enqueue(r.Context(), id, false)
 	case "ensuite":
 		return translator(r).T("msg.queue_next"), w.DB.Enqueue(r.Context(), id, true)
 	case "retirer":
 		return translator(r).T("msg.queue_removed"), w.DB.Dequeue(r.Context(), id)
-	case "monter":
-		return "", w.moveInQueue(r, id, -1)
-	case "descendre":
-		return "", w.moveInQueue(r, id, 1)
+	case "monter", "descendre", "deplacer":
+		before, moves, err := w.destination(r, store.EpisodeFilter{Queued: true}, id)
+		if err != nil || !moves {
+			return "", err
+		}
+		return "", w.DB.MoveInQueue(r.Context(), id, before)
 	}
 	return "", errNotFound
 }
 
-func (w *web) moveInQueue(r *http.Request, id int64, by int) error {
-	queue, _, err := w.Episodes(r.Context(), store.EpisodeFilter{Queued: true})
-	if err != nil {
-		return err
-	}
-	ids := make([]int64, len(queue))
-	at := -1
-	for i, e := range queue {
-		if ids[i] = e.Episode.ID; ids[i] == id {
-			at = i
+// destination reads where a form wants an episode of an ordered list to go: just before another one, or
+// at the end when before is 0. An episode that is at the edge already does not move.
+func (w *web) destination(r *http.Request, list store.EpisodeFilter, id int64) (before int64, moves bool, err error) {
+	action := r.PostFormValue("action")
+	if action == "deplacer" { // a row that was dragged above another one, or below them all
+		if above := r.PostFormValue("avant"); above != "" {
+			if before, err = strconv.ParseInt(above, 10, 64); err != nil {
+				return 0, false, errNotFound
+			}
 		}
+		return before, true, nil
 	}
-	if to := at + by; at >= 0 && to >= 0 && to < len(ids) {
-		ids[at], ids[to] = ids[to], ids[at]
+	episodes, _, err := w.Episodes(r.Context(), list)
+	if err != nil {
+		return 0, false, err
 	}
-	return w.DB.ReplaceQueue(r.Context(), ids)
+	at := slices.IndexFunc(episodes, func(e store.EpisodeView) bool { return e.Episode.ID == id })
+	above := at - 1
+	if action == "descendre" {
+		above = at + 2 // over the next one
+	}
+	switch {
+	case at < 0, above < 0, above > len(episodes):
+		return 0, false, nil
+	case above == len(episodes):
+		return 0, true, nil
+	}
+	return episodes[above].Episode.ID, true, nil
 }
 
 // The longest texts the owner may write over a feed.

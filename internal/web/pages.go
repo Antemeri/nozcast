@@ -512,9 +512,26 @@ func (w *web) directoryImage(rw http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type queueData struct {
+	Episodes []store.EpisodeView
+	ToHear   float64 // seconds left in all of them
+	AtLeast  bool    // the length of some is not known
+}
+
 func (w *web) queuePage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	episodes, _, err := w.Episodes(r.Context(), store.EpisodeFilter{Queued: true})
-	return page{template: "queue", Title: translator(r).T("nav.queue"), Section: "queue", Data: episodes}, err
+	d := queueData{Episodes: episodes}
+	for _, e := range episodes {
+		if e.Length() <= 0 {
+			d.AtLeast = true
+			continue
+		}
+		d.ToHear += e.Length()
+		if e.Listening() == store.InProgress {
+			d.ToHear -= min(e.Position, e.Length())
+		}
+	}
+	return page{template: "queue", Title: translator(r).T("nav.queue"), Section: "queue", Data: d}, err
 }
 
 type downloadsData struct {

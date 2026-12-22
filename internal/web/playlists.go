@@ -73,30 +73,14 @@ func (w *web) changePlaylist(r *http.Request) (string, error) {
 	switch r.PostFormValue("action") {
 	case "retirer":
 		return "", w.DB.RemoveFromPlaylist(r.Context(), id, episode)
-	case "monter":
-		return "", w.moveInPlaylist(r, id, episode, -1)
-	case "descendre":
-		return "", w.moveInPlaylist(r, id, episode, 1)
+	case "monter", "descendre", "deplacer":
+		before, moves, err := w.destination(r, store.EpisodeFilter{Playlist: id}, episode)
+		if err != nil || !moves {
+			return "", err
+		}
+		return "", w.DB.MoveInPlaylist(r.Context(), id, episode, before)
 	}
 	return "", errNotFound
-}
-
-func (w *web) moveInPlaylist(r *http.Request, id, episode int64, by int) error {
-	list, _, err := w.Episodes(r.Context(), store.EpisodeFilter{Playlist: id})
-	if err != nil {
-		return err
-	}
-	ids := make([]int64, len(list))
-	at := -1
-	for i, e := range list {
-		if ids[i] = e.Episode.ID; ids[i] == episode {
-			at = i
-		}
-	}
-	if to := at + by; at >= 0 && to >= 0 && to < len(ids) {
-		ids[at], ids[to] = ids[to], ids[at]
-	}
-	return w.DB.ReplacePlaylist(r.Context(), id, ids)
 }
 
 // playlistToQueue puts the episodes of a playlist at the end of the play queue, in order.
