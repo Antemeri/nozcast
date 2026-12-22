@@ -94,6 +94,16 @@ data class SettingsUiState(
     val update: UpdateStatus = UpdateStatus.Idle,
 ) {
     val showForm get() = host == null || editing
+
+    /** Ce que le serveur dit de lui-même, sauf derrière le formulaire. */
+    val details: ServerDetails? get() = (check as? ServerCheck.Ok)?.details?.takeUnless { showForm }
+
+    /**
+     * Le serveur attend quelque chose de la personne : sa section passe devant les autres réglages.
+     * Jamais pendant « Modifier » : le formulaire partirait sous ses doigts.
+     */
+    val serverFirst: Boolean
+        get() = loaded && !editing && (host == null || check is ServerCheck.Failed || details?.problem != null)
 }
 
 class SettingsViewModel(

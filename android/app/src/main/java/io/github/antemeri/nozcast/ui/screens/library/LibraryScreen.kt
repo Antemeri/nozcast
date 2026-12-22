@@ -27,9 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.antemeri.nozcast.R
+import io.github.antemeri.nozcast.data.LoadError
 import io.github.antemeri.nozcast.data.api.Folder
 import io.github.antemeri.nozcast.ui.Loadable
 import io.github.antemeri.nozcast.ui.components.CoverArt
@@ -54,14 +53,12 @@ import io.github.antemeri.nozcast.ui.model.CoverStyle
 import io.github.antemeri.nozcast.ui.model.PhoneCopy
 import io.github.antemeri.nozcast.ui.model.PodcastUi
 import io.github.antemeri.nozcast.ui.model.SampleData
-import io.github.antemeri.nozcast.ui.screens.phone.PhoneCover
-import io.github.antemeri.nozcast.ui.screens.phone.phoneFacts
 import io.github.antemeri.nozcast.ui.theme.NozcastColors
 import io.github.antemeri.nozcast.ui.theme.NozcastTheme
 import io.github.antemeri.nozcast.ui.theme.PinchedCorner
 import io.github.antemeri.nozcast.ui.theme.bubbleShape
 
-/** Liste de tous les podcasts, dans l'ordre du serveur : ceux en pause à la fin. */
+/** Les raccourcis, puis tous les podcasts dans l'ordre du serveur : ceux en pause à la fin. */
 @Composable
 fun LibraryScreen(
     catalog: Loadable<CatalogUi>,
@@ -97,6 +94,16 @@ fun LibraryScreen(
                     style = MaterialTheme.typography.headlineMedium,
                 )
             }
+            val shortcuts = libraryShortcuts(
+                copies.size, folders.size, playlistCount,
+                onOpenPhone, onOpenInbox, onOpenFolders, onOpenBookmarks, onOpenPlaylists, onOpenHistory,
+            )
+            if (shortcuts.isNotEmpty()) {
+                item(key = "shortcuts") {
+                    ShortcutGrid(shortcuts, Modifier.padding(start = 18.dp, top = 4.dp, end = 18.dp, bottom = 8.dp))
+                }
+            }
+            // Sous les raccourcis : une erreur qui arrive ou s'en va ne les déplace pas sous le doigt.
             val error = catalog.error
             val data = catalog.data
             if (error != null) {
@@ -107,78 +114,6 @@ fun LibraryScreen(
                     } else {
                         ErrorBanner(error, onRefresh, modifier)
                     }
-                }
-            }
-            // Là même sans réseau : c'est alors tout ce qu'on peut écouter.
-            if (copies.isNotEmpty()) {
-                item {
-                    LibraryRow(
-                        stringResource(R.string.phone_title), phoneFacts(copies), PhoneCover,
-                        PinchedCorner.BottomEnd, onOpenPhone,
-                    )
-                }
-            }
-            if (onOpenInbox != null) {
-                item(key = "shortcut-inbox") {
-                    LibraryRow(
-                        title = stringResource(R.string.inbox_title),
-                        facts = stringResource(R.string.inbox_subtitle),
-                        cover = InboxCover,
-                        corner = PinchedCorner.TopEnd,
-                        onClick = onOpenInbox,
-                    )
-                }
-            }
-            if (onOpenFolders != null) {
-                item(key = "shortcut-folders") {
-                    LibraryRow(
-                        title = stringResource(R.string.folders_title),
-                        facts = if (folders.isNotEmpty()) {
-                            pluralStringResource(R.plurals.folders_count, folders.size, folders.size)
-                        } else {
-                            stringResource(R.string.folders_subtitle)
-                        },
-                        cover = FoldersCover,
-                        corner = PinchedCorner.BottomEnd,
-                        onClick = onOpenFolders,
-                    )
-                }
-            }
-            if (onOpenBookmarks != null) {
-                item(key = "shortcut-bookmarks") {
-                    LibraryRow(
-                        title = stringResource(R.string.episode_bookmarks),
-                        facts = stringResource(R.string.bookmarks_subtitle),
-                        cover = BookmarksCover,
-                        corner = PinchedCorner.TopStart,
-                        onClick = onOpenBookmarks,
-                    )
-                }
-            }
-            if (onOpenPlaylists != null) {
-                item {
-                    LibraryRow(
-                        title = stringResource(R.string.playlists_title),
-                        facts = if (playlistCount > 0) {
-                            pluralStringResource(R.plurals.playlists_count, playlistCount, playlistCount)
-                        } else {
-                            stringResource(R.string.playlists_subtitle)
-                        },
-                        cover = PlaylistsCover,
-                        corner = PinchedCorner.TopStart,
-                        onClick = onOpenPlaylists,
-                    )
-                }
-            }
-            if (onOpenHistory != null) {
-                item {
-                    LibraryRow(
-                        title = stringResource(R.string.history_title),
-                        facts = stringResource(R.string.history_subtitle),
-                        cover = HistoryCover,
-                        corner = PinchedCorner.BottomStart,
-                        onClick = onOpenHistory,
-                    )
                 }
             }
             if (data == null && catalog.loading) item { LoadingPanel() }
@@ -313,18 +248,27 @@ private fun LibraryRow(
     }
 }
 
-private val InboxCover = CoverStyle("", Color(0xFF8A4630), Color(0xFFF6C2A3), icon = R.drawable.ic_inbox)
-private val FoldersCover = CoverStyle("", Color(0xFF2F463A), Color(0xFFB1DBC0), icon = R.drawable.ic_folder)
-private val BookmarksCover = CoverStyle("", Color(0xFF6E5220), Color(0xFFF2CF85), icon = R.drawable.ic_bookmark)
-private val PlaylistsCover = CoverStyle("", Color(0xFF4A5530), Color(0xFFD7E2A8), icon = R.drawable.ic_queue)
-private val HistoryCover = CoverStyle("", Color(0xFF2F4148), Color(0xFFAFCFD8), icon = R.drawable.ic_history)
-
-@Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun LibraryPreview() {
+private fun LibraryPreview(catalog: Loadable<CatalogUi>) {
     NozcastTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            LibraryScreen(Loadable(SampleData.catalog, loading = false), PaddingValues(0.dp), {}, {}, {}, SampleData.shelf.copies, {})
+            LibraryScreen(
+                catalog, PaddingValues(0.dp), {}, {}, {}, SampleData.shelf.copies, {},
+                playlistCount = 2,
+                folders = listOf(Folder(1, "Marche", podcastCount = 2), Folder(2, "Cuisine", podcastCount = 1)),
+                onOpenInbox = {}, onOpenFolders = {}, onOpenBookmarks = {}, onOpenPlaylists = {}, onOpenHistory = {},
+            )
         }
     }
 }
+
+@Preview(widthDp = 390, heightDp = 844)
+@Preview(name = "Écran étroit, grande police", widthDp = 360, heightDp = 640, fontScale = 1.3f)
+@Preview(name = "Très grande police", widthDp = 360, heightDp = 640, fontScale = 2f)
+@Preview(name = "Téléphone couché", widthDp = 852, heightDp = 393)
+@Composable
+private fun LibraryAllPreview() = LibraryPreview(Loadable(SampleData.catalog, loading = false))
+
+@Preview(widthDp = 390, heightDp = 640)
+@Composable
+private fun LibraryOfflinePreview() = LibraryPreview(Loadable(loading = false, error = LoadError.Unreachable))

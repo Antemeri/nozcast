@@ -342,7 +342,6 @@
     <string name="explore_popular">Podcasts populaires</string>
     <string name="explore_episodes">Épisodes du moment</string>
     <string name="playlists_title">Playlists</string>
-    <string name="playlists_subtitle">Tes listes d\'écoute personnelles</string>
     <plurals name="playlists_count">
         <item quantity="one">%1$d playlist</item>
         <item quantity="other">%1$d playlists</item>
@@ -419,7 +418,6 @@
     <string name="library_favorites">Favoris</string>
     <string name="library_all_podcasts">Tous les podcasts</string>
     <string name="history_title">Historique</string>
-    <string name="history_subtitle">Épisodes en cours et terminés</string>
     <string name="history_tab_in_progress">En cours</string>
     <string name="history_tab_played">Terminés</string>
     <string name="history_empty_in_progress">Aucun épisode en cours d\'écoute.</string>
@@ -463,19 +461,16 @@
     <string name="podcast_skip_off">Aucun</string>
     <string name="inbox_title">Boîte de réception</string>
     <string name="inbox_short">Triage</string>
-    <string name="inbox_subtitle">Trier les nouveaux épisodes</string>
     <string name="inbox_tab_to_triage">À trier</string>
     <string name="inbox_tab_dismissed">Ignorés</string>
     <string name="inbox_empty_to_triage">Tout est trié ! Aucun nouvel épisode en attente.</string>
     <string name="inbox_empty_dismissed">Aucun épisode ignoré pour le moment.</string>
-    <string name="bookmarks_subtitle">Toutes tes notes horodatées</string>
     <string name="bookmarks_export_md">Exporter en Markdown</string>
     <string name="bookmarks_export_heading">Signets Nozcast</string>
     <string name="bookmarks_search_hint">Chercher dans les signets…</string>
     <string name="bookmarks_no_match">Aucun signet ne correspond.</string>
     <string name="bookmarks_all_empty">Aucun signet enregistré pour le moment.</string>
     <string name="folders_title">Dossiers</string>
-    <string name="folders_subtitle">Ranger tes podcasts par thème</string>
     <plurals name="folders_count">
         <item quantity="one">%1$d dossier</item>
         <item quantity="other">%1$d dossiers</item>
