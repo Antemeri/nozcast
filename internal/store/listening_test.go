@@ -99,6 +99,45 @@ func TestPlayQueue(t *testing.T) {
 	}
 }
 
+func TestAnEpisodeMovesInTheQueue(t *testing.T) {
+	s, _, ids := library(t)
+	_, ctx := newUser(t, s, "alice", true)
+	_, bob := newUser(t, s, "bob", false)
+	check(t, s.ReplaceQueue(bob, []int64{ids[1], ids[2]}))
+	a, b, c, d := ids[1], ids[2], ids[3], ids[4]
+	for name, tt := range map[string]struct {
+		id, before int64
+		want       []int64
+	}{
+		"up":                       {d, b, []int64{a, d, b, c}},
+		"to the start":             {c, a, []int64{c, a, b, d}},
+		"down":                     {a, d, []int64{b, c, a, d}},
+		"to the end":               {a, 0, []int64{b, c, d, a}},
+		"where it is":              {b, c, []int64{a, b, c, d}},
+		"before itself":            {b, b, []int64{a, b, c, d}},
+		"one that left meanwhile":  {999, b, []int64{a, b, c, d}},
+		"before one that left too": {d, 999, []int64{a, b, c, d}},
+	} {
+		check(t, s.ReplaceQueue(ctx, []int64{a, b, c, d}))
+		check(t, s.MoveInQueue(ctx, tt.id, tt.before))
+		views, _, err := s.ListEpisodeViews(ctx, EpisodeFilter{Queued: true})
+		check(t, err)
+		var got []int64
+		for _, v := range views {
+			got = append(got, v.Episode.ID)
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: queue = %v, want %v", name, got, tt.want)
+		}
+	}
+	if others, _, err := s.ListEpisodeViews(bob, EpisodeFilter{Queued: true}); err != nil || len(others) != 2 || others[0].Episode.ID != a {
+		t.Errorf("the queue of bob changed: %v, %v", others, err)
+	}
+	if err := s.MoveInQueue(t.Context(), a, b); !errors.Is(err, ErrNoUser) {
+		t.Errorf("without a user: %v", err)
+	}
+}
+
 func TestListEpisodeViews(t *testing.T) {
 	s, pod, ids := library(t)
 	_, ctx := newUser(t, s, "alice", true)

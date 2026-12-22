@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -57,11 +58,12 @@ func newVisitor(t *testing.T) *visitor {
 	files := downloads.New(root)
 	v.check(files.Mark())
 	log := slog.New(slog.NewTextHandler(t.Output(), nil))
-	v.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
-	t.Cleanup(v.lib.Close)
 	v.dir = newFakeDirectory(t)
+	find := directory.NewAt("test", v.dir.srv.URL)
+	v.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")).WithDirectory(find), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
+	t.Cleanup(v.lib.Close)
 	v.people = auth.New(db)
-	v.h = NewHandler(v.lib, v.people, directory.NewAt("test", v.dir.srv.URL), log, "1.2.3")
+	v.h = NewHandler(v.lib, v.people, find, log, "1.2.3")
 
 	day := time.Date(2026, 12, 16, 5, 0, 0, 0, time.UTC)
 	res, err := db.SavePodcast(t.Context(), store.Podcast{FeedURL: "u1", Title: "Pod <b>", Description: "<p>Bon</p>"}, []store.Episode{
@@ -179,7 +181,7 @@ func has(t *testing.T, page string, wanted ...string) {
 	t.Helper()
 	for _, text := range wanted {
 		if !strings.Contains(page, text) && !strings.Contains(html.UnescapeString(page), text) {
-			t.Errorf("the page does not have %q:\n%s", text, page[strings.Index(page, "<body"):])
+			t.Errorf("the page does not have %q:\n%s", text, page[max(strings.Index(page, "<body"), 0):])
 		}
 	}
 }
@@ -277,7 +279,7 @@ func TestPages(t *testing.T) {
 		"/file":                                  {"La file est vide"},
 		"/telechargements":                       {"1 épisode téléchargé", "En erreur", "Boum"},
 		"/reglages":                              {"Jetons d'API", "1.2.3"},
-		"/podcasts/ajouter":                      {"Adresse du flux", "OPML"},
+		"/podcasts/ajouter":                      {"Adresse du podcast", "Apple Podcasts", "OPML"},
 		"/podcasts/1/modifier":                   {"Titre", "Auteur", "Adresse du flux RSS", "Flux RSS pour une autre appli", "https://noz.example/rss/", "pcast:https://noz.example/rss/"},
 		"/podcasts/1/modifier?onglet=couverture": {"Téléverser une image", "Couverture"},
 		"/podcasts/1/modifier?onglet=programmation": {"Téléchargement automatique", "Toutes les heures", "Nouveaux épisodes téléchargés par vérification"},
@@ -340,6 +342,82 @@ func TestQueueActions(t *testing.T) {
 		}
 	}
 	has(t, do("brûler", a), "n'existe pas")
+}
+
+// A row that is dragged says which one it was dropped above.
+func TestARowOfTheQueueIsDroppedElsewhere(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	a, b, c := v.ids["Archivé"], v.ids["Absent"], v.ids["Raté"]
+	v.check(v.lib.DB.ReplaceQueue(v.asFirst(), []int64{a, b, c}))
+	order := func() (got []int64) {
+		t.Helper()
+		views, _, err := v.lib.Episodes(v.asFirst(), store.EpisodeFilter{Queued: true})
+		v.check(err)
+		for _, e := range views {
+			got = append(got, e.Episode.ID)
+		}
+		return got
+	}
+	drop := func(id, before string) string {
+		return v.do("/file", url.Values{"action": {"deplacer"}, "episode": {id}, "avant": {before}}, "/file")
+	}
+	drop(fmt.Sprint(c), fmt.Sprint(a))
+	if got, want := order(), []int64{c, a, b}; !slices.Equal(got, want) {
+		t.Errorf("dropped at the top: %v, want %v", got, want)
+	}
+	drop(fmt.Sprint(c), "")
+	if got, want := order(), []int64{a, b, c}; !slices.Equal(got, want) {
+		t.Errorf("dropped at the bottom: %v, want %v", got, want)
+	}
+	has(t, drop(fmt.Sprint(c), "x"), "n'existe pas")
+	if got, want := order(), []int64{a, b, c}; !slices.Equal(got, want) {
+		t.Errorf("after a wrong request: %v, want %v", got, want)
+	}
+}
+
+func TestTheQueueIsEmptied(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	v.check(v.lib.DB.ReplaceQueue(v.asFirst(), []int64{v.ids["Archivé"], v.ids["Absent"]}))
+	page := v.get("/file", 200)
+	has(t, page, `value="vider"`, "hx-confirm=", "Vider la file")
+	has(t, v.do("/file", url.Values{"action": {"vider"}}, "/file"), "File d'attente vidée", "La file est vide")
+	hasNot(t, v.get("/file", 200), `value="vider"`)
+	has(t, v.get(fmt.Sprint("/episodes/", v.ids["Archivé"]), 200), "Ajouter à la file") // the episodes themselves are still there
+}
+
+func TestTheQueueSaysHowLongItLasts(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	add := func(title string, seconds int) int64 {
+		t.Helper()
+		res, err := v.lib.DB.SavePodcast(t.Context(), store.Podcast{FeedURL: "u-" + title, Title: title}, []store.Episode{{Identity: title, Title: title, DurationSeconds: seconds, EnclosureURL: "x"}}, time.Now())
+		v.check(err)
+		return res.AddedIDs[0]
+	}
+	hour, half, unknown := add("Heure", 3600), add("Demie", 1800), add("Inconnu", 0)
+	v.check(v.lib.DB.ReplaceQueue(v.asFirst(), []int64{hour}))
+	has(t, v.get("/file", 200), "1 épisode, 1 h 00 à écouter")
+	// What was already heard is not to be listened to again.
+	_, err := v.lib.DB.SaveListening(v.asFirst(), store.Listening{EpisodeID: hour, Position: 600, Duration: 3600, UpdatedAt: time.Now()})
+	v.check(err)
+	v.check(v.lib.DB.ReplaceQueue(v.asFirst(), []int64{hour, half}))
+	has(t, v.get("/file", 200), "2 épisodes, 1 h 20 à écouter")
+	// One that is over is listened to again from its start.
+	_, err = v.lib.DB.SaveListening(v.asFirst(), store.Listening{EpisodeID: hour, Position: 3500, Duration: 3600, Played: true, UpdatedAt: time.Now()})
+	v.check(err)
+	v.check(v.lib.DB.ReplaceQueue(v.asFirst(), []int64{hour}))
+	has(t, v.get("/file", 200), "1 épisode, 1 h 00 à écouter")
+	_, err = v.lib.DB.SaveListening(v.asFirst(), store.Listening{EpisodeID: hour, Position: 600, Duration: 3600, UpdatedAt: time.Now()})
+	v.check(err)
+	// The feed does not always tell how long an episode is.
+	v.check(v.lib.DB.ReplaceQueue(v.asFirst(), []int64{hour, half, unknown}))
+	has(t, v.get("/file", 200), "3 épisodes, au moins 1 h 20 à écouter")
+	v.check(v.lib.DB.ReplaceQueue(v.asFirst(), []int64{unknown}))
+	page := v.get("/file", 200)
+	has(t, page, "1 épisode")
+	hasNot(t, page, "à écouter")
 }
 
 func TestEpisodeActions(t *testing.T) {
@@ -1291,5 +1369,36 @@ func TestMaySetupRefusesProxyHeaders(t *testing.T) {
 		if maySetup(r) {
 			t.Errorf("maySetup allowed request with %s header", header)
 		}
+	}
+}
+
+// An episode shows what one does with it most of the time. The rest is behind one button.
+func TestTheEpisodePageShowsFewButtons(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	road, err := v.lib.DB.CreatePlaylist(v.asFirst(), "Route")
+	v.check(err)
+	parts := func(title string) (shown, more string) {
+		t.Helper()
+		page := v.get(fmt.Sprint("/episodes/", v.ids[title]), 200)
+		_, shown, _ = strings.Cut(page, `<div class="actions">`)
+		shown, _, _ = strings.Cut(shown, "</header>")
+		shown, more, _ = strings.Cut(shown, `<div class="menu" id="more" popover`)
+		return shown, more
+	}
+	shown, more := parts("Archivé")
+	has(t, shown, "<span>Écouter</span>", "Ajouter à la file", `popovertarget="more"`, `aria-label="Autres actions"`)
+	if n := strings.Count(shown, "<button"); n != 3 {
+		t.Errorf("%d buttons are shown, want 3:\n%s", n, shown)
+	}
+	has(t, more, "Ajouter à une playlist", fmt.Sprintf(`name="playlist" value="%d"`, road.ID), "Route", "Marquer comme écouté", "Ignorer", "Marquer les plus anciens comme écoutés", "hx-confirm=")
+	hasNot(t, more, "<select")
+
+	// Nothing can be done with one that cannot be played, except download it.
+	shown, more = parts("Raté")
+	has(t, shown, "/telecharger")
+	hasNot(t, shown, "popovertarget")
+	if more != "" {
+		t.Errorf("an episode that cannot be played has more actions:\n%s", more)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Antemeri/nozcast/internal/auth"
 	"github.com/Antemeri/nozcast/internal/config"
+	"github.com/Antemeri/nozcast/internal/directory"
 	"github.com/Antemeri/nozcast/internal/downloads"
 	"github.com/Antemeri/nozcast/internal/feeds"
 	"github.com/Antemeri/nozcast/internal/library"
@@ -165,7 +166,7 @@ func (a app) scheduler(ctx context.Context) (*scheduler.Scheduler, error) {
 	if err != nil {
 		return nil, err
 	}
-	sched := scheduler.New(a.db, files, a.log, userAgent(), a.cfg.RefreshInterval)
+	sched := scheduler.New(a.db, files, a.log, userAgent(), a.cfg.RefreshInterval).WithDirectory(directory.New(userAgent()))
 	if testLocalHTTP {
 		sched.WithClient(feeds.NewClient(userAgent()))
 	}

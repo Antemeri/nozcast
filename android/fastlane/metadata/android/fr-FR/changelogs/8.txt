@@ -1,0 +1,7 @@
+- Appui long sur l'icône : reprise, file d'attente, boîte de réception ou recherche.
+- Une tuile des réglages rapides : lecture et pause.
+- Partage la page ou le site d'un podcast vers Nozcast pour l'ajouter.
+- « Joue L'Heure du Phare » : à la voix, au téléphone et en voiture. Android Auto sait aussi chercher.
+- Silences raccourcis et voix renforcées, seulement pour les podcasts choisis.
+- Un petit retour en arrière à la reprise.
+- Bibliothèque, réglages et barre du bas plus lisibles.

@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -39,6 +38,7 @@ import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.Chapter
 import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.player.PendingSeek
 import io.github.antemeri.nozcast.player.PlaybackService
 import io.github.antemeri.nozcast.player.toEpisodeUi
 import io.github.antemeri.nozcast.player.toMediaItem
@@ -127,7 +127,7 @@ class PlayerViewModel(private val context: Application, private val container: A
 
     private var controller: MediaController? = null
     private var playerListener: PlayerListener? = null
-    private var pendingSeek: Pair<Player, Player.Listener>? = null
+    private val pendingSeek = PendingSeek()
     private val connecting = Mutex()
 
     init {
@@ -151,11 +151,7 @@ class PlayerViewModel(private val context: Application, private val container: A
         viewModelScope.launch {
             container.connections.state.collectLatest { state ->
                 suggestion.value = null
-                val server = (state as? ConnectionState.Ready)?.connection?.key ?: return@collectLatest
-                val last = container.lastEpisodes.find(server) ?: return@collectLatest
-                if (container.progress.find(server, last.episodeId)?.played != true) {
-                    suggestion.value = last.toEpisodeUi()
-                }
+                if (state is ConnectionState.Ready) suggestion.value = container.finder.last()
             }
         }
     }
@@ -168,47 +164,43 @@ class PlayerViewModel(private val context: Application, private val container: A
     }
 
     fun play(episode: EpisodeUi) = command { player ->
-        clearPendingSeek()
+        pendingSeek.cancel()
         if (player.currentMediaItem?.mediaId != episode.id.toString()) load(player, episode)
         Util.handlePlayButtonAction(player)
     }
 
     /**
-     * Lit l'épisode à partir de [seconds] (un chapitre, un passage de la transcription). Le service
-     * choisit lui-même la position de départ d'un épisode qu'il charge : on saute une fois qu'il est prêt.
+     * Relance ce qui est chargé, sinon le dernier épisode écouté, et ne met jamais en pause. [onDone] dit si quelque
+     * chose joue.
      */
-    fun playAt(episode: EpisodeUi, seconds: Int) = command { player ->
-        clearPendingSeek()
-        val target = seconds * 1000L
-        val wantedId = episode.id.toString()
-        if (player.currentMediaItem?.mediaId == wantedId) {
-            player.seekTo(target)
-        } else {
-            load(player, episode)
-            val listener = object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState != Player.STATE_READY) return
-                    if (player.currentMediaItem?.mediaId == wantedId) player.seekTo(target)
-                    clearPendingSeek()
-                }
-
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    if (mediaItem?.mediaId != wantedId) clearPendingSeek()
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    clearPendingSeek()
-                }
-            }
-            pendingSeek = player to listener
-            player.addListener(listener)
+    fun resume(onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val player = connect()
+            val finished = player?.currentMediaItem == null || player.playbackState == Player.STATE_ENDED
+            val episode = if (finished) container.finder.toResume() else null
+            if (player == null || (finished && episode == null)) return@launch onDone(false)
+            pendingSeek.cancel()
+            if (episode != null) load(player, episode)
+            Util.handlePlayButtonAction(player)
+            onDone(true)
         }
-        Util.handlePlayButtonAction(player)
     }
 
-    private fun clearPendingSeek() {
-        pendingSeek?.let { (p, l) -> p.removeListener(l) }
-        pendingSeek = null
+    /** Écoute ce que désigne une phrase dite à voix haute. Rien trouvé : ce qui joue continue. */
+    fun listen(words: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val episode = container.finder.named(words)
+            if (episode != null) play(episode)
+            onDone(episode != null)
+        }
+    }
+
+    /** Lit l'épisode à partir de [seconds] : un chapitre, un passage de la transcription. */
+    fun playAt(episode: EpisodeUi, seconds: Int) = command { player ->
+        val loading = player.currentMediaItem?.mediaId != episode.id.toString()
+        if (loading) load(player, episode)
+        pendingSeek.seek(player, seconds * 1000L, loading)
+        Util.handlePlayButtonAction(player)
     }
 
     fun togglePlaying() = command { player ->
@@ -221,11 +213,12 @@ class PlayerViewModel(private val context: Application, private val container: A
     fun seekTo(positionMs: Long) {
         val duration = (state.value ?: return).episode.durationSeconds * 1000L
         command { player ->
-            if (player.currentMediaItem == null) {
+            val loading = player.currentMediaItem == null
+            if (loading) {
                 load(player, suggestion.value ?: return@command)
                 player.prepare()
             }
-            player.seekTo(seekTarget(positionMs, if (duration > 0) duration else player.duration))
+            pendingSeek.seek(player, seekTarget(positionMs, if (duration > 0) duration else player.duration), loading)
         }
     }
 
@@ -260,7 +253,7 @@ class PlayerViewModel(private val context: Application, private val container: A
     }
 
     override fun onCleared() {
-        clearPendingSeek()
+        pendingSeek.cancel()
         playerListener?.stop()
         playerListener = null
         controller?.release()
@@ -275,6 +268,7 @@ class PlayerViewModel(private val context: Application, private val container: A
         episode.withLocal(localProgress.value[episode.id]).positionSeconds * 1000L
 
     private fun currentPosition(): Long {
+        pendingSeek.targetMs?.let { return it }
         val player = controller
         if (player?.currentMediaItem != null) return player.currentPosition
         // Déjà la plus récente entre celle du téléphone et celle du serveur.
@@ -292,7 +286,7 @@ class PlayerViewModel(private val context: Application, private val container: A
         val future = MediaController.Builder(context, token)
             .setListener(object : MediaController.Listener {
                 override fun onDisconnected(controller: MediaController) {
-                    clearPendingSeek()
+                    pendingSeek.cancel()
                     playerListener?.stop()
                     playerListener = null
                     this@PlayerViewModel.controller = null

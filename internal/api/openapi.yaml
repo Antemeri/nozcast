@@ -255,7 +255,8 @@ paths:
         (`audio_url`). The episodes that were started or put in the queue stay in `GET /episodes`
         (“resume”, queue). To follow it: `POST /podcasts` with the same `feed_url`, it then enters
         the library (`discovery` becomes false). A podcast that is already known is returned as it is,
-        without asking its host. This route deletes nothing. Reserved for administrators (403 for a member).
+        without asking its host. This route deletes nothing. The address can be the one of a page, like
+        for `POST /podcasts`. Reserved for administrators (403 for a member).
       requestBody:
         required: true
         content:
@@ -264,7 +265,7 @@ paths:
               type: object
               required: [feed_url]
               properties:
-                feed_url: { type: string, format: uri, description: "The `feed_url` of a result of `GET /explore`, as is" }
+                feed_url: { type: string, format: uri, description: "The `feed_url` of a result of `GET /explore`, as is, or the address of a page that leads to a feed" }
       responses:
         "200":
           description: Le podcast
@@ -318,10 +319,14 @@ paths:
     post:
       tags: [podcasts]
       operationId: addPodcast
-      summary: Subscribe to an RSS feed
+      summary: Subscribe to a podcast
       description: |
         The feed is read right away. Nothing is saved if it cannot be read.
-        The address can come from a result of `GET /directory`.
+        The address can come from a result of `GET /directory`. It can also be what people share: the page
+        of the podcast, or of one of its episodes, on Apple Podcasts, or a page of its website that announces
+        its feed (`<link rel="alternate" type="application/rss+xml">`). The `feed_url` of the answer is then
+        the address of the feed that was found. Of the feeds that a page announces, the first five are looked
+        at, and the first one that has audio episodes is kept.
       requestBody:
         required: true
         content:
@@ -330,7 +335,7 @@ paths:
               type: object
               required: [feed_url]
               properties:
-                feed_url: { type: string, format: uri }
+                feed_url: { type: string, format: uri, description: "The address of the feed, or of a page that leads to it" }
       responses:
         "201":
           description: Podcast added
@@ -343,7 +348,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Podcast" }
         "422":
-          description: Feed unreachable or unreadable
+          description: Feed unreachable or unreadable, or page that leads to none
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

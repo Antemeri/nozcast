@@ -3,7 +3,8 @@
 <p>{{h "add.find"}}</p>
 <form method="post" action="/podcasts/ajouter/apercu" hx-disabled-elt="find button">
   {{with .Data.Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
-  <label>{{t "add.address"}}<input type="url" name="adresse" value="{{.Data.Name}}" placeholder="https://" required autofocus></label>
+  <label>{{t "add.any_address"}}<input type="url" name="adresse" value="{{.Data.Name}}" placeholder="https://" required autofocus aria-describedby="add-help"></label>
+  <p class="hint" id="add-help">{{t "add.any_address.help"}}</p>
   <button class="button primary">{{t "add.check"}}</button></form></section>
 <section class="panel"><h2>{{t "add.opml"}}</h2>
 <p>{{t "add.opml.help"}}</p>

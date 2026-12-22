@@ -33,8 +33,8 @@ android {
         applicationId = "io.github.antemeri.nozcast"
         minSdk = 24
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.5.0"
+        versionCode = 8
+        versionName = "0.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -81,10 +81,6 @@ android {
     testOptions {
         // Les messages du système (« Connection refused ») doivent être les mêmes sur un PC en français.
         unitTests.all { it.environment("LC_ALL", "C.UTF-8") }
-    }
-    lint {
-        // La recherche vocale (« lance X sur Nozcast ») n'existe pas : l'annoncer à Android serait mentir.
-        disable += "MissingIntentFilterForMediaSearch"
     }
     // Exigé par F-Droid et IzzyOnDroid : retire le bloc de métadonnées chiffré destiné au Play Store.
     dependenciesInfo {

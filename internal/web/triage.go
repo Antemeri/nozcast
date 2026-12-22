@@ -66,7 +66,7 @@ func (w *web) inboxPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	return page{
 		template: "inbox",
 		Title:    translator(r).T("inbox.title"),
-		Section:  "home",
+		Section:  "inbox",
 		Data: inboxData{
 			Tab:            tab,
 			Days:           days,

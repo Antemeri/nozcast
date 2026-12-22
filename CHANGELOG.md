@@ -8,9 +8,15 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
-### [Unreleased]
+### [server-v0.14.0] — 2026-12-22
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.13.0 can be put back without a backup.
 
 #### Added
+- **The menu leads to every page:** the inbox, the playlists, the folders, the bookmarks, the history and the statistics had to be found from another page. On a phone, the bar at the bottom has *Home*, *Search*, *Library* and *Queue*, and its *Menu* button opens the rest.
+- **A queue you can put in order:** drag the episodes with a mouse or a finger, or use their arrows from the keyboard. The page also says how long there is to listen to, and can empty the queue. Playlists are put in order the same way.
+- **Add a podcast from the page you have at hand:** its page on Apple Podcasts, the one of an episode, or its website. Nozcast finds the feed. The API (`POST /podcasts`, `POST /explore/preview`) and `nozcast add` take these addresses too.
 - **`make screens` opens every page in Chrome**, at the size of a small phone, of a phone and of a computer, in both languages. It fails when something is out of the screen, when the menu or the player is out of sight, when a text is squeezed or when the console reports an error. GitHub runs it on every change of the server and keeps the pictures for a week.
 
 #### Fixed
@@ -20,8 +26,12 @@ The server and the Android app are versioned independently in this repository (`
 - **Errors of downloads and feeds are written in the language of the page.** The API still gives them in English.
 - The playback settings are saved with *Save*, no longer *Save the language*, and the welcome page no longer says that there can be only one account.
 - The wave of the small player is no longer cut into dots, and the *Continue listening* row lines up with the rest of the page on a computer.
+- **What is selected from the keyboard no longer hides behind the menu or the player.** A title in one long word is no longer cut without a sign.
 
 #### Changed
+- **The page of an episode is down to what is used every time:** listen, queue, and download when there is no copy. The rest is behind *…*, with one line per playlist instead of a list to open and a button.
+- The buttons to the inbox, the playlists, the folders, the bookmarks and the history are no longer at the top of the library, nor the statistics in the settings: they are in the menu.
+- Each version of the server has its release on GitHub again, with the notes of this file.
 - **Pages, lists of the API, feeds, styles and scripts are sent compressed (gzip):** 200 episodes take 10 KB instead of 106. Audio and pictures are sent as before.
 
 ---
@@ -128,9 +138,14 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Android App
 
-### [Unreleased]
+### [android-v0.6.0] — 2026-12-22
 
 #### Added
+- **Shortcuts on the icon:** a long press resumes the last episode, or opens the queue, the inbox or the search.
+- **A quick settings tile** that plays and pauses without opening the app, with the title of the episode.
+- **Share a page to Nozcast** to add its podcast: a page of Apple Podcasts, the website of the podcast or its feed. Nothing is added before you press *Add*. The pages need server 0.14.0; an older server only takes feeds.
+- **Voice, on the phone and in the car:** "Play The Lighthouse Hour" plays the episode in progress of this podcast, or else its newest one not played yet; the title of an episode plays this episode. When nothing has that name, nothing plays, rather than something else.
+- **Search in Android Auto**, among your podcasts and their episodes. Without the server, among those the phone knows.
 - **Shorter silences and boosted voices**, only for the podcasts you choose, in the panel of their speed. The cut is gentle: it leaves breaths alone and spares the words of a quieter speaker. The voices are processed by the app itself: the same result on the speaker, over Bluetooth and in the car.
 - **A small step back when you resume:** 5 seconds after a pause of 5 minutes, 10 after an hour, 20 after a day. Never into a skipped intro, never away from a place you have just chosen, and it can be switched off in *Settings → Playback*.
 
@@ -140,6 +155,8 @@ The server and the Android app are versioned independently in this repository (`
 - **The bottom bar blurs what passes behind it**, so that its labels no longer mix with the lists. Up to Android 12, it is darker instead.
 
 #### Fixed
+- **A place chosen right after the app is opened is no longer lost:** the progress bar, the chapters and the buttons that skip had no effect until the episode had been played.
+- **Adding a podcast says what really happens:** the server lists the episodes already out, and downloads the next ones as they come. The app said that it downloaded the latest ones.
 - **The tiles of the Library have icons:** they had the initials of French words in every language, such as *Tr* (*triage*) for the inbox.
 - **A long value no longer cuts the words of its name** in the settings, on a narrow screen or with a large font: it goes below.
 

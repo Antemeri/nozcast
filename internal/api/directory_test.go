@@ -19,6 +19,7 @@ type fakeDirectory struct {
 	charts atomic.Int32 // requests for charts
 
 	mu     sync.Mutex
+	pod    string // the feed of the podcast 77
 	status int
 	body   string // %[1]s is the address of the fake directory
 }
@@ -51,7 +52,7 @@ func newFakeDirectory(t *testing.T) *fakeDirectory {
 			d.charts.Add(1)
 			fmt.Fprint(w, `{"feed":{"results":[{"id":"900","name":"Un grand épisode","artistName":"Une Autrice","url":"https://podcasts.apple.com/fr/podcast/x/id11?i=900"}]}}`)
 		case "/lookup":
-			fmt.Fprint(w, `{"results":[{"collectionId":11,"collectionName":"Nouveau Podcast","feedUrl":"https://feeds.example/nouveau"},{"collectionId":12,"collectionName":"Pod","feedUrl":"https://h.example/rss"}]}`)
+			fmt.Fprintf(w, `{"results":[{"collectionId":11,"collectionName":"Nouveau Podcast","feedUrl":"https://feeds.example/nouveau"},{"collectionId":12,"collectionName":"Pod","feedUrl":"https://h.example/rss"},{"collectionId":77,"collectionName":"L'Heure du Phare","feedUrl":%q}]}`, d.feedOf77())
 		case "/cover.jpg":
 			w.Header().Set("Content-Type", "image/jpeg")
 			fmt.Fprint(w, "JPEG")
@@ -64,6 +65,19 @@ func newFakeDirectory(t *testing.T) *fakeDirectory {
 	}))
 	t.Cleanup(d.srv.Close)
 	return d
+}
+
+// knows makes the podcast of the page /id77 of the directory the one of the feed.
+func (d *fakeDirectory) knows(feed string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.pod = feed
+}
+
+func (d *fakeDirectory) feedOf77() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.pod
 }
 
 func (d *fakeDirectory) answer(status int, body string) {

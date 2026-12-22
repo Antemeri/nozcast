@@ -26,6 +26,14 @@ Some podcasts mix several shows (main show, series, specials). In the settings o
 
 The web interface is in French and English. The messages live in `internal/i18n/fr.json` and `en.json` (one flat key → text object each, `%s` for a value, `key.one` / `key.other` for plurals); a test checks that both files have the same keys and placeholders, and that every key used by the templates, the Go code and `app.js` exists. To add a language: add its file, its name in `Supported`, and its choice in the Settings form. The URLs, the API and the names in the files on disk do not change with the language.
 
+## The menu and the queue
+
+On a computer, the menu on the side leads to every page. On a phone, the bar at the bottom has Home, Search, Library and Queue, and its last button opens the rest.
+
+The **Queue** page says how many episodes are waiting and how long there is to listen to: what is left of the ones you started, and "at least" when the feed does not give the length of one of them. Drag an episode by its handle to move it, with a mouse or a finger; from the keyboard, each episode has an arrow to go up and one to go down. "Empty the queue" asks first, and touches neither the files nor your progress. A playlist is put in order the same way.
+
+The page of an episode shows what is used every time (listen, queue, and download when there is no copy yet). The rest is behind the "…" button: mark as played, mark the older ones as played, dismiss, add to a playlist.
+
 ## Several accounts
 
 The library (podcasts, episodes, files, groups, local feeds) is shared. Everyone has their own account, API tokens, listening position and queue. Each account also chooses the language of the web interface (**Settings → Language**: automatic, Français or English). "Automatic" follows the language of the browser, and English is used for any other language. The first account is an administrator: it manages the podcasts (adding, subscribing, settings, downloads, directory) and creates the other accounts in **Settings → Users**. A member listens, has their own queue and changes their password, but does not modify the library. Changing a password signs out everything else that uses the account, the Android app and the other API tokens included: create a new token for each of them. Disabling an account stops it from signing in without erasing anything it listened to, and the last active administrator cannot be disabled.
@@ -50,9 +58,11 @@ The countries are set with `NOZCAST_EXPLORE_COUNTRIES` (`fr` by default, `fr,us`
 
 ## Feeds that disappear
 
-**Adding a feed by its address:** the form of "Add a podcast" first reads the feed and shows a confirmation page (cover, title, author, number of episodes, the three latest titles, the address), with "Yes, subscribe" or "Cancel". Until you confirm, the podcast is only a preview as above: nothing is followed or downloaded. Subscribing from a search result or from Explore stays one click.
+**Adding a podcast by its address:** the address is the one of its RSS feed, or of a page that leads to it: the page of the podcast on Apple Podcasts, or of one of its episodes, or a page of its website that announces its feed, as browsers and podcast apps look for it (`<link rel="alternate" type="application/rss+xml">`). Of the feeds that a page announces, the first five are looked at, and the first one that has audio episodes is kept. What is saved is the address of the feed, never the one of the page. The API (`POST /podcasts` and `POST /explore/preview`) and `nozcast add` take the same addresses.
 
-**Playlists:** each account makes its own (Library → Playlists): an ordered list of episodes, with a name of 1 to 60 characters. An episode is added from its page ("Add to a playlist"), reordered or removed on the playlist page, and "Add all to the queue" puts the whole list at the end of the play queue. Deleting a playlist deletes the list only, never an episode or a file; an episode that is in a playlist is never cleaned up as an abandoned preview. In the API: `GET/POST /playlists`, `GET/PATCH/DELETE /playlists/{id}`, `PUT/POST /playlists/{id}/episodes` and `DELETE /playlists/{id}/episodes/{episode_id}`.
+The form of "Add a podcast" first reads the feed and shows a confirmation page (cover, title, author, number of episodes, the three latest titles, the address), with "Yes, subscribe" or "Cancel". Until you confirm, the podcast is only a preview as above: nothing is followed or downloaded. Subscribing from a search result or from Explore stays one click.
+
+**Playlists:** each account makes its own: an ordered list of episodes, with a name of 1 to 60 characters. An episode is added from the "…" button of its page, moved or removed on the playlist page, and "Add all to the queue" puts the whole list at the end of the play queue. Deleting a playlist deletes the list only, never an episode or a file; an episode that is in a playlist is never cleaned up as an abandoned preview. In the API: `GET/POST /playlists`, `GET/PATCH/DELETE /playlists/{id}`, `PUT/POST /playlists/{id}/episodes` and `DELETE /playlists/{id}/episodes/{episode_id}`.
 
 **Keeping only the most recent copies (optional, off by default):** a podcast in automatic mode can keep only its 3, 5, 10, 20 or 50 most recent copies ("Copies kept" in its Settings, "Scheduling" tab): every new episode is downloaded, and once there are more copies than that, the oldest **audio files** are deleted (first in, first out). Only the audio goes: the episode stays in the list, with its metadata file, its cover and the snapshots of the feed, and it can be downloaded again while its host still has the file. "Only delete episodes that were already played" limits the deletion to the episodes that someone played to the end; the others stay, whatever their age.
 
@@ -69,6 +79,13 @@ Several guards, because this is the only thing that deletes audio:
 Keeping a copy also means knowing when the source stops. When the feed of a podcast you are subscribed to has been failing for several days without a single successful check (3 days by default, `NOZCAST_FEED_ALERT_DAYS`), the home page shows a banner, reserved to the administrator: "its feed no longer exists" (the server answers 404 or 410) or "no longer answers" (any other failure). The copies already downloaded stay on the server. The `failing_since` field of the podcasts, in the API, gives the date of the first failure.
 
 If you set `NOZCAST_NOTIFY_URL`, the server also sends a sentence (in English) as a `POST` (plain text) to that address, once per outage: it is the format of [ntfy](https://ntfy.sh), but any address that receives the text will do. The address is a secret (a public ntfy topic can be guessed): it goes neither in the logs nor in the error messages, and stays in `deploy/.env`. If sending fails, it is retried a little later. A successful check resets everything, and a new outage is announced again.
+
+## The Android app, outside its own screens
+
+- **Shortcuts:** a long press on the icon offers *Resume listening*, *Queue*, *Inbox* and *Search*.
+- **Quick settings tile:** it plays and pauses without opening the app, and shows the title (from Android 10). Add it with the pencil of the quick settings; a long press on it opens the app. When the app is closed and the phone is locked, Android asks to unlock it before the sound starts; a pause works right away.
+- **Sharing a page to Nozcast:** from a browser or another app, share the page of a podcast on Apple Podcasts, its website or its feed. *Search* opens with the address, and the podcast is added when you press *Add*, never before. A member, who cannot add podcasts, can send the address to an administrator instead. A text without an address is searched.
+- **Voice**, on the phone and in Android Auto: the name of a podcast plays its episode in progress, or else its newest one not played yet; the title of an episode plays this episode. Without a name, the last episode resumes. When nothing has that name, nothing plays: another episode would be worse. The server answers first, then what the phone knows, its own copies before the rest.
 
 ## Starting in development
 
@@ -122,7 +139,7 @@ The personal words to block (domain, first name, paths…) are not in the reposi
 | `internal/notify` | sending a sentence to the notification address (ntfy or other) |
 | `internal/backup` | daily backup of the database, with rotation |
 | `internal/library` | what the API and the web share; rebuilding and checking the downloaded files |
-| `internal/directory` | searching for new podcasts across Apple Podcasts, fyyd and optional Podcast Index |
+| `internal/directory` | searching for new podcasts across Apple Podcasts, fyyd and optional Podcast Index; the feed behind a page of Apple Podcasts |
 | `internal/extras` | reading Podcasting 2.0 chapters/transcripts and embedded MP3/MP4 chapters |
 | `internal/relay` | streaming: relays the audio of an episode not yet downloaded |
 | `internal/localrss` | local RSS feeds |

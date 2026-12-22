@@ -134,6 +134,9 @@ func TestFetchIfChangedReportsPermanentMoves(t *testing.T) {
 			want = base + want
 		}
 		resp, err := NewClient("t").FetchIfChanged(t.Context(), base+path, Validators{})
+		if resp.Address != base+"/new" { // where the redirects end, for good or not
+			t.Errorf("%s: Address = %q, want the one that answered", path, resp.Address)
+		}
 		if err != nil || resp.MovedTo != want || string(resp.Body) != "feed" {
 			t.Errorf("%s: MovedTo = %q, body %q, %v, want %q", path, resp.MovedTo, resp.Body, err, want)
 		}

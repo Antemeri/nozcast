@@ -114,6 +114,7 @@ type Response struct {
 	Body        []byte // nil when NotModified
 	NotModified bool
 	Validators  Validators
+	Address     string // the one that answered, after the redirects
 	MovedTo     string // new address given by permanent redirects, or ""
 }
 
@@ -161,7 +162,7 @@ func (c *Client) FetchIfChanged(ctx context.Context, feedURL string, known Valid
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotModified && known != (Validators{}) {
-		return Response{NotModified: true, Validators: known, MovedTo: movedTo}, nil
+		return Response{NotModified: true, Validators: known, Address: resp.Request.URL.String(), MovedTo: movedTo}, nil
 	}
 	if resp.StatusCode != http.StatusOK {
 		return Response{}, fmt.Errorf("unexpected HTTP status %s", resp.Status)
@@ -178,6 +179,7 @@ func (c *Client) FetchIfChanged(ctx context.Context, feedURL string, known Valid
 	return Response{
 		Body:       body,
 		Validators: Validators{ETag: resp.Header.Get("ETag"), LastModified: resp.Header.Get("Last-Modified")},
+		Address:    resp.Request.URL.String(),
 		MovedTo:    movedTo,
 	}, nil
 }

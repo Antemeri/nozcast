@@ -373,7 +373,39 @@ func (c *Client) feedsOf(ctx context.Context, country string, ids []string) (map
 	return out, nil
 }
 
-var showInURL = regexp.MustCompile(`/id(\d+)`)
+// FeedOf returns the address of the feed of the podcast that a page of Apple Podcasts is about: the
+// page of the podcast, or of one of its episodes. It is what people share, and it has no feed in it.
+// ok is false for any other address, which is not looked up.
+func (c *Client) FeedOf(ctx context.Context, page string) (feed string, ok bool, err error) {
+	u, err := url.Parse(page)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", false, nil
+	}
+	if host := strings.ToLower(u.Hostname()); host != "podcasts.apple.com" && host != "itunes.apple.com" {
+		return "", false, nil
+	}
+	id := showID(u.Path)
+	if id == "" {
+		return "", false, nil
+	}
+	store := strings.ToLower(country)
+	if m := storeInPath.FindStringSubmatch(u.Path); m != nil {
+		store = strings.ToLower(m[1]) // a podcast may be in one store only
+	}
+	feeds, err := c.feedsOf(ctx, store, []string{id})
+	if err != nil {
+		return "", true, err
+	}
+	if feeds[id].feed == "" {
+		return "", true, ErrNoFeed
+	}
+	return feeds[id].feed, true, nil
+}
+
+var (
+	storeInPath = regexp.MustCompile(`^/([A-Za-z]{2})/`)
+	showInURL   = regexp.MustCompile(`/id(\d+)`)
+)
 
 // showID finds the identifier of the podcast in the address of one of its episodes.
 func showID(page string) string {

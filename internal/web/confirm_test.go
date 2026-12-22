@@ -13,6 +13,10 @@ import (
 func feedServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/site" {
+			io.WriteString(w, `<!doctype html><title>Radio Phare</title><link rel="alternate" type="application/rss+xml" href="/feed">`)
+			return
+		}
 		if r.URL.Path != "/feed" {
 			http.NotFound(w, r)
 			return
@@ -77,6 +81,38 @@ func TestABadAddressIsRefusedBeforeTheConfirmation(t *testing.T) {
 	has(t, page, "doit commencer par http", `value="rien"`)
 	_, page = v.post("/podcasts/ajouter/apercu", url.Values{"adresse": {feeds.URL + "/non"}}, "/podcasts/ajouter")
 	has(t, page, "pas pu être lu", "404")
+}
+
+func TestAPageThatPeopleShareLeadsToTheFeed(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	feeds := feedServer(t)
+	v.dir.knows(feeds.URL + "/feed")
+	has(t, v.get("/podcasts/ajouter", 200), "Apple Podcasts", "Adresse du podcast")
+
+	for _, page := range []string{"https://podcasts.apple.com/fr/podcast/l-heure-du-phare/id77?i=1000", feeds.URL + "/site"} {
+		status, to := v.post("/podcasts/ajouter/apercu", url.Values{"adresse": {page}}, "/podcasts/ajouter")
+		if status != http.StatusSeeOther || to != "/podcasts/3/confirmer" {
+			t.Fatalf("looking at %s = %d %s, want the confirmation page of podcast 3", page, status, to)
+		}
+		// What is subscribed to is the feed, and it is said.
+		has(t, v.get(to, 200), "L'Heure du Phare", "<code>"+feeds.URL+"/feed</code>", "Oui, s'abonner")
+	}
+	v.do("/podcasts/ajouter", url.Values{"adresse": {feeds.URL + "/feed"}}, "/podcasts/3")
+	if status, to := v.post("/podcasts/ajouter/apercu", url.Values{"adresse": {feeds.URL + "/site"}}, "/podcasts/ajouter"); status != http.StatusSeeOther || to != "/podcasts/3" {
+		t.Errorf("the page of a followed podcast = %d %s, want the podcast", status, to)
+	}
+	has(t, v.get("/podcasts/3", 200), "Tu es déjà abonné")
+}
+
+func TestAPageWithoutAFeedSaysWhy(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	_, page := v.post("/podcasts/ajouter/apercu", url.Values{"adresse": {"https://podcasts.apple.com/fr/podcast/x/id78"}}, "/podcasts/ajouter")
+	has(t, page, "Apple Podcasts ne donne pas l'adresse du flux de ce podcast", `value="https://podcasts.apple.com/fr/podcast/x/id78"`)
+	v.dir.srv.Close()
+	_, page = v.post("/podcasts/ajouter/apercu", url.Values{"adresse": {"https://podcasts.apple.com/fr/podcast/x/id79"}}, "/podcasts/ajouter")
+	has(t, page, "Apple Podcasts ne répond pas")
 }
 
 func TestAPodcastYouFollowAlreadyGoesToItsPage(t *testing.T) {

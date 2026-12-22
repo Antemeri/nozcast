@@ -1,6 +1,7 @@
 package io.github.antemeri.nozcast.ui.screens.search
 
 import io.github.antemeri.nozcast.ui.model.SampleData
+import io.github.antemeri.nozcast.ui.model.matching
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

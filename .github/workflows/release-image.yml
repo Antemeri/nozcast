@@ -1,5 +1,5 @@
-# Docker image: published to ghcr.io when a tag server-vX.Y.Z is pushed (for instance by creating a release
-# on GitHub with that tag). The tests run first; the image is built for amd64 and arm64.
+# Server release, when a tag server-vX.Y.Z is pushed: the tests, then the Docker image for amd64 and arm64
+# on ghcr.io, then the release on GitHub, with the notes of the version in CHANGELOG.md.
 name: release-image
 
 on:
@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
+      - name: Check that the changelog has the notes of the version
+        run: sh .github/release-notes.sh "$GITHUB_REF_NAME"
       - run: make check
       - run: go test -race -count=1 ./...
 
@@ -55,3 +57,26 @@ jobs:
             org.opencontainers.image.source=https://github.com/Antemeri/nozcast
             org.opencontainers.image.version=${{ steps.version.outputs.number }}
             org.opencontainers.image.licenses=MIT
+
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # "Latest" stays on the release of the Android app, the only one with a file to install.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          num="${GITHUB_REF_NAME#server-v}"
+          sh .github/release-notes.sh "$GITHUB_REF_NAME" > notes.md
+          {
+            echo
+            echo "---"
+            echo
+            echo "Docker image, for amd64 and arm64: \`ghcr.io/antemeri/nozcast:${num}\`. To update: [Updating](https://github.com/Antemeri/nozcast/blob/${GITHUB_REF_NAME}/docs/operations.md#updating)."
+          } >> notes.md
+          case "$num" in *-*) kind=--prerelease ;; *) kind=--latest=false ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Nozcast ${num}" --notes-file notes.md "$kind"

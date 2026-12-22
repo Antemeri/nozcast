@@ -11,9 +11,11 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.data.CoverCache
@@ -22,6 +24,7 @@ import io.github.antemeri.nozcast.data.NetworkMonitor
 import io.github.antemeri.nozcast.data.SyncWorker
 import io.github.antemeri.nozcast.data.api.ServerAccess
 import io.github.antemeri.nozcast.data.api.ServerClient
+import io.github.antemeri.nozcast.data.db.Download
 import io.github.antemeri.nozcast.data.db.NozcastDatabase
 import io.github.antemeri.nozcast.data.repository.AudioFiles
 import io.github.antemeri.nozcast.data.repository.DownloadRepository
@@ -30,7 +33,11 @@ import io.github.antemeri.nozcast.data.repository.AccountRepository
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.QueueRepository
+import io.github.antemeri.nozcast.player.EpisodeFinder
+import io.github.antemeri.nozcast.player.NowPlaying
+import io.github.antemeri.nozcast.player.OnPhone
 import io.github.antemeri.nozcast.player.SleepTimer
+import io.github.antemeri.nozcast.player.toEpisodeUi
 import io.github.antemeri.nozcast.settings.AppSettingsStore
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ConnectionStore
@@ -72,6 +79,22 @@ class AppContainer(val application: Application) {
     val downloads = DownloadRepository(
         server, database.downloads(), audioFiles, httpClient, onAdded = { DownloadWorker.schedule(application) },
     )
+
+    /** Ce que le lecteur a chargé, ou null. Écrit par le service, montré par la tuile et le widget. */
+    val nowPlaying = MutableStateFlow<NowPlaying?>(null)
+
+    /** Choisit l'épisode que lancent un raccourci, la tuile ou une commande vocale. */
+    internal val finder = EpisodeFinder(podcasts, ::onPhone)
+
+    private suspend fun onPhone(): OnPhone {
+        val server = connections.current()?.key ?: return OnPhone()
+        return OnPhone(
+            last = lastEpisodes.find(server)?.toEpisodeUi(),
+            copies = downloads.watch(server).first().filter { it.state == Download.DONE }.map { it.episode.toEpisodeUi() },
+            queue = queue.watch(server).first().filter { it.playable }.map { it.episode.toEpisodeUi() },
+            progress = progress.watch(server).first().associateBy { it.episodeId },
+        )
+    }
 
     init {
         // « Wi-Fi seulement » change : les téléchargements en attente repartent avec la nouvelle contrainte.

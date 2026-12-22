@@ -1,6 +1,7 @@
 package directory
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -200,3 +201,50 @@ func TestOnlyKnownCountriesAndCategoriesAreAsked(t *testing.T) {
 }
 
 func isUnavailable(err error) bool { return strings.Contains(err.Error(), ErrUnavailable.Error()) }
+
+func TestFeedOfReadsThePagesOfApplePodcasts(t *testing.T) {
+	for page, want := range map[string]string{
+		"https://podcasts.apple.com/fr/podcast/l-heure-du-phare/id11": "country=fr&entity=podcast&id=11",
+		"https://podcasts.apple.com/US/podcast/x/id11?i=1000700":      "country=us&entity=podcast&id=11", // an episode leads to its podcast
+		"http://itunes.apple.com/podcast/id11":                        "country=fr&entity=podcast&id=11",
+	} {
+		c, a := newApple(t)
+		feed, ok, err := c.FeedOf(t.Context(), page)
+		if feed != "https://feeds.example/hdp" || !ok || err != nil {
+			t.Errorf("FeedOf(%s) = %q, %v, %v", page, feed, ok, err)
+		}
+		if len(a.last) != 1 || a.last[0] != want {
+			t.Errorf("FeedOf(%s) asked %q, want %q", page, a.last, want)
+		}
+	}
+}
+
+func TestFeedOfAsksNothingForAnotherAddress(t *testing.T) {
+	c, a := newApple(t)
+	for _, page := range []string{
+		"", "phare", "https://feeds.example/id11", "https://podcasts.apple.com/fr/charts", "https://www.apple.com/fr/podcast/x/id11",
+		"https://podcasts.apple.com.example.org/fr/podcast/x/id11", "https://example.org/?u=https://podcasts.apple.com/fr/podcast/x/id11", "ftp://podcasts.apple.com/fr/podcast/x/id11",
+	} {
+		if feed, ok, err := c.FeedOf(t.Context(), page); feed != "" || ok || err != nil {
+			t.Errorf("FeedOf(%q) = %q, %v, %v, want nothing", page, feed, ok, err)
+		}
+	}
+	if len(a.last) != 0 {
+		t.Errorf("the directory was asked %q", a.last)
+	}
+}
+
+func TestFeedOfTellsWhyThereIsNoFeed(t *testing.T) {
+	c, a := newApple(t)
+	for _, id := range []string{"14", "99"} { // one whose feed is not of the web, one that Apple does not know
+		if feed, ok, err := c.FeedOf(t.Context(), "https://podcasts.apple.com/fr/podcast/x/id"+id); feed != "" || !ok || !errors.Is(err, ErrNoFeed) {
+			t.Errorf("FeedOf(id%s) = %q, %v, %v, want ErrNoFeed", id, feed, ok, err)
+		}
+	}
+	a.mu.Lock()
+	a.fail = true
+	a.mu.Unlock()
+	if _, ok, err := c.FeedOf(t.Context(), "https://podcasts.apple.com/fr/podcast/x/id11"); !ok || !errors.Is(err, ErrUnavailable) {
+		t.Errorf("FeedOf() of a directory that is down = %v, %v, want ErrUnavailable", ok, err)
+	}
+}

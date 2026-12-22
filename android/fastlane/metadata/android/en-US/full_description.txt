@@ -4,5 +4,6 @@ Nozcast is the Android companion for your self-hosted Nozcast podcast server.
 - Smart automatic sleep timer by schedule, gentle fade-out, shake to extend and 30 s rewind on resume
 - Offline downloads, shared playback queue and playlists
 - Chapters (Podcasting 2.0 & embedded), transcripts and clickable description timestamps
-- Android Auto and home screen widget
+- Android Auto with voice and search, home screen widget, quick settings tile and icon shortcuts
+- Add a podcast by sharing its page or website to the app
 - Zero tracking, zero ads, no Google services required

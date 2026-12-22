@@ -9,7 +9,7 @@
 
     <!-- Recherche -->
     <string name="search_field">Podcast ou épisode</string>
-    <string name="search_hint">Cherche parmi tes podcasts et leurs épisodes, trouve de nouveaux podcasts, ou colle l\'adresse d\'un flux RSS.</string>
+    <string name="search_hint">Cherche parmi tes podcasts et leurs épisodes, trouve de nouveaux podcasts, ou colle une adresse : flux RSS, page Apple Podcasts ou site du podcast.</string>
     <string name="search_podcasts">Mes podcasts</string>
     <string name="search_episodes">Épisodes</string>
     <string name="search_more">Les %1$d plus récents sur %2$d. Précise ta recherche pour voir les autres.</string>
@@ -23,7 +23,7 @@
     <string name="search_adding">Ajout en cours</string>
     <string name="search_resume">Reprendre</string>
     <string name="search_followed">Suivi</string>
-    <string name="search_added">Podcast ajouté. Ton serveur télécharge les derniers épisodes.</string>
+    <string name="search_added">Podcast ajouté. Ton serveur téléchargera ses prochains épisodes.</string>
     <string name="action_clear">Effacer</string>
 
     <!-- Actions (lues par TalkBack quand le bouton n\'a qu\'une icône) -->
@@ -93,7 +93,7 @@
     <string name="error_forbidden_title">Réservé aux administrateurs</string>
     <string name="error_forbidden">Ton compte peut écouter, mais pas modifier la bibliothèque. Demande à un administrateur du serveur.</string>
     <string name="error_bad_feed_title">Flux du podcast illisible</string>
-    <string name="error_bad_feed">Le serveur n\'a pas réussi à lire ce flux. Vérifie l\'adresse, ou réessaie plus tard.</string>
+    <string name="error_bad_feed">Le serveur n\'a pas trouvé de flux de podcast lisible. Vérifie l\'adresse, ou réessaie plus tard.</string>
     <string name="error_bad_request_title">Demande refusée</string>
     <string name="error_bad_request">Le serveur n\'a pas accepté cette demande. Le détail technique dit pourquoi.</string>
     <string name="error_not_found_title">Introuvable sur le serveur</string>
@@ -239,8 +239,9 @@
     <string name="timer_to">À</string>
     <string name="timer_from_title">Début de la plage</string>
     <string name="timer_to_title">Fin de la plage</string>
-    <string name="search_feed_title">Ajouter ce flux RSS</string>
-    <string name="search_feed_hint">Ton serveur lit le flux, puis télécharge les derniers épisodes.</string>
+    <string name="search_feed_title">Ajouter ce podcast</string>
+    <string name="search_feed_hint">Ton serveur lit la liste de ses épisodes, puis télécharge les prochains dès qu\'ils sortent.</string>
+    <string name="search_feed_member">Seul un administrateur de ton serveur peut ajouter un podcast. Envoie-lui cette adresse.</string>
     <string name="search_feed_added">Ajouté à ta bibliothèque</string>
     <string name="search_feed_open">Ouvrir le podcast</string>
     <string name="settings_server_status">État du serveur</string>
@@ -402,6 +403,9 @@
     <string name="widget_idle">Rien en lecture</string>
     <string name="widget_skip_back">Reculer</string>
     <string name="widget_skip_forward">Avancer</string>
+    <string name="shortcut_resume">Reprendre l\'écoute</string>
+    <string name="resume_nothing">Rien à reprendre</string>
+    <string name="voice_nothing">Rien à écouter pour « %1$s ».</string>
 
     <!-- Fil d'accueil, Favoris, Historique et Signets -->
     <string name="home_feed_title">Derniers épisodes</string>

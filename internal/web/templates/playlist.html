@@ -1,16 +1,8 @@
 {{define "content"}}{{$p := .Data.Playlist}}<header class="top"><h1>{{$p.Name}}</h1><a class="button" href="/playlists">{{t "playlists.title"}}</a></header>
 {{if .Data.Episodes}}<p class="lead">{{n "count.episodes" $p.Episodes}}</p>
 <form method="post" action="/playlists/{{$p.ID}}/file" hx-swap="outerHTML show:none"><button class="button">{{icon "queue-add"}}{{t "playlist.to_queue"}}</button></form>
-<ol class="rows queue">{{range $i, $e := .Data.Episodes}}
-<li class="row"><a class="row-cover" href="/episodes/{{$e.Episode.ID}}" tabindex="-1" aria-hidden="true">{{template "episode-cover" $e}}</a>
-  <div class="row-text"><a class="row-title" href="/episodes/{{$e.Episode.ID}}">{{$e.Episode.Title}}</a>
-  <p class="meta"><a href="/podcasts/{{$e.Episode.PodcastID}}">{{$e.PodcastTitle}}</a>{{if eq $e.Listening "in_progress"}}<span class="accent">{{t "row.left" (remaining $e)}}</span>{{else}}{{with duration $e.Length}}<span>{{.}}</span>{{end}}{{end}}{{if ne $e.State "downloaded"}}{{template "state" $e}}{{end}}</p></div>
-  <form class="order" method="post" action="/playlists/{{$p.ID}}/episodes" hx-swap="outerHTML show:none"><input type="hidden" name="episode" value="{{$e.Episode.ID}}">
-    <button class="quiet" name="action" value="monter" aria-label="{{t "queue.up" $e.Episode.Title}}"{{if eq $i 0}} disabled{{end}}>{{icon "up"}}</button>
-    <button class="quiet" name="action" value="descendre" aria-label="{{t "queue.down" $e.Episode.Title}}"{{if eq (len (slice $.Data.Episodes $i)) 1}} disabled{{end}}>{{icon "down"}}</button>
-    <button class="quiet" name="action" value="retirer" aria-label="{{t "playlist.remove" $e.Episode.Title}}">{{icon "close"}}</button></form>
-  {{if $e.Playable}}{{template "play" $e}}{{end}}</li>{{end}}
-</ol>{{else}}<section class="empty"><h2>{{t "playlist.empty"}}</h2><p>{{t "playlist.empty.help"}}</p><a class="button" href="/bibliotheque">{{t "library.open"}}</a></section>{{end}}
+{{template "ordered" dict "Episodes" .Data.Episodes "To" (printf "/playlists/%d/episodes" $p.ID) "Playlist" true}}
+{{else}}<section class="empty"><h2>{{t "playlist.empty"}}</h2><p>{{t "playlist.empty.help"}}</p><a class="button" href="/bibliotheque">{{t "library.open"}}</a></section>{{end}}
 <section class="panel"><h2>{{t "playlist.rename"}}</h2>
 <form method="post" action="/playlists/{{$p.ID}}/renommer">
   <label>{{t "playlists.name"}}<input name="nom" maxlength="60" value="{{$p.Name}}" required></label>

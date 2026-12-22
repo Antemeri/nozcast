@@ -249,6 +249,27 @@ func (s *Store) RemoveFromPlaylist(ctx context.Context, id, episodeID int64) err
 	return tx.Commit()
 }
 
+// MoveInPlaylist puts an episode of a playlist of the user just before another one, or at the end
+// when before is 0. If one of the two has left the playlist meanwhile, the order does not change.
+func (s *Store) MoveInPlaylist(ctx context.Context, id, episodeID, before int64) error {
+	user := UserID(ctx)
+	if user == 0 {
+		return ErrNoUser
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := owns(ctx, tx, user, id); err != nil {
+		return err
+	}
+	if err := moveInList(ctx, tx, "playlist_items", "playlist_id", id, episodeID, before); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // ReplacePlaylist sets the whole content of a playlist of the user, in that order. Nothing changes if one
 // of the episodes is unknown.
 func (s *Store) ReplacePlaylist(ctx context.Context, id int64, episodeIDs []int64) error {

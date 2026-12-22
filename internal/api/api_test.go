@@ -65,11 +65,16 @@ func newFixture(t *testing.T) *fixture {
 	files := downloads.New(root)
 	check(files.Mark())
 	log := slog.New(slog.DiscardHandler)
-	f.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
-	t.Cleanup(f.lib.Close)
 	f.dir = newFakeDirectory(t)
-	f.h = NewHandler(f.lib, f, directory.NewAt("test", f.dir.srv.URL), log, "1.2.3")
+	find := directory.NewAt("test", f.dir.srv.URL)
+	f.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")).WithDirectory(find), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
+	t.Cleanup(f.lib.Close)
+	f.h = NewHandler(f.lib, f, find, log, "1.2.3")
 	f.feeds = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/site" {
+			io.WriteString(w, `<!doctype html><link rel="alternate" type="application/rss+xml" href="/feed">`)
+			return
+		}
 		if r.URL.Path != "/feed" {
 			http.NotFound(w, r)
 			return
@@ -153,6 +158,20 @@ func TestPodcasts(t *testing.T) {
 	f.call("POST", "/podcasts", `{"feed_url":"`+f.feeds.URL+`/feed"}`, 200) // known already
 	f.call("POST", "/podcasts", `{"feed_url":"`+f.feeds.URL+`/nothing"}`, 422)
 	f.call("POST", "/podcasts", `{"feed_url":"not a url"}`, 400)
+
+	// The pages that people share lead to the feed, and to the podcast that is known.
+	f.dir.knows(f.feeds.URL + "/feed")
+	for _, page := range []string{f.feeds.URL + "/site", "https://podcasts.apple.com/fr/podcast/l-heure-du-phare/id77?i=1000"} {
+		for _, path := range []string{"/podcasts", "/explore/preview"} {
+			if got := f.call("POST", path, fmt.Sprintf(`{"feed_url":%q}`, page), 200); got["id"] != added["id"] || got["feed_url"] != f.feeds.URL+"/feed" {
+				t.Errorf("POST %s of %s = %v, want the podcast of the feed", path, page, got)
+			}
+		}
+	}
+	f.dir.knows("")
+	if got := f.call("POST", "/podcasts", `{"feed_url":"https://podcasts.apple.com/fr/podcast/x/id78"}`, 422); got["error"] != "look up the podcast: the podcast directory has no feed for this podcast" {
+		t.Errorf("POST /podcasts of a podcast without a feed = %v", got)
+	}
 	f.call("POST", "/podcasts", `{`, 400)
 
 	if got := f.call("POST", f.path("/podcasts/%d/pause", id), "", 200); got["paused"] != true {

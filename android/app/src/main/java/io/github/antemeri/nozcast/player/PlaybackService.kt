@@ -3,6 +3,7 @@ package io.github.antemeri.nozcast.player
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.core.content.IntentCompat
@@ -59,6 +60,7 @@ import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ServerConnection
 import io.github.antemeri.nozcast.settings.soundOf
+import io.github.antemeri.nozcast.ui.model.EpisodeUi
 import io.github.antemeri.nozcast.widget.NozcastWidgetProvider
 
 /**
@@ -226,7 +228,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
-        updateWidget(playing = false)
+        publish(playing = false)
+        container.nowPlaying.value = null
         recorder?.let {
             it.stop()
             player.removeListener(it)
@@ -240,14 +243,13 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    private fun updateWidget(playing: Boolean = player.isPlaying) {
-        val current = player.currentMediaItem
-        NozcastWidgetProvider.update(
-            applicationContext,
-            title = current?.mediaMetadata?.title?.toString(),
-            podcast = current?.mediaMetadata?.artist?.toString(),
-            playing = playing,
-        )
+    /** Tient à jour ce qui se montre hors de l'appli : le widget et la tuile. */
+    private fun publish(playing: Boolean = player.isPlaying) {
+        val now = player.currentMediaItem?.mediaMetadata
+            ?.let { NowPlaying(it.title?.toString(), it.artist?.toString(), playing) }
+        NozcastWidgetProvider.update(applicationContext, now)
+        // Un épisode terminé n'est plus à reprendre.
+        container.nowPlaying.value = now.takeIf { player.playbackState != Player.STATE_ENDED }
     }
 
     private suspend fun lastEpisode() = container.lastEpisodes.find(container.server.current().key)
@@ -369,6 +371,24 @@ class PlaybackService : MediaLibraryService() {
         })
     }
 
+    /**
+     * « Joue L'Heure du Phare » : l'épisode que désignent ces mots. Rien trouvé : la demande échoue, le lecteur reste
+     * comme il était et l'écran de la voiture dit pourquoi.
+     */
+    private suspend fun spoken(words: String, session: MediaSession, controller: MediaSession.ControllerInfo): EpisodeUi {
+        container.finder.named(words)?.let { return it }
+        unheardAt = SystemClock.elapsedRealtime()
+        val reason = if (words.isBlank()) getString(R.string.resume_nothing) else getString(R.string.voice_nothing, words)
+        session.sendError(controller, SessionError(SessionError.ERROR_BAD_VALUE, reason))
+        error("Rien à lancer pour cette commande vocale")
+    }
+
+    /**
+     * Quand une commande vocale n'a rien trouvé. Certaines applis demandent la lecture juste après : elle relancerait
+     * le dernier épisode, que personne n'a demandé.
+     */
+    private var unheardAt = -UNHEARD_MS
+
     private inner class SessionCallback : MediaLibrarySession.Callback {
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
@@ -407,7 +427,11 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<List<MediaItem>> = scope.future {
             val server = container.server.current()
             mediaItems.map { raw ->
-                val resolved = if (raw.mediaMetadata.title.isNullOrBlank()) library.itemFor(raw.mediaId) ?: raw else raw
+                val resolved = when {
+                    raw.spokenWords != null -> spoken(raw.spokenWords.orEmpty(), mediaSession, controller).toMediaItem()
+                    raw.mediaMetadata.title.isNullOrBlank() -> library.itemFor(raw.mediaId) ?: raw
+                    else -> raw
+                }
                 if (resolved.mediaId.toLongOrNull() == null) resolved else ready(resolved, server)
             }
         }
@@ -419,7 +443,35 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ) = scope.future {
-            prepare(mediaItems, fallbackMs = if (startPositionMs == C.TIME_UNSET) 0 else startPositionMs)
+            val words = mediaItems.first().spokenWords
+            if (words == null) {
+                prepare(mediaItems, fallbackMs = if (startPositionMs == C.TIME_UNSET) 0 else startPositionMs)
+            } else {
+                val episode = spoken(words, mediaSession, controller)
+                prepare(listOf(episode.toMediaItem()), fallbackMs = episode.positionSeconds * 1000L)
+            }
+        }
+
+        /** Recherche d'Android Auto. La réponse part quand elle est prête, puis il en demande les pages. */
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = scope.future {
+            session.notifySearchResultChanged(browser, query, library.search(query).size, params)
+            LibraryResult.ofVoid(params)
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            LibraryResult.ofItemList(MediaLibraryTree.paginate(library.found(query), page, pageSize), params)
         }
 
         /** Bouton lecture du casque ou d'Android alors que rien n'est chargé : reprend le dernier épisode. */
@@ -428,6 +480,7 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ) = scope.future {
+            check(SystemClock.elapsedRealtime() - unheardAt > UNHEARD_MS) { "La commande vocale demandait autre chose" }
             val last = checkNotNull(lastEpisode()) { "Aucun épisode à reprendre" }
             val local = container.progress.find(last.server, last.episodeId)
             prepare(listOf(last.toMediaItem()), local?.positionMs ?: 0, askServer = isForPlayback)
@@ -467,17 +520,17 @@ class PlaybackService : MediaLibraryService() {
                 player.removeMediaItems(0, player.currentMediaItemIndex)
             }
             lineUpNext()
-            updateWidget()
+            publish()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            updateWidget(playing = isPlaying)
+            publish(playing = isPlaying)
         }
 
         /** Réécoute d'un épisode terminé : la suite est à replacer. */
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) lineUpNext()
-            updateWidget()
+            publish()
         }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -547,6 +600,8 @@ class PlaybackService : MediaLibraryService() {
     private fun skipButton(icon: Int, command: Int, slot: Int, name: String) =
         CommandButton.Builder(icon).setPlayerCommand(command).setDisplayName(name).setSlots(slot).build()
 }
+
+private const val UNHEARD_MS = 2_000L
 
 /** Media3 attend un « futur » Java. Ce pont lui en donne un, rempli par une coroutine. */
 private fun <T : Any> CoroutineScope.future(block: suspend () -> T): ListenableFuture<T> {

@@ -48,6 +48,8 @@ var (
 	ErrUnavailable = errors.New("the podcast directory does not answer")
 	// ErrNotAllowed means a picture is not one the directory serves.
 	ErrNotAllowed = errors.New("not a picture of the podcast directory")
+	// ErrNoFeed means the directory does not give the address of the feed of a podcast.
+	ErrNoFeed = errors.New("the podcast directory has no feed for this podcast")
 	// ErrUnknownSource means the requested directory source is unknown or not configured.
 	ErrUnknownSource = errors.New("unknown podcast directory source")
 )

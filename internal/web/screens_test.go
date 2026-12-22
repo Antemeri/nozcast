@@ -166,9 +166,14 @@ const inspect = `async (width, height) => {
 
   // The current tab does not look like the others.
   const look = (e) => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.fontWeight].join(); };
-  for (const tabs of document.querySelectorAll("#page nav")) {
-    const current = tabs.querySelector("[aria-current]"), other = tabs.querySelector("a:not([aria-current])");
+  for (const tabs of document.querySelectorAll("#page nav, #nav, #menu nav")) {
+    const current = tabs.querySelector("a[aria-current]"), other = tabs.querySelector("a:not([aria-current], .brand)");
     if (current && other && look(current) === look(other)) problems.push("nothing shows the current tab of " + named(tabs));
+  }
+  // The menu shows where the page is, once.
+  if (document.getElementById("section")?.dataset.name) {
+    const marked = Array.from(document.querySelectorAll("#nav [aria-current]")).filter((e) => e.getBoundingClientRect().width);
+    if (marked.length !== 1) problems.push("the menu marks " + marked.length + " places: " + marked.map(named).join(", "));
   }
   return problems;
 }`
@@ -306,11 +311,13 @@ func (v *visitor) sampleLibrary() []screen {
 		{template: "home", path: "/"},
 		{template: "home", path: "/", name: "player", then: `document.querySelector('[data-do="open"]').click()`},
 		{template: "home", path: "/", name: "timer", then: `document.querySelector('[data-do="timer"]').click()`},
+		{template: "home", path: "/", name: "menu", then: `if (innerWidth < 960) document.querySelector('[data-do="menu"]').click()`}, // a computer has it on its side
 		{template: "podcasts", path: "/bibliotheque"},
 		{template: "podcast", path: of("/podcasts/%d", first)},
 		{template: "podcast", path: of("/podcasts/%d", podcasts[3]), name: "podcast-lost"},
 		{template: "podcast", path: of("/podcasts/%d", podcasts[7]), name: "podcast-long"},
 		{template: "episode", path: of("/episodes/%d", newest)},
+		{template: "episode", path: of("/episodes/%d", newest), name: "episode-more", then: `document.querySelector('[popovertarget="more"]').click()`},
 		{template: "episode", path: of("/episodes/%d", episodes[first][2]), name: "episode-failed"},
 		{template: "episode", path: of("/episodes/%d", episodes[first][5]), name: "episode-long"},
 		{template: "inbox", path: "/boite"},

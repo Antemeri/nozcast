@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Appui long sur l'icône de l'appli. Les actions sont celles de Launch.kt. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/shortcut_resume"
+        android:shortcutId="resume"
+        android:shortcutShortLabel="@string/shortcut_resume">
+        <intent
+            android:action="io.github.antemeri.nozcast.RESUME"
+            android:targetClass="io.github.antemeri.nozcast.MainActivity"
+            android:targetPackage="io.github.antemeri.nozcast" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_queue"
+        android:shortcutId="queue"
+        android:shortcutShortLabel="@string/action_queue">
+        <intent
+            android:action="io.github.antemeri.nozcast.QUEUE"
+            android:targetClass="io.github.antemeri.nozcast.MainActivity"
+            android:targetPackage="io.github.antemeri.nozcast" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_inbox"
+        android:shortcutId="inbox"
+        android:shortcutShortLabel="@string/inbox_title">
+        <intent
+            android:action="io.github.antemeri.nozcast.INBOX"
+            android:targetClass="io.github.antemeri.nozcast.MainActivity"
+            android:targetPackage="io.github.antemeri.nozcast" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_search"
+        android:shortcutId="search"
+        android:shortcutShortLabel="@string/tab_search">
+        <intent
+            android:action="io.github.antemeri.nozcast.SEARCH"
+            android:targetClass="io.github.antemeri.nozcast.MainActivity"
+            android:targetPackage="io.github.antemeri.nozcast" />
+    </shortcut>
+</shortcuts>

@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="The Nozcast home page: podcasts, episodes to resume, new episodes and the player" width="100%">
+  <img src="docs/screenshots/home.png" alt="The Nozcast home page: the menu, podcasts, episodes to resume, new episodes and the player" width="100%">
 </p>
 
 ## What it does
@@ -25,10 +25,10 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 
 ## Features
 
-- **Subscribe and download.** Add a podcast by its RSS address or import/export an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
+- **Subscribe and download.** Add a podcast by its RSS address, by its page on Apple Podcasts or by its website, or import/export an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
 - **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted unless you turn on a per-podcast "keep the N most recent" rule, which is off by default and asks for confirmation.
-- **Web player.** Stream or play your downloads, with resume, queue, sleep timer, speed & intro/outro skip per podcast, configurable auto-completion, listening history, inbox triage, personal folders, searchable timestamped bookmarks (with Markdown export), clickable description timestamps, chapters (Podcasting 2.0 and embedded MP3/MP4) and transcripts.
-- **Android app.** Chronological episode feed, Tinder-style inbox triage, personal folders, favourite podcasts, listening history, timestamped bookmarks (with Obsidian Markdown export), toggleable library modules, synced progress & queue, speed, shorter silences and boosted voices per podcast, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, home screen widget, Android Auto and QR code login.
+- **Web player.** Stream or play your downloads, with resume, a queue and playlists that you put in order by dragging, sleep timer, speed & intro/outro skip per podcast, configurable auto-completion, listening history, inbox triage, personal folders, searchable timestamped bookmarks (with Markdown export), clickable description timestamps, chapters (Podcasting 2.0 and embedded MP3/MP4) and transcripts.
+- **Android app.** Chronological episode feed, Tinder-style inbox triage, personal folders, favourite podcasts, listening history, timestamped bookmarks (with Obsidian Markdown export), toggleable library modules, synced progress & queue, speed, shorter silences and boosted voices per podcast, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, home screen widget, quick settings tile, shortcuts on the icon, adding a podcast by sharing its page, Android Auto with voice and search, and QR code login.
 - **Multi-account.** Each person has their own progress, favorites, folders, inbox triage, bookmarks, queue, playlists and listening statistics, with admin and member roles.
 - **Discover & full-text search.** SQLite FTS5 search across titles, descriptions and transcripts; search Apple Podcasts, fyyd and optionally Podcast Index; browse charts and preview a podcast before subscribing.
 - **Feed alerts & system health.** A warning, optional notification when a feed stops answering, and an admin system health / activity view.
@@ -39,7 +39,11 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/podcast.png" alt="A podcast page with its episodes"></td>
-    <td width="50%"><img src="docs/screenshots/player.png" alt="The full-screen player with the queue"></td>
+    <td width="50%"><img src="docs/screenshots/player.png" alt="The full-screen player with the episodes that come next"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/library.png" alt="The library: folders, favorites and all the podcasts"></td>
+    <td><img src="docs/screenshots/queue.png" alt="The queue, with the time there is to listen to"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/downloads.png" alt="The downloads page"></td>
@@ -53,7 +57,7 @@ The podcasts in these screenshots are made up.
 
 Nozcast runs in Docker behind the reverse proxy of your choice.
 
-**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64 (`ghcr.io/antemeri/nozcast:0.13.0`, or `latest`). You only need the compose file and the settings, no source and no build:
+**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64 (`ghcr.io/antemeri/nozcast:0.14.0`, or `latest`). You only need the compose file and the settings, no source and no build:
 
 ```bash
 mkdir nozcast && cd nozcast
@@ -135,7 +139,7 @@ The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It ta
     <td width="25%"><img src="docs/screenshots/android-home.png" alt="Android home screen with favourites, continue listening and latest episodes feed"></td>
     <td width="25%"><img src="docs/screenshots/android-player.png" alt="Android full-screen player with chapters, progress bar, bookmarks and queue"></td>
     <td width="25%"><img src="docs/screenshots/android-podcast.png" alt="Android podcast page with favourite star, filters and episode groups"></td>
-    <td width="25%"><img src="docs/screenshots/android-episode.png" alt="Android episode page with chapters, timestamped bookmarks and show notes"></td>
+    <td width="25%"><img src="docs/screenshots/android-episode.png" alt="Android episode page with the place to resume at, chapters, timestamped bookmarks and description"></td>
   </tr>
 </table>
 

@@ -1,7 +1,6 @@
 package io.github.antemeri.nozcast.ui
 
 import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -43,8 +42,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.withStarted
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -53,7 +54,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.Launch
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.settings.AppSettings
@@ -132,7 +135,8 @@ private const val MOTION_MS = 300
  */
 @Composable
 fun NozcastApp(
-    openPlayerRequests: Int = 0,
+    request: Launch? = null,
+    onRequestDone: () -> Unit = {},
     timerViewModel: TimerViewModel = viewModel(factory = TimerViewModel.Factory),
     playerViewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory),
     catalogViewModel: CatalogViewModel = viewModel(factory = CatalogViewModel.Factory),
@@ -168,6 +172,8 @@ fun NozcastApp(
     var menuFor by remember { mutableStateOf<EpisodeUi?>(null) }
     var playlistPickerFor by remember { mutableStateOf<EpisodeUi?>(null) }
     var removing by remember { mutableStateOf<EpisodeUi?>(null) }
+    // Texte venu d'un partage, d'un raccourci ou d'une commande vocale, tant que l'onglet « Chercher » ne l'a pas pris.
+    var searchFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Petit message qui confirme un geste, puis s'efface tout seul.
     val messages = remember { SnackbarHostState() }
@@ -308,7 +314,43 @@ fun NozcastApp(
     LaunchedEffect(serverCatalog.data, serverCatalog.stale) {
         serverCatalog.data?.takeIf { !serverCatalog.stale }?.let { playerViewModel.suggest(it.resume.firstOrNull()) }
     }
-    LaunchedEffect(openPlayerRequests) { if (openPlayerRequests > 0) playerOpen = true }
+    LaunchedEffect(request) {
+        if (request == null) return@LaunchedEffect
+        // Appli fermée, les onglets n'existent pas encore : les attendre pour pouvoir en changer.
+        navController.currentBackStackEntryFlow.first()
+        if (request != Launch.Player) {
+            // Un panneau resté ouvert cacherait ce qu'on vient de demander.
+            timerOpen = false
+            queueOpen = false
+            chaptersOpen = false
+            speedOpen = false
+            bookmarkingPlayer = null
+            menuFor = null
+            playlistPickerFor = null
+            removing = null
+            playerOpen = false
+        }
+        when (request) {
+            Launch.Player -> playerOpen = true
+            Launch.Resume -> {
+                openTab(Tab.Home)
+                playerViewModel.resume { if (it) playerOpen = true else say(R.string.resume_nothing) }
+            }
+            Launch.Queue -> queueOpen = true
+            Launch.Inbox -> detailStack.open(DetailPage.Inbox)
+            is Launch.Search -> {
+                openTab(Tab.Search)
+                searchFor = request.text
+            }
+            is Launch.Listen -> {
+                // Si rien ne correspond, il reste ce que la recherche a trouvé de proche.
+                openTab(Tab.Search)
+                searchFor = request.words
+                playerViewModel.listen(request.words) { if (it) playerOpen = true }
+            }
+        }
+        onRequestDone() // en dernier : l'effet recommence quand la demande change
+    }
 
     // À l'arrêt de la lecture, les listes du serveur ont changé : on les relit discrètement.
     val playing = player?.playing == true
@@ -358,6 +400,8 @@ fun NozcastApp(
             navController = navController,
             detailStack = detailStack,
             openTab = openTab,
+            searchFor = searchFor,
+            onSearchTaken = { searchFor = null },
             playerOpen = playerVisible,
             morphProgress = { morph.progress },
             miniPlayer = {
@@ -649,6 +693,8 @@ private fun MainLayer(
     navController: NavHostController,
     detailStack: DetailStackState,
     openTab: (Tab) -> Unit,
+    searchFor: String?,
+    onSearchTaken: () -> Unit,
     playerOpen: Boolean,
     morphProgress: () -> Float,
     miniPlayer: @Composable () -> Unit,
@@ -782,6 +828,18 @@ private fun MainLayer(
                     val search = viewModel<SearchViewModel>(factory = SearchViewModel.Factory)
                     val state by search.state.collectAsStateWithLifecycle()
                     LaunchedEffect(search) { search.messages.collect { onSay(it) } }
+                    val here = LocalLifecycleOwner.current.lifecycle
+                    var readyToType by remember { mutableStateOf(false) }
+                    LaunchedEffect(searchFor) {
+                        val text = searchFor ?: return@LaunchedEffect
+                        // Rouvert alors qu'il était à l'écran, l'onglet existe deux fois le temps de l'animation : l'ancien,
+                        // déjà arrêté, ne prend rien.
+                        here.withStarted {
+                            if (text.isEmpty()) readyToType = true else search.type(text)
+                            onSearchTaken()
+                        }
+                    }
+                    val context = LocalContext.current
                     SearchScreen(
                         state = remember(state, localProgress) {
                             state.copy(episodes = state.episodes.withLocal(localProgress))
@@ -802,6 +860,9 @@ private fun MainLayer(
                         onOpenExplore = if (isAdmin) openExplore else null,
                         onToggleQueue = onToggleQueue,
                         onTogglePlayed = onTogglePlayed,
+                        onShareAddress = { shareText(context, it) },
+                        readyToType = readyToType,
+                        onTyping = { readyToType = false },
                     )
                 }
                 tab(Tab.Library.route) {
@@ -1184,10 +1245,5 @@ private fun shareEpisode(context: Context, episode: EpisodeUi) {
         if (episode.podcastTitle.isNotBlank()) append(" — ").append(episode.podcastTitle)
         append('\n').append(episode.link)
     }
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, episode.title)
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(Intent.createChooser(send, context.getString(R.string.action_share)))
+    shareText(context, text, subject = episode.title)
 }

@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -253,4 +254,100 @@ func (b *browser) picture(file string) {
 	if err != nil {
 		b.t.Fatal(err)
 	}
+}
+
+// until waits for a condition of the page, in JavaScript.
+func (b *browser) until(condition string) {
+	b.t.Helper()
+	var met bool
+	for range 60 {
+		if b.run(condition, &met); met {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	b.t.Fatalf("this never became true: %s", condition)
+}
+
+// settled waits for the page to be the one the server answered.
+func (b *browser) settled() {
+	b.t.Helper()
+	b.until(`!document.querySelector(".htmx-request, .htmx-swapping, .htmx-settling")`)
+}
+
+// at returns where the middle of an element is on the screen.
+func (b *browser) at(selector string) (x, y float64) {
+	b.t.Helper()
+	var p []float64
+	b.run(fmt.Sprintf(`(() => { const r = document.querySelector(%q)?.getBoundingClientRect(); return r && r.width ? [r.x + r.width / 2, r.y + r.height / 2] : []; })()`, selector), &p)
+	if len(p) != 2 {
+		b.t.Fatalf("%s is not on the page", selector)
+	}
+	return p[0], p[1]
+}
+
+// hold takes what is somewhere on the screen and brings it elsewhere, without letting it go.
+func (b *browser) hold(finger bool, fromX, fromY, toX, toY float64) {
+	b.t.Helper()
+	b.touch(finger, "Start", fromX, fromY)
+	const steps = 8
+	for i := 1.0; i <= steps; i++ {
+		b.touch(finger, "Move", fromX+(toX-fromX)*i/steps, fromY+(toY-fromY)*i/steps)
+	}
+}
+
+func (b *browser) release(finger bool, x, y float64) {
+	b.t.Helper()
+	b.touch(finger, "End", x, y)
+}
+
+func (b *browser) drag(finger bool, fromX, fromY, toX, toY float64) {
+	b.t.Helper()
+	b.hold(finger, fromX, fromY, toX, toY)
+	b.release(finger, toX, toY)
+}
+
+// touch sends one event of a finger, or of the left button of the mouse.
+func (b *browser) touch(finger bool, event string, x, y float64) {
+	b.t.Helper()
+	if finger {
+		points := []any{map[string]any{"x": x, "y": y}}
+		if event == "End" {
+			points = []any{}
+		}
+		b.call("Input.dispatchTouchEvent", map[string]any{"type": "touch" + event, "touchPoints": points}, nil)
+		return
+	}
+	mouse := map[string]string{"Start": "mousePressed", "Move": "mouseMoved", "End": "mouseReleased"}
+	params := map[string]any{"type": mouse[event], "x": x, "y": y, "button": "left", "buttons": 1}
+	if event != "Move" {
+		params["clickCount"] = 1
+	}
+	b.call("Input.dispatchMouseEvent", params, nil)
+}
+
+// click clicks in the middle of an element, which must be what is there.
+func (b *browser) click(selector string) {
+	b.t.Helper()
+	b.run(fmt.Sprintf(`document.querySelector(%q)?.scrollIntoView({block: "nearest"})`, selector), nil)
+	x, y := b.at(selector)
+	var hidden string // by what
+	b.run(fmt.Sprintf(`(() => { const e = document.elementFromPoint(%f, %f); return e?.closest(%q) ? "" : e?.outerHTML.slice(0, 200) ?? "the edge of the screen"; })()`, x, y, selector), &hidden)
+	if hidden != "" {
+		b.t.Fatalf("%s at %.0f, %.0f is hidden by %s", selector, x, y, hidden)
+	}
+	b.touch(false, "Start", x, y)
+	b.touch(false, "End", x, y)
+}
+
+// press types a key that writes nothing, except that Enter also needs its character to press a button.
+func (b *browser) press(key string) {
+	b.t.Helper()
+	code := map[string]int{"Enter": 13, "Escape": 27}[key]
+	down := map[string]any{"type": "keyDown", "key": key, "code": key, "windowsVirtualKeyCode": code}
+	if key == "Enter" {
+		down["text"] = "\r"
+	}
+	b.call("Input.dispatchKeyEvent", down, nil)
+	b.call("Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": key, "code": key, "windowsVirtualKeyCode": code}, nil)
 }

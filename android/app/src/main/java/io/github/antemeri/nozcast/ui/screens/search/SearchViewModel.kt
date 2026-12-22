@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import java.text.Normalizer
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +28,6 @@ import io.github.antemeri.nozcast.ui.components.title
 import io.github.antemeri.nozcast.ui.container
 import io.github.antemeri.nozcast.ui.model.DirectoryUi
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
-import io.github.antemeri.nozcast.ui.model.PodcastUi
 import io.github.antemeri.nozcast.ui.model.toUi
 
 @Immutable
@@ -56,7 +54,7 @@ data class SearchUiState(
     /** Seul un administrateur ajoute des podcasts et cherche dans l'annuaire ; un membre n'écoute que la bibliothèque. */
     val canAdd: Boolean = true,
 ) {
-    /** Adresse de flux collée à la place d'un mot à chercher, ou null. */
+    /** Adresse collée ou partagée à la place d'un mot à chercher : un flux, ou une page qui y mène. Null sinon. */
     val feedAddress get() = query.asFeedAddress()
 
     /** Une seule lettre ramènerait presque tout. Une adresse n'est pas une recherche. */
@@ -65,7 +63,7 @@ data class SearchUiState(
 
 private val FeedAddress = Regex("^https?://[^\\s/?#]+\\S*$", RegexOption.IGNORE_CASE)
 
-/** « https://example.org/feed.xml » est une adresse de flux ; « le monde » n'en est pas une. */
+/** « https://example.org/feed.xml » est une adresse à ajouter ; « le monde » n'en est pas une. */
 fun String.asFeedAddress(): String? = trim().takeIf { FeedAddress.matches(it) }
 
 private const val MIN_QUERY = 2
@@ -125,13 +123,13 @@ class SearchViewModel(
         )
     }
 
-    /** S'abonne à une adresse de flux collée dans la recherche. */
+    /** S'abonne au podcast d'une adresse collée ou partagée. */
     fun addAddress(feed: String) = subscribe(
         feed,
         onError = { error -> _state.update { it.copy(feedError = feed to error) } },
     ) { added -> copy(added = this.added + (feed to added.id)) }
 
-    /** Demande l'abonnement au serveur, qui lit le flux tout de suite, puis range le résultat dans l'état. */
+    /** Demande l'abonnement au serveur, qui trouve et lit le flux tout de suite, puis range le résultat dans l'état. */
     private fun subscribe(
         feed: String,
         onError: (LoadError) -> Unit = { _messages.tryEmit(it.title) },
@@ -206,15 +204,3 @@ class SearchViewModel(
         }
     }
 }
-
-/** Podcasts dont le titre contient ce texte. La liste est déjà sur le téléphone : pas de requête. */
-fun List<PodcastUi>.matching(query: String): List<PodcastUi> {
-    val text = query.trim().plain()
-    return filter { text in it.title.plain() }
-}
-
-private val Accents = Regex("\\p{Mn}+")
-
-/** Sans majuscules ni accents, comme la recherche du serveur. NFD sépare chaque lettre de son accent. */
-private fun String.plain() =
-    Normalizer.normalize(this, Normalizer.Form.NFD).replace(Accents, "").lowercase().replace('’', '\'')
