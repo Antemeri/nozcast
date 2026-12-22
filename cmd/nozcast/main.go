@@ -177,7 +177,8 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 	accounts := auth.New(db).WithTrustedProxies(cfg.TrustedProxies)
 	lib := library.New(db, files, sched, library.Options{
 		PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, FeedAlertAfter: time.Duration(cfg.FeedAlertDays) * 24 * time.Hour,
-		MinFreeBytes: cfg.MinFreeBytes, StartedAt: time.Now(), ThumbDir: filepath.Join(cfg.DataDir, "thumbs"), UserAgent: userAgent(), Downloading: downloads.Active,
+		MinFreeBytes: cfg.MinFreeBytes, StartedAt: time.Now(), ThumbDir: filepath.Join(cfg.DataDir, "thumbs"), WaveformDir: filepath.Join(cfg.DataDir, "waveforms"),
+		UserAgent: userAgent(), Downloading: downloads.Active,
 	})
 	if testLocalHTTP {
 		lib.WithLocalClients()

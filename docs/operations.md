@@ -62,6 +62,8 @@ An episode can be listened to without being downloaded. The browser (or the app)
 
 Covers follow the same idea. For a downloaded episode, the image is the one stored next to the file. Otherwise Nozcast asks the host for it, keeps it in `NOZCAST_DATA_DIR/thumbs/originals/` (512 MB at most: the oldest are removed beyond that) and asks again after 14 days. An episode without an image of its own shows the cover of the podcast. This folder is only a display cache: it can be emptied safely, it is outside the downloads folder and does not need a backup.
 
+The shape of the sound, which a player draws along the seek bar to show the calm and the loud passages, is worked out by the server itself, and only for an MP3 it has downloaded. It reads the file the first time somebody asks for it, one episode at a time, and keeps the result (less than a kilobyte) in `NOZCAST_DATA_DIR/waveforms/`. That folder can be emptied safely too.
+
 ## Monitoring
 
 `/healthz` answers `{"status":"ok","version":"..."}`. Docker queries it too (`docker ps` shows `healthy`). Administrators also have a system health and activity log page at `/systeme`. The logs are JSON:

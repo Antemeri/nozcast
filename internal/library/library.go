@@ -39,6 +39,8 @@ type Options struct {
 	PublicURL string // address of the server for the apps
 	DataDir   string // folder holding nozcast.db and backups/, for system health
 	ThumbDir  string // where the reduced images are kept, outside the downloads folder
+	// WaveformDir is where the shapes of the sound are kept, outside the downloads folder too.
+	WaveformDir string
 	// FeedAlertAfter is how long a feed has to fail to be reported as in trouble; 3 days if zero.
 	FeedAlertAfter time.Duration
 	MinFreeBytes   int64     // configured free-space threshold, for system health
@@ -66,6 +68,9 @@ type Library struct {
 	closing    context.Context // over once Close is called
 	close      context.CancelFunc
 	checks     sync.WaitGroup // the integrity check in progress
+
+	waveforms *downloads.Folder // the shapes of the sound worked out so far
+	drawing   chan struct{}     // taken while an episode is read for its shape: one at a time
 }
 
 // New returns a Library.
@@ -77,6 +82,7 @@ func New(db *store.Store, files *downloads.Folder, sched *scheduler.Scheduler, o
 	return &Library{
 		closing: closing, close: stop,
 		Options: opts, DB: db, Files: files, Scheduler: sched, now: time.Now, resizing: make(chan struct{}, 2),
+		waveforms: downloads.New(opts.WaveformDir), drawing: make(chan struct{}, 1),
 		stream: relay.New(opts.UserAgent),
 		remote: newRemoteImages(filepath.Join(opts.ThumbDir, "originals"), opts.UserAgent),
 		extras: newRemoteExtras(opts.UserAgent),

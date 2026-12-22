@@ -58,7 +58,7 @@ const legacyMarkerName = ".nozcast-archive"
 
 // Mark writes the marker file of a new downloads folder.
 func (a *Folder) Mark() error {
-	return a.writeFile(markerName, []byte("Nozcast downloads folder. Do not delete this file: it proves that the disk is mounted.\n"))
+	return a.WriteFile(markerName, []byte("Nozcast downloads folder. Do not delete this file: it proves that the disk is mounted.\n"))
 }
 
 // UpgradeMarker gives the marker of a folder made by an earlier version its
@@ -203,7 +203,7 @@ func (a *Folder) SaveSnapshot(slug string, feed []byte, now time.Time) (saved bo
 			return false, err
 		}
 		if !exists {
-			return true, a.writeFile(rel, buf.Bytes())
+			return true, a.WriteFile(rel, buf.Bytes())
 		}
 	}
 }
@@ -410,7 +410,7 @@ func (a *Folder) WriteImage(base string, image []byte) (file string, err error) 
 	if !ok {
 		return "", fmt.Errorf("not a supported image: %s", http.DetectContentType(image))
 	}
-	return base + ext, a.writeFile(base+ext, image)
+	return base + ext, a.WriteFile(base+ext, image)
 }
 
 // ErrNotAnImage is returned for a file that is not an image of a supported format.
@@ -482,11 +482,11 @@ func (a *Folder) writeJSON(rel string, v any) error {
 	if err := enc.Encode(v); err != nil {
 		return err
 	}
-	return a.writeFile(rel, buf.Bytes())
+	return a.WriteFile(rel, buf.Bytes())
 }
 
-// writeFile writes a file through a temporary one, so that a crash never leaves it half written.
-func (a *Folder) writeFile(rel string, data []byte) error {
+// WriteFile writes a file through a temporary one, so that a crash never leaves it half written.
+func (a *Folder) WriteFile(rel string, data []byte) error {
 	path := a.Path(rel)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

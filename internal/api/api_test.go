@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -67,7 +68,7 @@ func newFixture(t *testing.T) *fixture {
 	log := slog.New(slog.DiscardHandler)
 	f.dir = newFakeDirectory(t)
 	find := directory.NewAt("test", f.dir.srv.URL)
-	f.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")).WithDirectory(find), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir()}).WithLocalClients()
+	f.lib = library.New(db, files, scheduler.New(db, files, log, "test", time.Hour).WithClient(feeds.NewClient("test")).WithDirectory(find), library.Options{PublicURL: "https://noz.example", ThumbDir: t.TempDir(), WaveformDir: t.TempDir()}).WithLocalClients()
 	t.Cleanup(f.lib.Close)
 	f.h = NewHandler(f.lib, f, find, log, "1.2.3")
 	f.feeds = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -682,6 +683,34 @@ func TestAnEpisodeWhoseHostDoesNotAnswerIsAGatewayProblem(t *testing.T) {
 	}
 	f.call("GET", f.path("/episodes/%d/chapters", f.ep), "", 502)
 	f.call("GET", f.path("/episodes/%d/transcript", f.ep), "", 404) // the feed announces none
+}
+
+func TestWaveform(t *testing.T) {
+	f := newFixture(t)
+	f.user = f.member // it is part of listening
+	path := f.path("/episodes/%d/waveform", f.ep)
+	for name, path := range map[string]string{ // the audio of the fixture is ten digits
+		"another format": path, "not downloaded": f.path("/episodes/%d/waveform", f.ep+1),
+	} {
+		if got := f.call("GET", path, "", 404); !strings.Contains(got["error"].(string), "MP3") {
+			t.Errorf("%s: error = %v, want a clear reason", name, got)
+		}
+	}
+	f.call("GET", "/episodes/999/waveform", "", 404)
+
+	silence := append([]byte{0xff, 0xfb, 0x90, 0}, make([]byte, 413)...) // a whole frame: MPEG 1, layer III, 128 kb/s, 44.1 kHz
+	if err := os.WriteFile(f.lib.Files.Path("pod/a.mp3"), bytes.Repeat(silence, 400), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	levels := f.call("GET", path, "", 200)["levels"].([]any)
+	if len(levels) != 240 {
+		t.Errorf("%d levels, want the 240 of the specification", len(levels))
+	}
+	for _, v := range levels {
+		if n, ok := v.(float64); !ok || n < 0 || n > 100 || n != float64(int(n)) {
+			t.Fatalf("level = %v, want an integer from 0 to 100", v)
+		}
+	}
 }
 
 func TestMembersReadChaptersToo(t *testing.T) {
