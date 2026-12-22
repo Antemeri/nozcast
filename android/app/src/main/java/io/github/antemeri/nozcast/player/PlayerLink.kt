@@ -45,19 +45,20 @@ internal suspend fun MediaController.togglePlaying() {
     if (playWhenReady) withTimeoutOrNull(START_WITHIN) { awaitSound() }
 }
 
-private suspend fun MediaController.awaitSound() {
+internal suspend fun Player.awaitSound() {
     if (isPlaying) return
     var listener: Player.Listener? = null
     try {
         suspendCancellableCoroutine { done ->
+            // Un épisode chargé qui ne veut plus jouer : Android a refusé le son, pendant un appel par exemple.
+            fun look() {
+                val over = isPlaying || playerError != null || (currentMediaItem != null && !playWhenReady)
+                if (over && done.isActive) done.resume(Unit)
+            }
             listener = object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (isPlaying && done.isActive) done.resume(Unit)
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    if (done.isActive) done.resume(Unit)
-                }
+                override fun onIsPlayingChanged(isPlaying: Boolean) = look()
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = look()
+                override fun onPlayerError(error: PlaybackException) = look()
             }.also(::addListener)
         }
     } finally {

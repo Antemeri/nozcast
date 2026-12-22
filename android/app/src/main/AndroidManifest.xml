@@ -113,6 +113,17 @@
                 android:value="true" />
         </service>
 
+        <!-- Passage invisible de la tuile au lecteur, quand l'appli est fermée. -->
+        <activity
+            android:name=".tile.StartSoundActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            tools:targetApi="o_mr1" />
+
         <!-- Bouton lecture du casque quand l'appli est fermée : relance le dernier épisode. -->
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"
