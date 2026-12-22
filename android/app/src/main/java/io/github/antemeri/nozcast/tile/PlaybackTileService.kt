@@ -1,5 +1,6 @@
 package io.github.antemeri.nozcast.tile
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -52,12 +53,13 @@ class PlaybackTileService : TileService() {
         tile.updateTile()
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated") // refusée depuis Android 14, seule façon avant : lint ne voit pas le test
     private fun openApp() {
         val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
         } else {
-            @Suppress("DEPRECATION") // la seule façon avant Android 14
+            @Suppress("DEPRECATION")
             startActivityAndCollapse(open)
         }
     }
