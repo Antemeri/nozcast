@@ -507,6 +507,9 @@ private fun PlaybackSection(
         OptionRow(R.string.settings_auto_advance, R.string.settings_auto_advance_hint, app.autoAdvance) {
             actions.onChangeApp { it.copy(autoAdvance = !it.autoAdvance) }
         }
+        OptionRow(R.string.settings_rewind, R.string.settings_rewind_hint, app.rewindOnResume) {
+            actions.onChangeApp { it.copy(rewindOnResume = !it.rewindOnResume) }
+        }
     }
 }
 

@@ -99,6 +99,7 @@ class PlaybackService : MediaLibraryService() {
                 if (container.appSettings.current().removeAfterListening) container.downloads.remove(server, id)
             },
             autoCompletePercent = { container.account.autoCompletePercent.value },
+            rewindOnResume = ::rewindOnResume,
         )
         recorder = progressRecorder
         player.addListener(progressRecorder)
@@ -246,24 +247,50 @@ class PlaybackService : MediaLibraryService() {
             }
     }
 
-    /**
-     * Complète un épisode demandé par son seul numéro : adresse du fichier audio, position de
-     * départ et vitesse du podcast. L'adresse ne vient jamais de l'extérieur, seulement des réglages.
-     */
+    /** Complète un épisode demandé par son seul numéro. */
     private suspend fun prepare(
         items: List<MediaItem>,
         fallbackMs: Long,
         askServer: Boolean = true,
     ): MediaItemsWithStartPosition {
-        val server = container.server.current()
         val raw = items.first()
         val item = if (raw.mediaMetadata.title.isNullOrBlank()) library.itemFor(raw.mediaId) ?: raw else raw
-        val id = item.mediaId.toLong()
-        val rawStart = if (askServer) container.progress.startPosition(server.key, id, fallbackMs) else fallbackMs
-        val (skipIntro, skipOutro) = skipPrefsFor(item)
-        val start = applyIntroSkip(rawStart, item.durationMs, skipIntro * 1000L)
-        return MediaItemsWithStartPosition(listOf(complete(item, server, start, skipIntro, skipOutro)), 0, start)
+        val ready = ready(item, container.server.current(), fallbackMs, askServer)
+        return MediaItemsWithStartPosition(listOf(ready), 0, ready.startMs)
     }
+
+    /**
+     * Prépare un épisode pour le lecteur : où il commence, l'adresse de l'audio et la vitesse du podcast.
+     * L'adresse ne vient jamais de l'extérieur, seulement des réglages.
+     */
+    private suspend fun ready(
+        item: MediaItem,
+        server: ServerConnection,
+        fallbackMs: Long = 0,
+        askServer: Boolean = true,
+    ): MediaItem {
+        val id = item.mediaId.toLong()
+        val saved = if (askServer) container.progress.startPosition(server.key, id, fallbackMs) else fallbackMs
+        // Lue ensuite : startPosition vient d'y ranger l'écoute du serveur, si elle est plus récente.
+        val away = awayMs(container.progress.find(server.key, id))
+        val (skipIntro, skipOutro) = skipPrefsFor(item)
+        val start = rewound(applyIntroSkip(saved, item.durationMs, skipIntro * 1000L), away, skipIntro * 1000L)
+        return item.buildUpon()
+            .setUri(server.url.resolve(AudioFiles.path(id)).toString())
+            .build()
+            .withExtras {
+                putString(KEY_SERVER, server.key)
+                putFloat(KEY_SPEED, container.speeds.find(server.key, item.podcastId) ?: container.appSettings.current().defaultSpeed)
+                putLong(KEY_START, start)
+                putInt(KEY_SKIP_INTRO, skipIntro)
+                putInt(KEY_SKIP_OUTRO, skipOutro)
+            }
+    }
+
+    private fun rewindOnResume() = container.appSettings.state.value?.rewindOnResume != false
+
+    /** Temps écoulé depuis la dernière écoute d'un épisode, ou 0 s'il ne faut pas reculer à la reprise. */
+    private fun awayMs(last: LocalProgress?): Long = if (last == null || !rewindOnResume()) 0 else last.awayMs()
 
     private suspend fun skipPrefsFor(item: MediaItem): Pair<Int, Int> {
         val intro = (item.skipIntroMs / 1000L).toInt()
@@ -273,24 +300,6 @@ class PlaybackService : MediaLibraryService() {
             ?.podcasts?.firstOrNull { it.id == item.podcastId }
         return (saved?.skipIntroSeconds ?: 0) to (saved?.skipOutroSeconds ?: 0)
     }
-
-    private suspend fun complete(
-        item: MediaItem,
-        server: ServerConnection,
-        startMs: Long,
-        skipIntroSeconds: Int = (item.skipIntroMs / 1000L).toInt(),
-        skipOutroSeconds: Int = (item.skipOutroMs / 1000L).toInt(),
-    ): MediaItem =
-        item.buildUpon()
-            .setUri(server.url.resolve(AudioFiles.path(item.mediaId.toLong())).toString())
-            .build()
-            .withExtras {
-                putString(KEY_SERVER, server.key)
-                putFloat(KEY_SPEED, container.speeds.find(server.key, item.podcastId) ?: container.appSettings.current().defaultSpeed)
-                putLong(KEY_START, startMs)
-                putInt(KEY_SKIP_INTRO, skipIntroSeconds)
-                putInt(KEY_SKIP_OUTRO, skipOutroSeconds)
-            }
 
     /**
      * Place le premier épisode de la file juste après celui en cours. Le lecteur le charge d'avance
@@ -314,11 +323,7 @@ class PlaybackService : MediaLibraryService() {
         lining = scope.launch {
             val connection = container.server.current()
             if (connection.key != server) return@launch
-            val rawItem = next.episode.toMediaItem()
-            val rawStart = container.progress.startPosition(server, next.episode.episodeId, fallbackMs = 0)
-            val (skipIntro, skipOutro) = skipPrefsFor(rawItem)
-            val start = applyIntroSkip(rawStart, rawItem.durationMs, skipIntro * 1000L)
-            val item = complete(rawItem, connection, start, skipIntro, skipOutro)
+            val item = ready(next.episode.toMediaItem(), connection)
             // Le lecteur a pu changer d'épisode pendant cette préparation.
             if (player.currentMediaItem?.mediaId == current.mediaId && !player.hasNextMediaItem()) {
                 player.addMediaItem(item)
@@ -335,7 +340,7 @@ class PlaybackService : MediaLibraryService() {
         if (after >= player.mediaItemCount) return
         val next = player.getMediaItemAt(after)
         val local = positions.firstOrNull { it.server == next.server && it.episodeId.toString() == next.mediaId }
-        val start = nextStart(local, next.startMs, next.durationMs, next.skipIntroMs)
+        val start = nextStart(local, next.startMs, next.durationMs, next.skipIntroMs, awayMs(local))
         val speed = speeds.firstOrNull { it.server == next.server && it.podcastId == next.podcastId }?.speed
             ?: defaultSpeed ?: next.speed
         if (start == next.startMs && speed == next.speed) return
@@ -385,11 +390,7 @@ class PlaybackService : MediaLibraryService() {
             val server = container.server.current()
             mediaItems.map { raw ->
                 val resolved = if (raw.mediaMetadata.title.isNullOrBlank()) library.itemFor(raw.mediaId) ?: raw else raw
-                val id = resolved.mediaId.toLongOrNull() ?: return@map resolved
-                val rawStart = container.progress.startPosition(server.key, id, fallbackMs = 0)
-                val (skipIntro, skipOutro) = skipPrefsFor(resolved)
-                val start = applyIntroSkip(rawStart, resolved.durationMs, skipIntro * 1000L)
-                complete(resolved, server, start, skipIntro, skipOutro)
+                if (resolved.mediaId.toLongOrNull() == null) resolved else ready(resolved, server)
             }
         }
 
