@@ -29,16 +29,21 @@ func parseInboxDays(raw string) int {
 	return n
 }
 
+// inboxSince is the oldest day that the inbox shows for a number of days, or no day for all of them.
+func inboxSince(days int) time.Time {
+	if days == 0 {
+		return time.Time{}
+	}
+	return time.Now().UTC().AddDate(0, 0, -days)
+}
+
 func (w *web) inboxPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	tab := r.URL.Query().Get("onglet")
 	if tab != "ignores" {
 		tab = "a-trier"
 	}
 	days := parseInboxDays(r.URL.Query().Get("jours"))
-	var since time.Time
-	if days > 0 {
-		since = time.Now().UTC().AddDate(0, 0, -days)
-	}
+	since := inboxSince(days)
 	_, inboxTotal, err := w.Episodes(r.Context(), store.EpisodeFilter{Inbox: true, PublishedSince: since, Limit: 1})
 	if err != nil {
 		return page{}, err

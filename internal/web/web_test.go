@@ -275,7 +275,7 @@ func TestPages(t *testing.T) {
 		"/chercher":                              {"Chercher"},
 		"/chercher?q=z":                          {"Aucun résultat", "au moins deux lettres"},
 		"/file":                                  {"La file est vide"},
-		"/telechargements":                       {"1 épisode téléchargé", "En erreur", "boum"},
+		"/telechargements":                       {"1 épisode téléchargé", "En erreur", "Boum"},
 		"/reglages":                              {"Jetons d'API", "1.2.3"},
 		"/podcasts/ajouter":                      {"Adresse du flux", "OPML"},
 		"/podcasts/1/modifier":                   {"Titre", "Auteur", "Adresse du flux RSS", "Flux RSS pour une autre appli", "https://noz.example/rss/", "pcast:https://noz.example/rss/"},

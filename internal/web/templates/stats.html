@@ -1,7 +1,7 @@
 {{define "content"}}{{$d := .Data}}
 <header class="top"><h1>{{t "stats.title"}}</h1><a class="button" href="/reglages">{{t "nav.settings"}}</a></header>
 
-<nav class="pills" aria-label="{{t "stats.periods"}}">{{range $d.Periods}}<a class="pill{{if .Selected}} is-on{{end}}" href="{{.URL}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
+<nav class="chips" aria-label="{{t "stats.periods"}}">{{range $d.Periods}}<a href="{{.URL}}"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>
 
 <section class="panel">
   <dl class="kpi-grid">

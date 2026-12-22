@@ -5,7 +5,7 @@
 {{if .Data.List.Episodes}}<section><h2>{{n "count.episodes" .Data.List.Total}}</h2>{{template "episodes" .Data.List}}</section>{{end}}
 {{with .Data.Directory}}{{if .Show}}<section id="directory" aria-labelledby="directory-title"{{if not .Asked}} hx-get="/chercher?q={{urlquery $.Data.Query}}&amp;annuaire=1{{if ne .Source "apple"}}&amp;source={{.Source}}{{end}}" hx-trigger="load" hx-target="this" hx-select="#directory" hx-swap="outerHTML" hx-push-url="false" aria-busy="true"{{end}}>
   <h2 id="directory-title">{{t "search.directory"}}</h2>
-  {{if gt (len .Sources) 1}}<nav class="pills" aria-label="{{t "search.directory.sources"}}">{{range .Sources}}<a class="pill{{if .Selected}} is-on{{end}}" href="{{.URL}}" hx-get="{{.URL}}" hx-target="#directory" hx-select="#directory" hx-swap="outerHTML" hx-push-url="false"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+  {{if gt (len .Sources) 1}}<nav class="chips" aria-label="{{t "search.directory.sources"}}">{{range .Sources}}<a href="{{.URL}}" hx-get="{{.URL}}" hx-target="#directory" hx-select="#directory" hx-swap="outerHTML" hx-push-url="false"{{if .Selected}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
   {{if not .Asked}}<p class="meta">{{t "search.directory.loading"}}</p>
   {{else if .Failed}}<p class="flash flash-error" role="alert">{{h "search.directory.failed"}}</p>
   {{else if .Found}}<ul class="rows">{{range .Found}}<li class="row">

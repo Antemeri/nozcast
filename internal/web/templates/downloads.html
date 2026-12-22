@@ -10,12 +10,12 @@
   <p class="meta"><span>{{t "downloads.free" (size $d.FreeBytes)}}</span>{{if $d.FeedErrors}}<span class="state state-error">{{n "downloads.feed_errors" $d.FeedErrors}}</span>{{end}}</p>
 </section>
 {{with $d.Downloading}}<section><h2>{{t "downloads.running"}}</h2><ul class="rows">{{range .}}{{template "row" dict "E" . "Where" ""}}{{end}}</ul></section>{{end}}
-{{if $d.Next}}<section><h2>{{t "downloads.next"}}</h2><ul class="rows">{{range $d.Next}}{{template "row" dict "E" . "Where" ""}}{{if .LastError}}<li class="reason">{{t "downloads.retry_at" .LastError (moment .NextAttemptAt)}}</li>{{end}}{{end}}</ul></section>{{end}}
+{{if $d.Next}}<section><h2>{{t "downloads.next"}}</h2><ul class="rows">{{range $d.Next}}{{template "row" dict "E" . "Where" ""}}{{if .LastError}}<li class="reason">{{t "downloads.retry_at" (capital (reason .LastError)) (moment .NextAttemptAt)}}</li>{{end}}{{end}}</ul></section>{{end}}
 </div>
 {{with $d.Failures}}<section><div class="toolbar"><h2>{{t "downloads.failed"}}</h2><form method="post" action="/telechargements/reessayer" hx-swap="outerHTML show:none"><button class="button small">{{t "downloads.retry_all"}}</button></form></div>
-<ul class="rows">{{range .}}{{template "row" dict "E" . "Where" ""}}<li class="reason">{{.LastError}}</li>{{end}}</ul></section>{{end}}
+<ul class="rows">{{range .}}{{template "row" dict "E" . "Where" ""}}<li class="reason">{{capital (reason .LastError)}}</li>{{end}}</ul></section>{{end}}
 {{with $d.Podcasts}}<section><h2>{{t "downloads.by_podcast"}}</h2><div class="table"><table><thead><tr><th>{{t "downloads.col.podcast"}}</th><th class="number">{{t "downloads.col.downloaded"}}</th><th class="number">{{t "downloads.col.size"}}</th><th>{{t "downloads.col.download"}}</th><th>{{t "downloads.col.feed"}}</th></tr></thead><tbody>{{range .}}
 <tr><th scope="row"><a href="/podcasts/{{.ID}}">{{.Title}}</a></th><td class="number">{{.Stats.Downloaded}} / {{.Stats.Episodes}}</td><td class="number">{{size .Stats.Bytes}}</td>
 <td>{{if .Subscribed}}{{modeLabel .DownloadMode}}{{else}}-{{end}}</td>
-<td>{{if not .Subscribed}}<span class="state state-wait">{{t "downloads.not_subscribed"}}</span>{{else if .LastError}}<span class="state state-error" title="{{.LastError}}">{{icon "alert"}}{{t "state.failed"}}</span>{{else}}{{moment .LastFetchedAt}}{{end}}</td></tr>{{end}}
+<td>{{if not .Subscribed}}<span class="state state-wait">{{t "downloads.not_subscribed"}}</span>{{else if .LastError}}<span class="state state-error" title="{{capital (reason .LastError)}}">{{icon "alert"}}{{t "state.failed"}}</span>{{else}}{{moment .LastFetchedAt}}{{end}}</td></tr>{{end}}
 </tbody></table></div></section>{{else}}<section class="empty"><h2>{{t "downloads.nothing"}}</h2><p>{{t "downloads.nothing.help"}}</p><a class="button" href="/bibliotheque">{{t "library.open"}}</a></section>{{end}}{{end}}

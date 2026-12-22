@@ -56,7 +56,7 @@
 
 {{define "state"}}{{if eq .State "downloaded"}}<span class="state state-ok">{{icon "check"}}{{t "state.downloaded"}}</span>
 {{else if eq .State "downloading"}}<span class="state state-busy">{{icon "download"}}{{t "state.downloading"}}</span>
-{{else if and (eq .State "pending") .LastError}}<span class="state state-error" title="{{.LastError}}">{{icon "alert"}}{{t "state.retry" (moment .NextAttemptAt)}}</span>
+{{else if and (eq .State "pending") .LastError}}<span class="state state-error" title="{{capital (reason .LastError)}}">{{icon "alert"}}{{t "state.retry" (moment .NextAttemptAt)}}</span>
 {{else if eq .State "pending"}}<span class="state state-wait">{{t "state.pending"}}</span>
 {{else if eq .State "failed"}}<span class="state state-error">{{icon "alert"}}{{t "state.failed"}}</span>
 {{else}}<span class="state state-none">{{t "state.missing"}}</span>{{end}}{{end}}
