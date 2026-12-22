@@ -1,12 +1,16 @@
 package auth
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -183,6 +187,10 @@ func TestChangePassword(t *testing.T) {
 	r := httptest.NewRequest("POST", "/", nil)
 	r.AddCookie(here)
 	user, _ := s.who(t, withCookie(here))
+	phone, err := s.CreateAPIToken(t.Context(), user.ID, "Phone")
+	if err != nil {
+		t.Fatal(err)
+	}
 	r = r.WithContext(store.WithUser(r.Context(), user.ID))
 	if err := s.ChangePassword(r, "faux", "un autre mot de passe"); !errors.Is(err, ErrBadCredentials) {
 		t.Errorf("wrong current password: error = %v, want ErrBadCredentials", err)
@@ -192,6 +200,9 @@ func TestChangePassword(t *testing.T) {
 	}
 	if !s.allows(t, withCookie(here)) || s.allows(t, withCookie(elsewhere)) {
 		t.Error("want this session kept and the others ended")
+	}
+	if s.allows(t, withBearer(phone)) {
+		t.Error("the token of a phone survives, although the page says that the other devices must sign in again")
 	}
 
 	fresh, err := s.ResetPassword(t.Context(), user.ID)
@@ -373,5 +384,64 @@ func TestResettingAPasswordOnlyEndsThatUsersSessions(t *testing.T) {
 	}
 	if _, err := s.login("bob", fresh, "1.2.3.4"); err != nil {
 		t.Errorf("login with the new password: %v", err)
+	}
+}
+
+// The wrong passwords sent together count as much as those sent one after the other.
+func TestABurstOfLoginsIsSlowedDownToo(t *testing.T) {
+	s, _ := setUp(t)
+	iterations = 60_000 // slow enough for the requests to overlap
+	s.dummyHash()
+	var checked atomic.Int32
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for range 60 {
+		wg.Go(func() {
+			<-start
+			if _, err := s.login("nobody", "a wrong password", "9.9.9.9"); !errors.Is(err, ErrTooManyAttempts) {
+				checked.Add(1)
+			}
+		})
+	}
+	close(start)
+	wg.Wait()
+	if n := checked.Load(); n != maxFailures {
+		t.Errorf("%d passwords checked, want %d", n, maxFailures)
+	}
+}
+
+func TestALoginThatIsNotCheckedDoesNotCount(t *testing.T) {
+	s, _ := setUp(t)
+	for range maxConcurrentKDF {
+		s.kdfSlots <- struct{}{} // the server is busy
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for range maxFailures {
+		r := httptest.NewRequestWithContext(ctx, "POST", "/", nil)
+		r.RemoteAddr = "1.2.3.4:1"
+		if err := s.Login(httptest.NewRecorder(), r, "alice", password); !errors.Is(err, context.Canceled) {
+			t.Fatalf("error = %v, want context.Canceled", err)
+		}
+	}
+	for range maxConcurrentKDF {
+		<-s.kdfSlots
+	}
+	s.mustLogin(t)
+}
+
+// Anyone can fail on purpose with the name of somebody else: it must not lock them out of their own home.
+func TestAStrangerCannotLockSomeoneOutOfTheirHome(t *testing.T) {
+	s, _ := setUp(t)
+	for i := range maxAccountFailures {
+		if _, err := s.login("alice", "a wrong password", fmt.Sprintf("203.0.113.%d", i)); !errors.Is(err, ErrBadCredentials) {
+			t.Fatalf("error = %v, want ErrBadCredentials", err)
+		}
+	}
+	if _, err := s.login("alice", password, "198.51.100.7"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Errorf("from the internet: error = %v, want ErrTooManyAttempts", err)
+	}
+	if _, err := s.login("alice", password, "192.168.1.20"); err != nil {
+		t.Errorf("from the local network: error = %v, want none", err)
 	}
 }
