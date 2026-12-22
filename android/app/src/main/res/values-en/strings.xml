@@ -16,8 +16,6 @@
         <item quantity="one">Show %1$d episode</item>
         <item quantity="other">Show all %1$d episodes</item>
     </plurals>
-    <string name="search_directory">On Apple Podcasts</string>
-    <string name="search_directory_failed">Apple Podcasts is not responding.</string>
     <string name="search_hint_member">Search your podcasts and their episodes.</string>
     <string name="search_add">Add</string>
     <string name="search_adding">Adding</string>
@@ -43,7 +41,6 @@
     <string name="action_share">Share</string>
     <string name="action_queue">Queue</string>
     <string name="action_queue_add">Add to queue</string>
-    <string name="action_local_feed">Local RSS feed</string>
     <string name="action_search_episodes">Search episodes</string>
     <string name="action_collapse_player">Collapse player</string>
     <string name="action_open_player">Open player</string>
@@ -53,7 +50,6 @@
     <string name="playback_progress">Playback progress</string>
 
     <!-- Filters -->
-    <string name="filter_all">All</string>
     <string name="filter_all_episodes">All</string>
     <string name="filter_unplayed">Unplayed</string>
     <string name="filter_in_progress">In progress</string>
@@ -96,6 +92,8 @@
     <string name="error_forbidden">Your account can listen, but not change the library. Ask a server administrator.</string>
     <string name="error_bad_feed_title">Podcast feed unreadable</string>
     <string name="error_bad_feed">The server could not read this feed. Check the address, or try again later.</string>
+    <string name="error_bad_request_title">Request refused</string>
+    <string name="error_bad_request">The server did not accept this request. The technical detail says why.</string>
     <string name="error_not_found_title">Not found on the server</string>
     <string name="error_not_found">This item no longer exists or is unavailable on this server.</string>
     <string name="error_conflict_title">Action not allowed for this podcast</string>
@@ -127,11 +125,6 @@
     <string name="greeting_day_plain">Hello</string>
     <string name="greeting_evening_plain">Good evening</string>
     <string name="home_resume">Continue listening</string>
-    <string name="home_new_episodes">New episodes</string>
-    <plurals name="new_episodes">
-        <item quantity="one">%1$s, %2$d new</item>
-        <item quantity="other">%1$s, %2$d new</item>
-    </plurals>
 
     <!-- Episodes and podcasts -->
     <string name="time_remaining">%1$s left</string>
@@ -469,7 +462,6 @@
     <string name="inbox_title">Inbox</string>
     <string name="inbox_short">Inbox</string>
     <string name="inbox_subtitle">Triage incoming episodes</string>
-    <string name="inbox_lead">Queue the episodes you want to hear, or dismiss the rest without affecting your history or statistics.</string>
     <string name="inbox_tab_to_triage">To triage</string>
     <string name="inbox_tab_dismissed">Dismissed</string>
     <string name="inbox_empty_to_triage">Inbox zero! No new episodes waiting for triage.</string>

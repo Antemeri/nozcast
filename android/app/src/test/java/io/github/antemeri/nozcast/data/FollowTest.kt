@@ -102,6 +102,15 @@ class FollowTest {
     }
 
     @Test
+    fun `une adresse de flux refusee se lit comme un flux illisible`() = runBlocking {
+        answer(400, """{"error":"invalid feed URL"}""")
+        var failure: LoadFailure? = null
+        loadingDetailed(onError = { failure = it }) { repository.follow("https://example.com/flux") }
+        assertEquals(LoadError.BadFeed, failure?.error)
+        assertEquals(true, failure?.detail?.contains("invalid feed URL"))
+    }
+
+    @Test
     fun `explique un flux illisible`() = runBlocking {
         answer(422, """{"error":"unreadable feed"}""")
         var error: LoadError? = null

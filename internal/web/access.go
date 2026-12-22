@@ -38,7 +38,7 @@ func (w *web) login(rw http.ResponseWriter, r *http.Request) {
 		w.log.Warn("login refused", "client", client, "reason", err)
 		_ = w.DB.LogActivity(r.Context(), store.Activity{
 			Category: store.ActivityAuth, Level: store.LevelWarn,
-			Event: "auth.login_failed", Summary: client,
+			Event: store.LoginFailed, Summary: client,
 		})
 		status, text := w.explain(r, err)
 		w.render(rw, r, status, page{template: "login", Title: translator(r).T("login.title"), Data: form{name, text}})

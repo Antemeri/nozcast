@@ -5,6 +5,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.Serializable
+import io.github.antemeri.nozcast.data.BadFeedException
 import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.BatchEpisodesRequest
 import io.github.antemeri.nozcast.data.api.Bookmark
@@ -40,6 +41,7 @@ import io.github.antemeri.nozcast.data.api.ServerClient
 import io.github.antemeri.nozcast.data.api.ServerStatus
 import io.github.antemeri.nozcast.data.api.playable
 import io.github.antemeri.nozcast.settings.ServerConnection
+import retrofit2.HttpException
 
 /** Tout ce que montrent l'accueil et la bibliothèque. */
 class Catalog(
@@ -362,7 +364,11 @@ class PodcastRepository(
 
     /** S'abonne à ce flux. Un podcast connu mais sans abonnement l'est aussi : le serveur s'en charge. */
     suspend fun follow(feedUrl: String): Podcast = server.use { _, api ->
-        val podcast = api.addPodcast(NewPodcast(feedUrl))
+        val podcast = try {
+            api.addPodcast(NewPodcast(feedUrl))
+        } catch (e: HttpException) {
+            throw if (e.code() == 400) BadFeedException(e) else e
+        }
         val active = if (podcast.isSubscribed) podcast else api.subscribePodcast(podcast.id)
         _changes.tryEmit(Unit)
         active

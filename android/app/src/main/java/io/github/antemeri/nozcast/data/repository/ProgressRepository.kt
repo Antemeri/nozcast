@@ -42,7 +42,7 @@ class ProgressRepository(
 
     suspend fun find(server: String, episodeId: Long): LocalProgress? = dao.find(server, episodeId)
 
-    suspend fun save(server: String, episodeId: Long, positionMs: Long, durationMs: Long, played: Boolean) =
+    suspend fun save(server: String, episodeId: Long, positionMs: Long, durationMs: Long, played: Boolean, marked: Boolean = false) =
         writing.withLock {
             val known = dao.find(server, episodeId)
             dao.put(
@@ -55,6 +55,7 @@ class ProgressRepository(
                     // Toujours après la position connue, même si l'horloge du téléphone retarde.
                     updatedAt = maxOf(now(), (known?.updatedAt ?: 0) + 1),
                     pending = true,
+                    marked = marked,
                 )
             )
         }
@@ -180,4 +181,5 @@ private fun LocalProgress.toApi() = Progress(
     durationSeconds = durationMs / 1000.0,
     played = played,
     updatedAt = Instant.fromEpochMilliseconds(updatedAt).toString(),
+    marked = marked,
 )

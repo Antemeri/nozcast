@@ -8,6 +8,30 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [Unreleased]
+
+#### Security
+- **A malformed MP4 file no longer stops the server:** reading the chapters of a downloaded file whose boxes announce an absurd size crashed the whole process.
+- **Sign-in attempts sent together are limited like the others:** an attempt counts before its password is checked. The limit per account no longer applies to the local network, where a stranger could otherwise lock an owner out of their own home; the limit per address still does.
+- **Changing a password also revokes the API tokens of the account**, as the page already said. The Android app has to be connected again afterwards.
+- `GET /status` gives the reason why the downloads folder fails (it holds a path) to administrators only.
+- Refused sign-ins take at most 100 of the 500 lines of the activity log: they can no longer erase the rest.
+
+#### Fixed
+- **Rebuilding the database gives each podcast back as it was followed:** `podcast.json` now holds the subscription and the download mode. Before, `nozcast rebuild` subscribed to everything, previews included. A damaged copy of a feed is skipped for the one before it.
+- **Marking as played is not listening** (`0025_marked_by_hand.sql`, `marked` in the progress requests): episodes marked by hand, one by one or in a batch, no longer add hours to the statistics nor fill the history. The batches made before are recognised in the history and in the all-time total; the hours already counted in the statistics stay.
+- **A playlist keeps the episodes of a preview:** they were hidden, then lost as soon as the playlist was reordered.
+- **Episodes imported from another folder are found by the search** (`0025` adds the missing ones).
+- **One podcast whose folder cannot be written no longer stops the download queue:** its episodes fail and are retried, the others go on.
+- The integrity check stops with the server, a bookmark that is gone is not reported as a server error, and the titles in the Markdown export of the bookmarks are escaped.
+- Only the last 10 backups made from the **System** page are kept.
+
+#### Changed
+- The refusal (409) of a `keep_last` rule gives `would_delete_count` and `would_delete_bytes` as numbers.
+- The build image is pinned by digest.
+
+---
+
 ### [server-v0.12.1] — 2026-12-21
 
 #### Added
@@ -19,7 +43,7 @@ The server and the Android app are versioned independently in this repository (`
 
 #### Added
 - **Per-podcast intro & outro skip (`0022_skip_preferences.sql`):** configure per-account intro and outro skip durations (`0–600s`) per podcast (`PATCH /api/v1/podcasts/{id}/preferences`, exposed on `Podcast` and `Episode`), applied automatically in the web player and Android app.
-- **Bulk episode actions & Mark older as played:** mark all older episodes of a podcast as played in one click (`POST /api/v1/podcasts/{id}/mark-older-played`) and run batch episode actions (`POST /api/v1/episodes/batch` for `mark_played`, `mark_unplayed`, `enqueue`, `dequeue`, `dismiss`, `restore`).
+- **Bulk episode actions & Mark older as played:** mark all older episodes of a podcast as played in one click (`POST /api/v1/podcasts/{id}/mark-older-played`) and run batch episode actions (`POST /api/v1/episodes/batch` for `mark_played`, `mark_unplayed`, `enqueue`, `dequeue`, `dismiss`, `undismiss`).
 - **Inbox triage & Dismissed state (`0023_dismissed_episodes.sql`):** dedicated `/boite` triage inbox for incoming unplayed episodes not yet queued or in a playlist, with `POST/DELETE /api/v1/episodes/{id}/dismiss`, `POST /api/v1/episodes/inbox/dismiss-all` (*Dismiss all*), and `?inbox=true` / `?dismissed=true` filters. Dismissing never deletes audio files and never pollutes listening history or statistics.
 - **Personal podcast folders (`0024_podcast_folders.sql`):** organize subscriptions into per-account thematic folders (`/dossiers`, `/dossiers/{id}`, full `/api/v1/folders` CRUD, `folder_ids` on `Podcast`, `?folder_id=` episode filter, and folder filter chips in the Library).
 - **Searchable Bookmarks page & Obsidian Markdown export (`/signets`):** search across all timestamped bookmarks (`GET /api/v1/bookmarks?q=`) and export them as clean Markdown grouped by podcast and episode (`/signets/export.md`).
@@ -82,6 +106,28 @@ The server and the Android app are versioned independently in this repository (`
 ---
 
 ## Android App
+
+### [Unreleased]
+
+#### Fixed
+- **Covers in Android Auto:** the lists and the player of the car had none, because Android Auto only reads covers through a content provider of the app and never sees the token of the server. The provider gives covers and nothing else.
+- **A cover that failed once comes back:** the error itself was kept in the image cache, everywhere in the app.
+- **Skipping the outro ends the episode like listening to it:** the next episode starts at its own position, the "end of episode" sleep timer stops the playback, and an outro longer than the last 5% of an episode is skipped as well. Pausing in the outro no longer skips it.
+- **The next episode skips its intro** even when its position was read again in the meantime.
+- **The copy on the phone stays until the episode is left**, instead of disappearing at 95% with the last minutes still to hear.
+- **Widget:** the buttons work with the app closed, a widget added during playback shows the right state, and other apps can no longer send it commands.
+- **Marking as played is not listening:** the app says so to the server, which leaves it out of the statistics and of the history (a server without this field ignores it).
+- **The token saved on the phone is never sent to another server** typed in the settings, nor over http once the server was reached over https. The address field no longer starts with an example address.
+- **The controls of the player stay in sight** in landscape (cover on the side) and in a small window (smaller cover).
+- **Inbox:** a card comes back when the server refuses the action, and *Dismiss all* no longer lets a page asked before bring the episodes back.
+- Skipping in an episode of unknown length no longer goes back to its start.
+- Failures in folders, in *Dismiss* and in *Mark older as played* are said, and a refused request is no longer reported as an unreadable feed.
+- The number of files a `keep_last` rule would delete comes from the server as a number, not from its sentence.
+
+#### Changed
+- Sorting many episodes reloads the catalog at most every 3 seconds instead of once per card.
+
+---
 
 ### [android-v0.4.1] — 2026-12-21
 

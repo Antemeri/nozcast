@@ -92,15 +92,14 @@ class PlaylistsViewModel(private val repository: PodcastRepository) : ViewModel(
         }
     }
 
-    fun addEpisode(playlistId: Long, episodeId: Long) {
+    fun addEpisode(playlistId: Long, episodeId: Long, onFailed: () -> Unit = {}) {
         viewModelScope.launch {
-            val ok = loading(onError = { _messages.tryEmit(it.title) }) {
-                repository.addToPlaylist(playlistId, episodeId); true
-            } ?: return@launch
-            if (ok) {
-                _messages.tryEmit(R.string.playlist_episode_added)
-                load(refreshing = true)
-            }
+            loading(onError = {
+                _messages.tryEmit(it.title)
+                onFailed()
+            }) { repository.addToPlaylist(playlistId, episodeId); true } ?: return@launch
+            _messages.tryEmit(R.string.playlist_episode_added)
+            load(refreshing = true)
         }
     }
 

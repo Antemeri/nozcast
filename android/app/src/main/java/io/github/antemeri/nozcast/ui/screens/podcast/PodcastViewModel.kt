@@ -23,7 +23,7 @@ import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.Group
 import io.github.antemeri.nozcast.data.api.PodcastSettings
 import io.github.antemeri.nozcast.data.loading
-import io.github.antemeri.nozcast.data.serverErrorMessage
+import io.github.antemeri.nozcast.data.serverError
 import io.github.antemeri.nozcast.data.repository.PodcastPage
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.ui.container
@@ -233,9 +233,11 @@ class PodcastViewModel(
             repository.updateSettings(podcastId, toSend)
         } catch (e: HttpException) {
             if (e.code() == 409) {
-                val msg = e.serverErrorMessage().orEmpty()
-                if (msg.contains("confirm_deletion", ignoreCase = true)) {
-                    _state.update { it.copy(pendingDeletion = parsePendingDeletion(toSend, msg)) }
+                val refusal = e.serverError()
+                val msg = refusal?.error.orEmpty()
+                if (refusal?.wouldDeleteCount != null || msg.contains("confirm_deletion", ignoreCase = true)) {
+                    val asked = parsePendingDeletion(toSend, msg, refusal?.wouldDeleteCount, refusal?.wouldDeleteBytes)
+                    _state.update { it.copy(pendingDeletion = asked) }
                 } else {
                     _notices.tryEmit(PodcastNotice(LoadError.Conflict.title))
                 }
@@ -419,12 +421,15 @@ class PodcastViewModel(
         private const val SETTINGS_PAUSE = 400L
         private const val SEARCH_PAUSE = 300L
 
+        // Un serveur plus ancien ne donne ces nombres que dans sa phrase.
         private val DeletionPattern = Regex("""delete (\d+) audio files? \((\d+) bytes\)""")
 
-        internal fun parsePendingDeletion(settings: PodcastSettings, message: String): PendingDeletion {
+        internal fun parsePendingDeletion(
+            settings: PodcastSettings, message: String, wouldDeleteCount: Int? = null, wouldDeleteBytes: Long? = null,
+        ): PendingDeletion {
             val m = DeletionPattern.find(message)
-            val count = m?.groupValues?.getOrNull(1)?.toIntOrNull()
-            val bytes = m?.groupValues?.getOrNull(2)?.toLongOrNull()
+            val count = wouldDeleteCount ?: m?.groupValues?.getOrNull(1)?.toIntOrNull()
+            val bytes = wouldDeleteBytes ?: m?.groupValues?.getOrNull(2)?.toLongOrNull()
             return PendingDeletion(settings, count, bytes, message)
         }
 

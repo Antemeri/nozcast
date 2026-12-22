@@ -14,11 +14,17 @@ type Listening struct {
 	Position     float64 // seconds
 	Duration     float64 // seconds, measured by the player, 0 when unknown
 	Played       bool
+	Marked       bool      // set by hand ("mark as played"), not by listening: it counts in no statistics
 	UpdatedAt    time.Time // when it was listened to
 	Revision     int64     // grows with every change, see ListeningSince
 	Source       string    // optional: "web" or "api", stored in listening_sessions
 	PlaybackRate float64   // optional: playback speed, stored in listening_sessions
 }
+
+// heardExpr tells the episodes that were listened to, at least in part, from those only marked as
+// played by hand. l is the row of listening.
+const heardExpr = `(NOT l.marked OR EXISTS (SELECT 1 FROM listening_sessions ls
+    WHERE ls.user_id = l.user_id AND ls.episode_id = l.episode_id AND ls.listened_seconds > 0))`
 
 const listeningColumns = "episode_id, position_seconds, duration_seconds, played, updated_at, revision"
 
@@ -58,17 +64,18 @@ func (s *Store) SaveListening(ctx context.Context, l Listening) (Listening, erro
 	}
 
 	_, err = tx.ExecContext(ctx, `
-INSERT INTO listening (user_id, `+listeningColumns+`)
-VALUES (?6, ?1, ?2, ?3, ?4, ?5, (SELECT coalesce(max(revision), 0) + 1 FROM listening))
+INSERT INTO listening (user_id, `+listeningColumns+`, marked)
+VALUES (?6, ?1, ?2, ?3, ?4, ?5, (SELECT coalesce(max(revision), 0) + 1 FROM listening), ?7)
 ON CONFLICT (user_id, episode_id) DO UPDATE SET
+    marked = CASE WHEN excluded.marked AND excluded.played AND played THEN marked ELSE excluded.marked END,
     position_seconds = excluded.position_seconds, played = excluded.played, updated_at = excluded.updated_at,
     duration_seconds = CASE WHEN excluded.duration_seconds > 0 THEN excluded.duration_seconds ELSE duration_seconds END,
     revision = excluded.revision
-WHERE excluded.updated_at >= updated_at`, l.EpisodeID, l.Position, l.Duration, l.Played, formatTime(l.UpdatedAt), user)
+WHERE excluded.updated_at >= updated_at`, l.EpisodeID, l.Position, l.Duration, l.Played, formatTime(l.UpdatedAt), user, l.Marked)
 	if err != nil {
 		return Listening{}, fmt.Errorf("save listening: %w", err)
 	}
-	if !hadPrev || !l.UpdatedAt.Before(time.Time(prevAt)) {
+	if !l.Marked && (!hadPrev || !l.UpdatedAt.Before(time.Time(prevAt))) {
 		if err := recordListeningSession(ctx, tx, user, podcastID, l, hadPrev, prevPos, prevPlayed, time.Time(prevAt)); err != nil {
 			return Listening{}, fmt.Errorf("save listening session: %w", err)
 		}

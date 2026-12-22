@@ -205,10 +205,8 @@ func (s *Store) SetUserPassword(ctx context.Context, id int64, passwordHash, kee
 	if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", id, keepSession); err != nil {
 		return err
 	}
-	if keepSession == "" {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM api_tokens WHERE user_id = ?", id); err != nil {
-			return err
-		}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM api_tokens WHERE user_id = ?", id); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

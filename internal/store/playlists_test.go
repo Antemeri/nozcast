@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 )
 
 func ids(views []EpisodeView) []int64 {
@@ -174,5 +175,26 @@ func TestAPreviewInAPlaylistIsNotAbandoned(t *testing.T) {
 	check(t, err)
 	if len(got) != 1 || got[0].ID != idle {
 		t.Errorf("abandoned = %v, want only %d, not %d which is in a playlist", got, idle, kept)
+	}
+}
+
+// The library hides the podcasts that are only a preview, but not the episodes chosen for a playlist: one that is
+// hidden would be lost as soon as the playlist is saved in another order.
+func TestAPlaylistShowsTheEpisodesOfAPreview(t *testing.T) {
+	s := openTemp(t)
+	now := time.Date(2026, 12, 20, 14, 0, 0, 0, time.UTC)
+	_, ctx := newUser(t, s, "alice", true)
+	a := save(t, s, Podcast{FeedURL: "https://e.org/a", Title: "Followed"}, now, Episode{Identity: "a", Title: "A", PublishedAt: now, EnclosureURL: "https://e.org/a.mp3"})
+	b := save(t, s, Podcast{FeedURL: "https://e.org/b", Title: "Preview", Discovery: true}, now, Episode{Identity: "b", Title: "B", PublishedAt: now, EnclosureURL: "https://e.org/b.mp3"})
+	want := []int64{episodes(t, s, a.PodcastID)[0].ID, episodes(t, s, b.PodcastID)[0].ID}
+	list, err := s.CreatePlaylist(ctx, "Evening")
+	check(t, err)
+	for _, id := range want {
+		check(t, s.AddToPlaylist(ctx, list.ID, id))
+	}
+	views, total, err := s.ListEpisodeViews(ctx, EpisodeFilter{Playlist: list.ID})
+	check(t, err)
+	if got := ids(views); !slices.Equal(got, want) || total != 2 {
+		t.Errorf("episodes = %v (total %d), want %v", got, total, want)
 	}
 }

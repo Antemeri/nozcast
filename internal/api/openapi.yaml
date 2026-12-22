@@ -1393,6 +1393,8 @@ components:
       required: [error]
       properties:
         error: { type: string }
+        would_delete_count: { type: integer, description: "Audio files that a `keep_last` rule would delete, when it is refused (409) without `confirm_deletion`" }
+        would_delete_bytes: { type: integer, format: int64, description: "Their size" }
     DirectoryResult:
       type: object
       required: [title, feed_url]
@@ -1433,7 +1435,7 @@ components:
             paused_count: { type: integer, deprecated: true, description: "The same number as `unsubscribed_count`" }
             feed_error_count: { type: integer, description: "Podcasts whose last check failed" }
             free_bytes: { type: integer, format: int64, description: "Free space on the downloads disk" }
-            downloads_error: { type: string, description: "Why the downloads folder cannot be used, absent if all is well" }
+            downloads_error: { type: string, description: "Why the downloads folder cannot be used, absent if all is well. The exact reason is for the administrators" }
             auto_delete: { type: boolean, description: "The server applies the `keep_last` rules of the podcasts (`NOZCAST_AUTO_DELETE`); false by default, then nothing is deleted" }
     DownloadMode:
       type: string
@@ -1604,6 +1606,8 @@ components:
         position_seconds: { type: number, minimum: 0, default: 0 }
         duration_seconds: { type: number, minimum: 0, default: 0, description: "Real length of the file, 0 if unknown" }
         played: { type: boolean, default: false }
+        marked: { type: boolean, default: false, description: "The state was set by hand (\"mark as played\"), not by listening: it counts neither in the statistics nor in the history" }
+        playback_rate: { type: number, exclusiveMinimum: 0, maximum: 4, default: 1, description: "Playback speed, for the statistics" }
         updated_at: { type: string, format: date-time, description: "Moment of the listening, now by default" }
     Progress:
       type: object

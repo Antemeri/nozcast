@@ -2,7 +2,6 @@ package io.github.antemeri.nozcast.settings
 
 import java.net.URI
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -14,8 +13,6 @@ data class ServerConnection(val url: HttpUrl, val token: String) {
     // Écrit à la main pour que le jeton n'apparaisse jamais dans un journal.
     override fun toString() = "ServerConnection($url)"
 }
-
-const val DEFAULT_SERVER_URL = "https://nozcast.example.com"
 
 private val PrivateIp = Regex("""(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\.[\d.]+(:\d+)?(/.*)?""")
 
@@ -47,8 +44,8 @@ fun parseConnectionQr(raw: String): ServerConnection? {
     val params = query.split('&').mapNotNull { part ->
         val sep = part.indexOf('=')
         if (sep <= 0) return@mapNotNull null
-        val key = URLDecoder.decode(part.substring(0, sep), StandardCharsets.UTF_8)
-        val value = URLDecoder.decode(part.substring(sep + 1), StandardCharsets.UTF_8)
+        val key = URLDecoder.decode(part.substring(0, sep), "UTF-8")
+        val value = URLDecoder.decode(part.substring(sep + 1), "UTF-8")
         key to value
     }.toMap()
     val url = parseServerUrl(params["url"] ?: return null) ?: return null

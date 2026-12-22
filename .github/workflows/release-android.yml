@@ -19,13 +19,21 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check that the tag is the version of the app
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        run: |
+          VERSION=$(sed -nE 's/^ *versionName = "([^"]+)"$/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "android-v${VERSION}" ]; then
+            echo "::error::The tag is ${GITHUB_REF_NAME}, but versionName in app/build.gradle.kts is ${VERSION}."
+            exit 1
+          fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-      - name: Run Android unit tests
-        run: ./gradlew testDebugUnitTest
+      - name: Run Android unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug
       - name: Prepare signing keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

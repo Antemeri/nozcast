@@ -34,7 +34,7 @@ func (w *web) historyPage(rw http.ResponseWriter, r *http.Request) (page, error)
 	if err != nil {
 		return page{}, err
 	}
-	_, playedCount, err := w.Episodes(r.Context(), store.EpisodeFilter{Listening: store.Played, Limit: 1})
+	_, playedCount, err := w.Episodes(r.Context(), store.EpisodeFilter{Listening: store.Played, ByListening: true, Limit: 1})
 	if err != nil {
 		return page{}, err
 	}

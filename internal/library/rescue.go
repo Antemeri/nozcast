@@ -71,6 +71,9 @@ func Rebuild(ctx context.Context, db *store.Store, files *downloads.Folder, now 
 			continue
 		}
 		res.Podcasts++
+		if err := restoreFollow(ctx, db, saved.PodcastID, p.Podcast); err != nil {
+			return res, fmt.Errorf("%s: %w", p.Slug, err)
+		}
 
 		list, err := db.ListEpisodes(ctx, saved.PodcastID)
 		if err != nil {
@@ -103,7 +106,27 @@ func Rebuild(ctx context.Context, db *store.Store, files *downloads.Folder, now 
 	return res, nil
 }
 
-// Problem is an downloaded file that is not as it should be.
+// restoreFollow gives a podcast back the way it was followed. When its folder does not say, it stays
+// unsubscribed: subscribing again is one click, a whole podcast downloaded by mistake is not.
+func restoreFollow(ctx context.Context, db *store.Store, id int64, was store.Podcast) error {
+	if !was.Subscribed && !was.Discovery {
+		if err := db.Unsubscribe(ctx, id); err != nil {
+			return err
+		}
+	}
+	if !was.DownloadMode.Valid() {
+		return nil
+	}
+	p, err := db.GetPodcast(ctx, id)
+	if err != nil {
+		return err
+	}
+	return db.UpdateSettings(ctx, id, store.Settings{
+		Mode: was.DownloadMode, MaxNewPerCheck: p.MaxNewPerCheck, CheckEvery: p.CheckEvery, KeepLast: p.KeepLast, DeletePlayedOnly: p.DeletePlayedOnly,
+	})
+}
+
+// Problem is a downloaded file that is not as it should be.
 type Problem struct {
 	EpisodeID int64
 	Path      string

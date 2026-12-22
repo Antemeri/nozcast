@@ -54,3 +54,18 @@ func TestFullTextSearchFindsTitleDescriptionAndTranscript(t *testing.T) {
 		t.Fatalf("special syntax search failed: %v", err)
 	}
 }
+
+func TestEpisodesAddedFromElsewhereAreFoundByTheSearch(t *testing.T) {
+	s := openTemp(t)
+	now := time.Date(2026, 12, 20, 14, 0, 0, 0, time.UTC)
+	_, ctx := newUser(t, s, "alice", true)
+	_, err := s.AddUnsubscribed(ctx, Podcast{FeedURL: "https://e.org/f", Title: "Gone"}, now)
+	check(t, err)
+	p, err := s.PodcastByFeedURL(ctx, "https://e.org/f")
+	check(t, err)
+	_, err = s.AddEpisodes(ctx, p.ID, []Episode{{Identity: "a", Title: "Zanzibar", PublishedAt: now, EnclosureURL: "https://e.org/a.mp3"}}, now)
+	check(t, err)
+	if _, total, err := s.ListEpisodeViews(ctx, EpisodeFilter{Search: "zanzibar"}); err != nil || total != 1 {
+		t.Errorf("found %d episodes (%v), want 1", total, err)
+	}
+}

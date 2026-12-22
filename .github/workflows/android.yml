@@ -1,4 +1,4 @@
-# Android app: unit tests (no emulator) when android/ changes.
+# Android app: unit tests (no emulator), lint and release build when android/ changes.
 name: android
 
 on:
@@ -29,4 +29,6 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-      - run: ./gradlew testDebugUnitTest
+      - run: ./gradlew testDebugUnitTest lintDebug
+      # R8 can break what the debug build does not: the release is built too, unsigned.
+      - run: ./gradlew assembleRelease

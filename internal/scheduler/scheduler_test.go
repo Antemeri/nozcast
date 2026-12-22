@@ -348,6 +348,9 @@ func TestSubscribe(t *testing.T) {
 	if got := f.queued(); len(got) != 0 {
 		t.Errorf("queued = %v after subscribing, want nothing: the episodes already there are not downloaded on their own", got)
 	}
+	if stored, _, err := f.files.Read(); err != nil || len(stored) != 1 || !stored[0].Podcast.Subscribed {
+		t.Errorf("downloads folder: %d podcasts, %v, want one that is subscribed", len(stored), err)
+	}
 	if n := f.later(time.Hour); n != 1 {
 		t.Errorf("%d checks one hour later, want 1", n)
 	}
@@ -614,4 +617,26 @@ func TestPreviewSavesNothingOnError(t *testing.T) {
 	if all, _ := f.db.ListPodcasts(t.Context()); len(all) != 0 {
 		t.Errorf("podcasts = %v, want none", all)
 	}
+}
+
+// A feed that never changes is never saved again: without this, its podcast.json would stay the one of the first
+// versions, which did not say that the podcast is subscribed.
+func TestTheStartCompletesTheFilesOfTheFirstVersions(t *testing.T) {
+	f := newFixture(t)
+	f.page("/a", feed("Pod", "1"))
+	f.add("/a")
+	if err := os.WriteFile(f.files.Path("pod/podcast.json"), []byte(`{"title":"Pod","feed_url":"`+f.host+`/a"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { f.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	for range 200 {
+		if stored, _, err := f.files.Read(); err == nil && len(stored) == 1 && stored[0].Podcast.Subscribed {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Error("podcast.json still does not say that the podcast is subscribed")
 }

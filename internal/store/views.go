@@ -236,7 +236,10 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 	} else if f.ExcludeDismissed && !f.Dismissed {
 		conds = append(conds, "dm.episode_id IS NULL")
 	}
-	if f.EpisodeID == 0 && f.PodcastID == 0 {
+	if f.Listening == Played && f.ByListening {
+		conds = append(conds, heardExpr)
+	}
+	if f.EpisodeID == 0 && f.PodcastID == 0 && f.Playlist == 0 {
 		conds = append(conds, "(NOT p.discovery OR coalesce(l.position_seconds, 0) > 0 OR coalesce(l.played, 0) OR pq.episode_id IS NOT NULL)")
 	}
 	if len(conds) > 0 {

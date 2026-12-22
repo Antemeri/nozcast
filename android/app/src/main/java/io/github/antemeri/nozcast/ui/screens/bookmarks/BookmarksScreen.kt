@@ -80,9 +80,10 @@ fun BookmarksScreen(
                             Modifier.offset(x = (-12).dp),
                         )
                         if (state.bookmarks.isNotEmpty()) {
+                            val exportLabel = stringResource(R.string.bookmarks_export_md)
                             ActionIcon(
                                 R.drawable.ic_share,
-                                stringResource(R.string.bookmarks_export_md),
+                                exportLabel,
                                 onClick = {
                                     val md = onExportMarkdown(headingText)
                                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -91,7 +92,7 @@ fun BookmarksScreen(
                                         putExtra(Intent.EXTRA_TEXT, md)
                                     }
                                     context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.bookmarks_export_md))
+                                        Intent.createChooser(send, exportLabel)
                                     )
                                 },
                                 tint = NozcastColors.TerracottaLight,

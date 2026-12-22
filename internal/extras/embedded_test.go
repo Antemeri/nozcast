@@ -302,3 +302,50 @@ func qtTextSample(title, link string) []byte {
 	}
 	return out.Bytes()
 }
+
+// hugeBox is an MP4 box whose 64-bit size is close to the largest number there is.
+func hugeBox(kind string) []byte {
+	b := make([]byte, 16)
+	binary.BigEndian.PutUint32(b[0:4], 1)
+	copy(b[4:8], kind)
+	binary.BigEndian.PutUint64(b[8:16], 1<<63-1)
+	return b
+}
+
+func TestAnMP4BoxLargerThanTheFileIsIgnored(t *testing.T) {
+	ftyp := mp4BoxBytes("ftyp", []byte("M4A \x00\x00\x00\x00"))
+	for name, file := range map[string][]byte{
+		"inside moov": append(bytes.Clone(ftyp), mp4BoxBytes("moov", append(mp4BoxBytes("free", nil), hugeBox("udta")...))...),
+		"at the root": append(bytes.Clone(ftyp), hugeBox("moov")...),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := ParseEmbeddedChapters(bytes.NewReader(file), int64(len(file))); got != nil {
+				t.Errorf("chapters = %+v, want none", got)
+			}
+		})
+	}
+}
+
+// panickingReader stands for any fault of the parser on a file nobody thought of.
+type panickingReader struct{}
+
+func (panickingReader) ReadAt([]byte, int64) (int, error) { panic("index out of range") }
+
+func TestAFaultOfTheParserDoesNotStopTheServer(t *testing.T) {
+	if got := ParseEmbeddedChapters(panickingReader{}, 100); got != nil {
+		t.Errorf("chapters = %+v, want none", got)
+	}
+}
+
+// FuzzParseEmbeddedChapters looks for a file that makes the parser fail: the files come from the hosts of the
+// podcasts. It reaches the parser below ParseEmbeddedChapters, which hides its faults.
+func FuzzParseEmbeddedChapters(f *testing.F) {
+	ftyp := mp4BoxBytes("ftyp", []byte("M4A \x00\x00\x00\x00"))
+	chpl := mp4BoxBytes("chpl", append([]byte{1, 0, 0, 0, 0, 0, 0, 0, 1}, append(make([]byte, 8), 3, 'a', 'b', 'c')...))
+	f.Add(append(bytes.Clone(ftyp), mp4BoxBytes("moov", mp4BoxBytes("udta", chpl))...))
+	f.Add(append(bytes.Clone(ftyp), mp4BoxBytes("moov", append(mp4BoxBytes("free", nil), hugeBox("udta")...))...))
+	chap := append([]byte("CHAP\x00\x00\x00\x20\x00\x00ch1\x00"), make([]byte, 92)...)
+	f.Add(append([]byte("ID3\x03\x00\x00\x00\x00\x00\x40"), chap...))
+	f.Add(append([]byte("ID3\x04\x00\x00\x00\x00\x00\x40"), chap...))
+	f.Fuzz(func(t *testing.T, data []byte) { parseEmbeddedChapters(bytes.NewReader(data), int64(len(data))) })
+}

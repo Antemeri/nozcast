@@ -56,16 +56,20 @@
             </intent-filter>
         </service>
 
-        <!-- Widget écran d'accueil : mini-contrôleur de lecture. -->
+        <!-- Pochettes pour Android Auto. « exported » : il les lit lui-même. En lecture seule, voir CoverProvider. -->
+        <provider
+            android:name=".player.CoverProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- Widget écran d'accueil : mini-contrôleur de lecture. Seuls Android et l'appli lui parlent. -->
         <receiver
             android:name=".widget.NozcastWidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="io.github.antemeri.nozcast.widget.TOGGLE_PLAY" />
-                <action android:name="io.github.antemeri.nozcast.widget.SKIP_BACK" />
-                <action android:name="io.github.antemeri.nozcast.widget.SKIP_FORWARD" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

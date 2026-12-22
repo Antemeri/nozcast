@@ -5,7 +5,10 @@ import (
 	"time"
 )
 
-const maxActivityRows = 500
+const (
+	maxActivityRows = 500
+	maxLoginRows    = 100 // of them, the refused logins: anyone can cause those
+)
 
 // Activity categories and levels stored in activity_log.
 const (
@@ -13,6 +16,8 @@ const (
 	ActivityDownload = "download"
 	ActivitySystem   = "system"
 	ActivityAuth     = "auth"
+
+	LoginFailed = "auth.login_failed" // an event
 
 	LevelInfo  = "info"
 	LevelWarn  = "warn"
@@ -56,6 +61,13 @@ VALUES (?, ?, ?, ?, ?, ?, ?)`, formatTime(a.At), a.Category, a.Level, a.Event, a
 	if _, err := tx.ExecContext(ctx, `
 DELETE FROM activity_log WHERE id NOT IN (SELECT id FROM activity_log ORDER BY at DESC, id DESC LIMIT ?)`, maxActivityRows); err != nil {
 		return err
+	}
+	if a.Event == LoginFailed {
+		if _, err := tx.ExecContext(ctx, `
+DELETE FROM activity_log WHERE event = ?1 AND id NOT IN (
+    SELECT id FROM activity_log WHERE event = ?1 ORDER BY at DESC, id DESC LIMIT ?2)`, LoginFailed, maxLoginRows); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

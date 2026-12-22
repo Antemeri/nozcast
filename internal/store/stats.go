@@ -52,7 +52,7 @@ type UserListeningStats struct {
 	Sessions         int
 	EpisodesStarted  int
 	EpisodesFinished int // completed during the period
-	AllTimeFinished  int // total played episodes in listening table (includes pre-0018 history)
+	AllTimeFinished  int // episodes listened to and played (includes pre-0018 history)
 	ActiveDays       int
 	CurrentStreak    int // consecutive days ending today or yesterday
 	LongestStreak    int
@@ -154,7 +154,7 @@ func (s *Store) ListeningStats(ctx context.Context, period string, now time.Time
 	}
 	stats := UserListeningStats{Period: period}
 
-	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM listening WHERE user_id = ? AND played = 1", user).Scan(&stats.AllTimeFinished); err != nil {
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM listening l WHERE l.user_id = ? AND l.played = 1 AND "+heardExpr, user).Scan(&stats.AllTimeFinished); err != nil {
 		return stats, err
 	}
 

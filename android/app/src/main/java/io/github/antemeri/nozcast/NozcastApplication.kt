@@ -4,6 +4,7 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import java.io.File
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.data.CoverCache
 import io.github.antemeri.nozcast.data.DownloadWorker
 import io.github.antemeri.nozcast.data.NetworkMonitor
 import io.github.antemeri.nozcast.data.SyncWorker
@@ -87,9 +89,10 @@ class NozcastApplication : Application(), SingletonImageLoader.Factory {
     val container by lazy { AppContainer(this) }
 
     /** Coil charge les images, les réduit à la bonne taille et les garde en cache. */
+    @OptIn(ExperimentalCoilApi::class) // le choix de ce qui reste en cache
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.httpClient })) }
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { container.httpClient }, cacheStrategy = { CoverCache })) }
             .crossfade(250)
             .build()
 }

@@ -132,7 +132,7 @@ var adminOnly = map[string]bool{
 	"POST /episodes/{id}/download":     true,
 }
 
-var errForbidden = httpError{http.StatusForbidden, "only an administrator can do this"}
+var errForbidden = httpError{status: http.StatusForbidden, text: "only an administrator can do this"}
 
 // Authenticator tells who makes a request, and whether they may use the API.
 type Authenticator interface {
@@ -159,7 +159,7 @@ func NewHandler(lib *library.Library, who Authenticator, find *directory.Client,
 	}
 	// Without these, the answers of the mux for a wrong method or path are not JSON.
 	notAllowed := func(w http.ResponseWriter, r *http.Request) {
-		a.fail(w, r, httpError{http.StatusMethodNotAllowed, "method not allowed"})
+		a.fail(w, r, httpError{status: http.StatusMethodNotAllowed, text: "method not allowed"})
 	}
 	for path, registered := range methods {
 		for _, m := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"} {
@@ -177,7 +177,7 @@ func NewHandler(lib *library.Library, who Authenticator, find *directory.Client,
 		user, allowed, err := who.Authenticate(w, r)
 		if err == nil && !allowed {
 			w.Header().Set("WWW-Authenticate", "Bearer")
-			err = httpError{http.StatusUnauthorized, "a valid API token is required"}
+			err = httpError{status: http.StatusUnauthorized, text: "a valid API token is required"}
 		}
 		if err != nil {
 			a.fail(w, r, err)
@@ -201,14 +201,17 @@ func requireAdmin(h handlerFunc) handlerFunc {
 type httpError struct {
 	status int
 	text   string
+	// what a rule refused without the agreement of the caller would delete, see checkKeepRule
+	wouldDelete      int
+	wouldDeleteBytes int64
 }
 
 func (e httpError) Error() string { return e.text }
 
-var errNotFound = httpError{http.StatusNotFound, "not found"}
+var errNotFound = httpError{status: http.StatusNotFound, text: "not found"}
 
 func badRequest(format string, args ...any) error {
-	return httpError{http.StatusBadRequest, fmt.Sprintf(format, args...)}
+	return httpError{status: http.StatusBadRequest, text: fmt.Sprintf(format, args...)}
 }
 
 // created marks an answer to send with status 201.
@@ -250,25 +253,25 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &known):
 	case errors.Is(err, store.ErrPodcastNotFound), errors.Is(err, store.ErrEpisodeNotFound), errors.Is(err, store.ErrGroupNotFound), errors.Is(err, store.ErrPlaylistNotFound), errors.Is(err, store.ErrFolderNotFound), errors.Is(err, store.ErrBookmarkNotFound), errors.Is(err, library.ErrNoFile),
 		errors.Is(err, library.ErrNoChapters), errors.Is(err, library.ErrNoTranscript):
-		known = httpError{http.StatusNotFound, err.Error()}
+		known = httpError{status: http.StatusNotFound, text: err.Error()}
 	case errors.Is(err, library.ErrInvalidProgress), errors.Is(err, store.ErrInvalidSettings), errors.Is(err, store.ErrPlaylistName), errors.Is(err, store.ErrFolderName), errors.Is(err, store.ErrInvalidBookmark), errors.Is(err, store.ErrInvalidSkip), errors.Is(err, store.ErrInvalidBatch):
-		known = httpError{http.StatusBadRequest, err.Error()}
+		known = httpError{status: http.StatusBadRequest, text: err.Error()}
 	case errors.Is(err, library.ErrNotSubscribed), errors.Is(err, library.ErrStreamOnly):
-		known = httpError{http.StatusConflict, err.Error()}
+		known = httpError{status: http.StatusConflict, text: err.Error()}
 	case errors.Is(err, library.ErrUnavailable): // the cause may say too much about the host: only the fixed text goes out
-		known = httpError{http.StatusBadGateway, library.ErrUnavailable.Error()}
+		known = httpError{status: http.StatusBadGateway, text: library.ErrUnavailable.Error()}
 	case errors.Is(err, relay.ErrUnavailable): // the host of a podcast, not this server, is at fault
 		a.log.Warn("relay unavailable", "path", r.URL.Path, "error", err)
-		known = httpError{http.StatusBadGateway, relay.ErrUnavailable.Error()}
+		known = httpError{status: http.StatusBadGateway, text: relay.ErrUnavailable.Error()}
 	case errors.As(err, &feed):
-		known = httpError{http.StatusUnprocessableEntity, err.Error()}
+		known = httpError{status: http.StatusUnprocessableEntity, text: err.Error()}
 	case r.Context().Err() != nil:
 		return // the client is gone
 	default:
 		a.log.Error("api request failed", "method", r.Method, "path", r.URL.Path, "error", err)
-		known = httpError{http.StatusServiceUnavailable, "temporarily unavailable, see the log of the server"}
+		known = httpError{status: http.StatusServiceUnavailable, text: "temporarily unavailable, see the log of the server"}
 	}
-	writeJSON(w, known.status, map[string]string{"error": known.text})
+	writeJSON(w, known.status, errorJSON{known.text, known.wouldDelete, known.wouldDeleteBytes})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -344,6 +347,9 @@ func (a *api) meSettings(w http.ResponseWriter, r *http.Request) (any, error) {
 
 func (a *api) status(w http.ResponseWriter, r *http.Request) (any, error) {
 	o, err := a.Overview(r.Context())
+	if user, _ := auth.UserFrom(r.Context()); !user.Admin && o.DownloadsError != "" {
+		o.DownloadsError = "the downloads folder is unavailable" // the reason holds its path on the server
+	}
 	return statusJSON{
 		Version: a.version, Podcasts: o.Podcasts, Paused: o.Unsubscribed, Unsubscribed: o.Unsubscribed, FeedErrors: o.FeedErrors, counts: countsOf(o.Stats),
 		FreeBytes: o.FreeBytes, DownloadsError: o.DownloadsError, AutoDelete: a.Scheduler.AutoDelete(),
@@ -593,7 +599,7 @@ func (a *api) withPodcast(r *http.Request, action func(store.Podcast) error) (an
 func (a *api) refresh(w http.ResponseWriter, r *http.Request) (any, error) {
 	return a.withPodcast(r, func(p store.Podcast) error {
 		if !p.Subscribed {
-			return httpError{http.StatusConflict, "this podcast is not subscribed, subscribe to it first"}
+			return httpError{status: http.StatusConflict, text: "this podcast is not subscribed, subscribe to it first"}
 		}
 		_, err := a.Scheduler.Refresh(r.Context(), p)
 		return err
@@ -608,7 +614,7 @@ func (a *api) subscribe(w http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (a *api) unsubscribe(w http.ResponseWriter, r *http.Request) (any, error) {
-	return a.withPodcast(r, func(p store.Podcast) error { return a.DB.Unsubscribe(r.Context(), p.ID) })
+	return a.withPodcast(r, func(p store.Podcast) error { return a.Unsubscribe(r.Context(), p.ID) })
 }
 
 // settings changes how a podcast is followed; what the request does not hold is left as it is.
@@ -644,7 +650,7 @@ func (a *api) settings(w http.ResponseWriter, r *http.Request) (any, error) {
 		if err := a.checkKeepRule(r, p, &set, body.KeepLast != nil, body.ConfirmDeletion); err != nil {
 			return err
 		}
-		return a.DB.UpdateSettings(r.Context(), p.ID, set)
+		return a.UpdateSettings(r.Context(), p.ID, set)
 	})
 }
 
@@ -674,8 +680,11 @@ func (a *api) checkKeepRule(r *http.Request, p store.Podcast, set *store.Setting
 	if count == 1 {
 		files = "1 audio file"
 	}
-	return httpError{http.StatusConflict, fmt.Sprintf(
-		"this rule would delete %s (%d bytes) now or within a week; send \"confirm_deletion\": true with it to agree", files, size)}
+	return httpError{
+		status:      http.StatusConflict,
+		text:        fmt.Sprintf("this rule would delete %s (%d bytes) now or within a week; send \"confirm_deletion\": true with it to agree", files, size),
+		wouldDelete: count, wouldDeleteBytes: size,
+	}
 }
 
 // downloadAll asks for the download of all the episodes of a podcast that were not asked for yet.
@@ -835,7 +844,7 @@ func (a *api) directoryFailed(r *http.Request, what string, err error) error {
 	if what != "" && r.Context().Err() == nil {
 		a.log.Warn(what, "error", err)
 	}
-	return httpError{http.StatusBadGateway, directory.ErrUnavailable.Error()}
+	return httpError{status: http.StatusBadGateway, text: directory.ErrUnavailable.Error()}
 }
 
 // file answers with a file found by serve.

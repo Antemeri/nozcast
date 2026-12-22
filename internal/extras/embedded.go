@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"io"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -34,8 +35,19 @@ func ReadEmbeddedChapters(path string) ([]Chapter, error) {
 }
 
 // ParseEmbeddedChapters reads chapters embedded in an MP3 or MP4/M4A audio stream.
-// Unrecognised or damaged metadata yields nil rather than failing playback.
-func ParseEmbeddedChapters(r io.ReaderAt, size int64) []Chapter {
+// Unrecognised or damaged metadata yields nil rather than failing playback. The file comes from
+// a host nobody controls: whatever it holds, a fault of the parser must not stop the server.
+func ParseEmbeddedChapters(r io.ReaderAt, size int64) (chapters []Chapter) {
+	defer func() {
+		if fault := recover(); fault != nil {
+			slog.Error("chapters of an audio file not read", "fault", fault)
+			chapters = nil
+		}
+	}()
+	return parseEmbeddedChapters(r, size)
+}
+
+func parseEmbeddedChapters(r io.ReaderAt, size int64) []Chapter {
 	if size < 12 {
 		return nil
 	}
@@ -406,7 +418,7 @@ func findBoxAt(r io.ReaderAt, start, end int64, want string) (mp4Box, bool) {
 			boxSize = int64(binary.BigEndian.Uint64(hdr[8:16]))
 			headerLen = 16
 		}
-		if boxSize < headerLen || pos+boxSize > end {
+		if boxSize < headerLen || boxSize > end-pos { // pos+boxSize could overflow
 			return mp4Box{}, false
 		}
 		if kind == want {
@@ -432,7 +444,7 @@ func walkBoxes(data []byte, fn func(kind string, payload []byte)) {
 			boxSize = int64(binary.BigEndian.Uint64(data[pos+8 : pos+16]))
 			headerLen = 16
 		}
-		if boxSize < headerLen || int64(pos)+boxSize > int64(len(data)) {
+		if boxSize < headerLen || boxSize > int64(len(data)-pos) { // pos+boxSize could overflow
 			return
 		}
 		fn(kind, data[pos+int(headerLen):pos+int(boxSize)])

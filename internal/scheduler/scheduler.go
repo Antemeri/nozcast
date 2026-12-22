@@ -37,6 +37,8 @@ type Scheduler struct {
 
 	autoDelete bool      // the rules that limit the copies of a podcast are applied, see Prune
 	nextPrune  time.Time // not before this
+
+	describing sync.Mutex // held while a podcast.json is written, see describe
 }
 
 // Notifier tells the owner something in a sentence.
@@ -296,11 +298,8 @@ func (s *Scheduler) save(ctx context.Context, feedURL string, resp feeds.Respons
 	if err != nil {
 		return Result{}, err
 	}
-	p, err := s.db.GetPodcast(ctx, saved.PodcastID)
+	p, err := s.describe(ctx, saved.PodcastID)
 	if err != nil {
-		return Result{}, err
-	}
-	if err := s.files.WritePodcast(slug, p); err != nil {
 		return Result{}, err
 	}
 	if _, err := s.files.SaveSnapshot(slug, resp.Body, now); err != nil {
@@ -319,8 +318,11 @@ func (s *Scheduler) Run(ctx context.Context) {
 	if s.nextPrune.IsZero() {
 		s.nextPrune = s.now().Add(pruneEvery)
 	}
-	lastError := ""
+	lastError, described := "", false
 	for ctx.Err() == nil {
+		if !described {
+			described = s.describeAll(ctx) == nil // RunOnce tells about a folder that is not there
+		}
 		_, err := s.RunOnce(ctx)
 		switch {
 		case ctx.Err() != nil:
@@ -431,5 +433,51 @@ func (s *Scheduler) Subscribe(ctx context.Context, p store.Podcast) (Result, err
 		return Result{}, err
 	}
 	res.Podcast.Subscribed, res.Podcast.Discovery = true, false
-	return res, s.db.Subscribe(ctx, p.ID)
+	if err := s.db.Subscribe(ctx, p.ID); err != nil {
+		return res, err
+	}
+	s.Describe(ctx, p.ID)
+	return res, nil
+}
+
+// Describe writes in the downloads folder how a podcast is followed now, see library.Rebuild. The choice is
+// already in the database: a disk that cannot be reached only delays its copy to the next start of the server.
+func (s *Scheduler) Describe(ctx context.Context, podcastID int64) {
+	err := s.files.Check()
+	if err == nil {
+		_, err = s.describe(ctx, podcastID)
+	}
+	if err != nil && ctx.Err() == nil {
+		s.log.Warn("podcast.json not updated", "podcast_id", podcastID, "error", err)
+	}
+}
+
+// describe writes podcast.json from the database. One at a time: an older state must not replace a newer one.
+func (s *Scheduler) describe(ctx context.Context, podcastID int64) (store.Podcast, error) {
+	s.describing.Lock()
+	defer s.describing.Unlock()
+	p, err := s.db.GetPodcast(ctx, podcastID)
+	if err != nil || p.Slug == "" { // without a slug, nothing of this podcast is in the downloads folder
+		return p, err
+	}
+	return p, s.files.WritePodcast(p.Slug, p)
+}
+
+// describeAll completes the podcast.json of the versions that did not say how a podcast is followed. The next
+// check of a feed is not enough: one that did not change is not saved again.
+func (s *Scheduler) describeAll(ctx context.Context) error {
+	if err := s.files.Check(); err != nil {
+		return err
+	}
+	podcasts, err := s.db.ListPodcasts(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range podcasts {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		s.Describe(ctx, p.ID)
+	}
+	return nil
 }

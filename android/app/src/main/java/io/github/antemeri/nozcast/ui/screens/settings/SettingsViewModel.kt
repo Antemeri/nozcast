@@ -28,7 +28,6 @@ import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.AppSettingsStore
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ConnectionStore
-import io.github.antemeri.nozcast.settings.DEFAULT_SERVER_URL
 import io.github.antemeri.nozcast.settings.ServerConnection
 import io.github.antemeri.nozcast.settings.TokenEncryptionException
 import io.github.antemeri.nozcast.settings.UpdateChecker
@@ -88,7 +87,7 @@ data class SettingsUiState(
     val check: ServerCheck = ServerCheck.Checking,
     /** Formulaire ouvert par « Modifier ». Sans serveur enregistré, il l'est toujours. */
     val editing: Boolean = false,
-    val address: String = DEFAULT_SERVER_URL,
+    val address: String = "",
     val tokenSaved: Boolean = false,
     val testing: Boolean = false,
     val result: TestResult? = null,
@@ -238,7 +237,7 @@ class SettingsViewModel(
         val typed = token.text.trim().toString()
         // Un en-tête HTTP n'accepte que de l'ASCII visible : un mauvais copier-coller s'arrête ici.
         if (typed.any { it !in '!'..'~' }) return TestResult.Failure(LoadError.Unauthorized)
-        val sent = typed.ifEmpty { connections.current()?.token } ?: return TestResult.MissingToken
+        val sent = typed.ifEmpty { connections.current().tokenFor(url) } ?: return TestResult.MissingToken
 
         val connection = ServerConnection(url, sent)
         var failure = LoadFailure(LoadError.Server)
@@ -268,6 +267,10 @@ class SettingsViewModel(
         }
     }
 }
+
+/** Le jeton enregistré, seulement pour le serveur qui l'a donné : une autre adresse demande le sien. */
+internal fun ServerConnection?.tokenFor(url: HttpUrl): String? =
+    this?.takeIf { it.url.host == url.host && (url.isHttps || !it.url.isHttps) }?.token
 
 /** « nozcast.example.com », avec le port seulement s'il n'est pas celui du protocole. */
 private fun HttpUrl.hostLabel(): String {

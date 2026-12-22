@@ -42,6 +42,14 @@ data class InboxUiState(
     val error: LoadError? = null,
 )
 
+/** Remet à sa place un épisode retiré trop vite : le serveur a refusé le geste. */
+internal fun InboxUiState.putBack(episode: EpisodeUi, index: Int): InboxUiState =
+    if (index < 0 || episodes.any { it.id == episode.id }) this
+    else copy(
+        episodes = episodes.toMutableList().apply { add(index.coerceAtMost(size), episode) },
+        total = total + 1,
+    )
+
 class InboxViewModel(
     private val repository: PodcastRepository,
     private val settings: AppSettingsStore,
@@ -87,20 +95,31 @@ class InboxViewModel(
         if (current.hasMore && !current.loading && current.error == null) load(first = false)
     }
 
-    /** Retrait optimiste immédiat de la liste/pile après un triage (Match ou Ignorer/Restaurer). */
-    fun removeLocally(episodeId: Long) {
+    /**
+     * Retrait optimiste immédiat de la liste/pile après un triage (Match ou Ignorer/Restaurer).
+     * Renvoie de quoi le remettre si le serveur refuse.
+     */
+    fun removeLocally(episodeId: Long): () -> Unit {
+        val before = _state.value
+        val index = before.episodes.indexOfFirst { it.id == episodeId }
         _state.update { cur ->
             val kept = cur.episodes.filterNot { it.id == episodeId }
             cur.copy(episodes = kept, total = (cur.total - 1).coerceAtLeast(kept.size))
         }
         val cur = _state.value
         if (cur.episodes.size <= 5 && cur.hasMore && !cur.loading) load(first = false)
+        return {
+            before.episodes.getOrNull(index)?.let { episode ->
+                _state.update { if (it.tab == before.tab) it.putBack(episode, index) else it }
+            }
+        }
     }
 
     fun setDismissed(episode: EpisodeUi, dismissed: Boolean, onDone: (Boolean) -> Unit = {}) {
-        removeLocally(episode.id)
+        val putBack = removeLocally(episode.id)
         viewModelScope.launch {
             val updated = loading(onError = {}) { repository.setDismissed(episode.id, dismissed) }
+            if (updated == null) putBack()
             onDone(updated != null)
         }
     }
@@ -111,7 +130,11 @@ class InboxViewModel(
         viewModelScope.launch {
             val count = loading(onError = {}) { repository.dismissAllInbox(sinceDays = days) }
             if (count != null) {
-                _state.update { it.copy(episodes = emptyList(), total = 0, hasMore = false, loading = false) }
+                // Une page demandée avant ce geste ramènerait les épisodes ignorés.
+                job?.cancel()
+                _state.update {
+                    it.copy(episodes = emptyList(), total = 0, hasMore = false, loading = false, refreshing = false)
+                }
             }
             onDone(count)
         }

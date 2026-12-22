@@ -76,11 +76,20 @@ func (w *web) exportEpisodeBookmarksMD(rw http.ResponseWriter, r *http.Request) 
 	_, _ = rw.Write([]byte(md))
 }
 
+var markdownEscaper = strings.NewReplacer(
+	`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`, `<`, `\<`, `>`, `\>`, `#`, `\#`, `~`, `\~`, `|`, `\|`, `$`, `\$`,
+)
+
+// plainMarkdown writes the title of a podcast or of an episode, which comes from a feed, so that it reads as it is on one line.
+func plainMarkdown(title string) string {
+	return markdownEscaper.Replace(strings.Join(strings.Fields(title), " "))
+}
+
 // formatBookmarksMarkdown renders bookmarks as Obsidian-ready Markdown grouped by podcast and episode.
 func formatBookmarksMarkdown(heading string, items []store.Bookmark, publicURL string) string {
 	var b strings.Builder
 	b.WriteString("# ")
-	b.WriteString(heading)
+	b.WriteString(plainMarkdown(heading))
 	b.WriteString("\n\n")
 	if len(items) == 0 {
 		return b.String()
@@ -102,9 +111,9 @@ func formatBookmarksMarkdown(heading string, items []store.Bookmark, publicURL s
 	}
 	for _, k := range order {
 		b.WriteString("## ")
-		b.WriteString(k.podcast)
+		b.WriteString(plainMarkdown(k.podcast))
 		b.WriteString(" — ")
-		b.WriteString(k.epTitle)
+		b.WriteString(plainMarkdown(k.epTitle))
 		b.WriteString("\n")
 		if base != "" {
 			fmt.Fprintf(&b, "%s/episodes/%d\n", base, k.epID)

@@ -18,6 +18,7 @@ internal const val KEY_START = "start"
 internal const val KEY_SKIP_INTRO = "skip_intro"
 internal const val KEY_SKIP_OUTRO = "skip_outro"
 private const val KEY_PODCAST = "podcast"
+private const val KEY_SMALL_IMAGE = "small_image"
 private const val KEY_LARGE_IMAGE = "large_image"
 private const val KEY_LINK = "link"
 
@@ -71,7 +72,7 @@ private fun mediaItem(
         MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(podcastTitle)
-            .setArtworkUri(smallImage?.toUri())
+            .setArtworkUri(sharedCover(smallImage)?.toUri())
             .setDurationMs(durationMs)
             .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
             .setIsPlayable(true)
@@ -79,6 +80,7 @@ private fun mediaItem(
             .setExtras(
                 Bundle().apply {
                     putLong(KEY_PODCAST, podcastId)
+                    putString(KEY_SMALL_IMAGE, smallImage)
                     putString(KEY_LARGE_IMAGE, largeImage)
                     if (link.isNotBlank()) putString(KEY_LINK, link)
                     if (skipIntroSeconds > 0) putInt(KEY_SKIP_INTRO, skipIntroSeconds)
@@ -97,7 +99,7 @@ internal fun MediaItem.toLastEpisode(): LastEpisode? {
         podcastId = podcastId,
         title = mediaMetadata.title?.toString().orEmpty(),
         podcastTitle = mediaMetadata.artist?.toString().orEmpty(),
-        smallImage = mediaMetadata.artworkUri?.toString(),
+        smallImage = extras?.getString(KEY_SMALL_IMAGE),
         largeImage = extras?.getString(KEY_LARGE_IMAGE),
         durationMs = durationMs,
     )
@@ -109,7 +111,7 @@ fun MediaItem.toEpisodeUi(): EpisodeUi? = episodeUi(
     podcastId = podcastId,
     title = mediaMetadata.title?.toString().orEmpty(),
     podcastTitle = mediaMetadata.artist?.toString().orEmpty(),
-    smallImage = mediaMetadata.artworkUri?.toString(),
+    smallImage = mediaMetadata.extras?.getString(KEY_SMALL_IMAGE),
     largeImage = mediaMetadata.extras?.getString(KEY_LARGE_IMAGE),
     durationMs = durationMs,
     link = mediaMetadata.extras?.getString(KEY_LINK).orEmpty(),

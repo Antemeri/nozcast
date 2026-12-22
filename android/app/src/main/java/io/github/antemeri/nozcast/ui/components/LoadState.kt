@@ -45,6 +45,7 @@ val LoadError.title: Int
         LoadError.NotNozcast -> R.string.error_not_nozcast_title
         LoadError.Server -> R.string.error_server_title
         LoadError.BadFeed -> R.string.error_bad_feed_title
+        LoadError.BadRequest -> R.string.error_bad_request_title
         LoadError.Forbidden -> R.string.error_forbidden_title
         LoadError.NotFound -> R.string.error_not_found_title
         LoadError.Conflict -> R.string.error_conflict_title
@@ -66,6 +67,7 @@ val LoadError.advice: Int
         LoadError.NotNozcast -> R.string.error_not_nozcast
         LoadError.Server -> R.string.error_server
         LoadError.BadFeed -> R.string.error_bad_feed
+        LoadError.BadRequest -> R.string.error_bad_request
         LoadError.Forbidden -> R.string.error_forbidden
         LoadError.NotFound -> R.string.error_not_found
         LoadError.Conflict -> R.string.error_conflict
@@ -75,7 +77,7 @@ val LoadError.advice: Int
 /** Réessayer ne sert à rien si c'est l'adresse ou le jeton qu'il faut corriger. */
 private val LoadError.needsSettings
     get() = when (this) {
-        LoadError.Unreachable, LoadError.Timeout, LoadError.Server, LoadError.BadFeed,
+        LoadError.Unreachable, LoadError.Timeout, LoadError.Server, LoadError.BadFeed, LoadError.BadRequest,
         LoadError.Forbidden, LoadError.NotFound, LoadError.Conflict, LoadError.Keystore -> false
         else -> true
     }

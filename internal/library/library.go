@@ -63,6 +63,9 @@ type Library struct {
 	now        func() time.Time // replaced by the tests
 	checkMu    sync.Mutex
 	checkState CheckState
+	closing    context.Context // over once Close is called
+	close      context.CancelFunc
+	checks     sync.WaitGroup // the integrity check in progress
 }
 
 // New returns a Library.
@@ -70,7 +73,9 @@ func New(db *store.Store, files *downloads.Folder, sched *scheduler.Scheduler, o
 	if opts.UserAgent == "" {
 		opts.UserAgent = "Nozcast"
 	}
+	closing, stop := context.WithCancel(context.Background())
 	return &Library{
+		closing: closing, close: stop,
 		Options: opts, DB: db, Files: files, Scheduler: sched, now: time.Now, resizing: make(chan struct{}, 2),
 		stream: relay.New(opts.UserAgent),
 		remote: newRemoteImages(filepath.Join(opts.ThumbDir, "originals"), opts.UserAgent),
@@ -78,8 +83,12 @@ func New(db *store.Store, files *downloads.Folder, sched *scheduler.Scheduler, o
 	}
 }
 
-// Close stops background remote image fetches started by this Library.
+// Close stops the work this Library does in the background, remote image fetches and integrity check, and waits for its end.
 func (l *Library) Close() {
+	l.checkMu.Lock() // so that no check starts after this
+	l.close()
+	l.checkMu.Unlock()
+	l.checks.Wait()
 	if l.remote != nil {
 		l.remote.Close()
 	}
@@ -498,4 +507,22 @@ func (l *Library) CleanPreviews(ctx context.Context) (Cleaned, error) {
 		}
 	}
 	return done, nil
+}
+
+// Unsubscribe stops the checks and the downloads of a podcast. What is downloaded stays.
+func (l *Library) Unsubscribe(ctx context.Context, podcastID int64) error {
+	if err := l.DB.Unsubscribe(ctx, podcastID); err != nil {
+		return err
+	}
+	l.Scheduler.Describe(ctx, podcastID)
+	return nil
+}
+
+// UpdateSettings changes how a podcast is followed.
+func (l *Library) UpdateSettings(ctx context.Context, podcastID int64, set store.Settings) error {
+	if err := l.DB.UpdateSettings(ctx, podcastID, set); err != nil {
+		return err
+	}
+	l.Scheduler.Describe(ctx, podcastID)
+	return nil
 }

@@ -286,6 +286,9 @@ func (s *Store) AddEpisodes(ctx context.Context, podcastID int64, incoming []Epi
 	if err := assignGroups(ctx, tx, podcastID); err != nil {
 		return nil, err
 	}
+	if err := syncPodcastFTS(ctx, tx, podcastID, stamp); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}

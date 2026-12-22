@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -141,21 +142,17 @@ func (s *Service) SetDisabled(ctx context.Context, id int64, disabled bool) erro
 
 // Login opens a session through w when the name and the password are right.
 func (s *Service) Login(w http.ResponseWriter, r *http.Request, name, password string) error {
-	ctx, client := r.Context(), s.ClientIP(r)
-	accountKey := strings.ToLower(strings.TrimSpace(name))
-
-	s.mu.Lock()
-	allowed := s.mayTryLocked(s.failures, client, maxFailures) &&
-		(accountKey == "" || s.mayTryLocked(s.accountFailures, accountKey, maxAccountFailures))
-	s.mu.Unlock()
-	if !allowed {
-		return ErrTooManyAttempts
+	ctx := r.Context()
+	try, err := s.startAttempt(s.ClientIP(r), strings.ToLower(strings.TrimSpace(name)))
+	if err != nil {
+		return err
 	}
 
 	user, hash, err := s.db.UserByName(ctx, name)
 	if errors.Is(err, store.ErrUserNotFound) {
 		hash = s.dummyHash() // checked all the same: the time taken does not tell whether the name exists
 	} else if err != nil {
+		s.forget(try)
 		return err
 	}
 
@@ -163,24 +160,16 @@ func (s *Service) Login(w http.ResponseWriter, r *http.Request, name, password s
 	case s.kdfSlots <- struct{}{}:
 		defer func() { <-s.kdfSlots }()
 	case <-ctx.Done():
+		s.forget(try)
 		return ctx.Err()
 	}
 
 	if !checkPassword(hash, password) || user.ID == 0 {
-		s.mu.Lock()
-		now := s.now()
-		s.failures[client] = append(s.failures[client], now)
-		if accountKey != "" {
-			s.accountFailures[accountKey] = append(s.accountFailures[accountKey], now)
-		}
-		s.mu.Unlock()
 		return ErrBadCredentials
 	}
 	s.mu.Lock()
-	delete(s.failures, client)
-	if accountKey != "" {
-		delete(s.accountFailures, accountKey)
-	}
+	delete(s.failures, try.client)
+	delete(s.accountFailures, try.account)
 	s.mu.Unlock()
 	if user.Disabled {
 		return ErrDisabled // only said to someone who knows the password
@@ -192,6 +181,48 @@ func (s *Service) Login(w http.ResponseWriter, r *http.Request, name, password s
 	}
 	http.SetCookie(w, newCookie(r, token, int(sessionLength.Seconds())))
 	return nil
+}
+
+// attempt is a password about to be checked.
+type attempt struct {
+	client, account string // account is empty when only the client is limited
+	at              time.Time
+}
+
+// startAttempt refuses an attempt after too many failures. It counts the attempt as a failure
+// before the password is checked: requests sent together would otherwise all pass before the first
+// of them fails. See forget for an attempt that did not end with an answer.
+//
+// The limit of an account does not apply to the local network: with it alone, a stranger who fails on purpose
+// would lock its owner out of their own home. The limit of each address does.
+func (s *Service) startAttempt(client, account string) (attempt, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.mayTryLocked(s.failures, client, maxFailures) {
+		return attempt{}, ErrTooManyAttempts
+	}
+	if account != "" && !s.mayTryLocked(s.accountFailures, account, maxAccountFailures) && !IsPrivate(client) {
+		return attempt{}, ErrTooManyAttempts
+	}
+	try := attempt{client, account, s.now()}
+	s.failures[client] = append(s.failures[client], try.at)
+	if account != "" {
+		s.accountFailures[account] = append(s.accountFailures[account], try.at)
+	}
+	return try, nil
+}
+
+// forget takes back an attempt whose password was not checked.
+func (s *Service) forget(try attempt) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	remove := func(table map[string][]time.Time, key string) {
+		if i := slices.Index(table[key], try.at); i >= 0 {
+			table[key] = slices.Delete(table[key], i, i+1)
+		}
+	}
+	remove(s.failures, try.client)
+	remove(s.accountFailures, try.account)
 }
 
 func (s *Service) dummyHash() string {
@@ -267,35 +298,32 @@ func (s *Service) Logout(w http.ResponseWriter, r *http.Request) error {
 }
 
 // ChangePassword replaces the password of the user the request acts for (see
-// store.WithUser) and ends their other sessions.
+// store.WithUser) and ends their other sessions and their API tokens: the other devices sign in again.
 func (s *Service) ChangePassword(r *http.Request, current, next string) error {
 	id := store.UserID(r.Context())
 	if id == 0 {
 		return store.ErrNoUser
 	}
-	client := s.ClientIP(r)
-	s.mu.Lock()
-	allowed := s.mayTryLocked(s.failures, client, maxFailures)
-	s.mu.Unlock()
-	if !allowed {
-		return ErrTooManyAttempts
+	try, err := s.startAttempt(s.ClientIP(r), "")
+	if err != nil {
+		return err
 	}
 	hash, err := s.db.PasswordHash(r.Context(), id)
 	if err != nil {
+		s.forget(try)
 		return err
 	}
 	select {
 	case s.kdfSlots <- struct{}{}:
 		defer func() { <-s.kdfSlots }()
 	case <-r.Context().Done():
+		s.forget(try)
 		return r.Context().Err()
 	}
 	if !checkPassword(hash, current) {
-		s.mu.Lock()
-		s.failures[client] = append(s.failures[client], s.now())
-		s.mu.Unlock()
 		return ErrBadCredentials
 	}
+	s.forget(try)
 	if err := checkStrength(next); err != nil {
 		return err
 	}

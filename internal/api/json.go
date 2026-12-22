@@ -230,17 +230,24 @@ func episodeOf(v store.EpisodeView) episodeJSON {
 	return j
 }
 
+type errorJSON struct {
+	Error            string `json:"error"`
+	WouldDelete      int    `json:"would_delete_count,omitempty"`
+	WouldDeleteBytes int64  `json:"would_delete_bytes,omitempty"`
+}
+
 type progressJSON struct {
 	EpisodeID    int64      `json:"episode_id"`
 	Position     float64    `json:"position_seconds"`
 	Duration     float64    `json:"duration_seconds"`
 	Played       bool       `json:"played"`
+	Marked       bool       `json:"marked,omitempty"` // only in a request
 	PlaybackRate float64    `json:"playback_rate,omitempty"`
 	UpdatedAt    *time.Time `json:"updated_at"` // now when missing from a request
 }
 
 func (p progressJSON) listening() store.Listening {
-	l := store.Listening{EpisodeID: p.EpisodeID, Position: p.Position, Duration: p.Duration, Played: p.Played, PlaybackRate: p.PlaybackRate}
+	l := store.Listening{EpisodeID: p.EpisodeID, Position: p.Position, Duration: p.Duration, Played: p.Played, Marked: p.Marked, PlaybackRate: p.PlaybackRate}
 	if p.UpdatedAt != nil {
 		l.UpdatedAt = *p.UpdatedAt
 	}

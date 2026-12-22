@@ -70,11 +70,20 @@ class ServerClientTest {
     }
 
     @Test
-    fun `une adresse de flux refusee par le serveur se lit comme un flux illisible`() {
+    fun `une demande refusee n'est pas un flux illisible`() {
         answer(422, """{"error":"flux illisible"}""")
         assertEquals(LoadError.BadFeed, statusError())
-        answer(400, """{"error":"adresse invalide"}""")
-        assertEquals(LoadError.BadFeed, statusError())
+        answer(400, """{"error":"keep_last only applies in the automatic mode"}""")
+        assertEquals(LoadError.BadRequest, statusError())
+    }
+
+    @Test
+    fun `une reponse vide est un succes`() {
+        server.enqueue(MockResponse(code = 204))
+        var error: LoadError? = null
+        val done = runBlocking { loading(onError = { error = it }) { client.api(connection).deleteBookmark(1) } }
+        assertEquals(Unit, done)
+        assertNull(error)
     }
 
     @Test

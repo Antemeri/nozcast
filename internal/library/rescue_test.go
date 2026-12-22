@@ -1,6 +1,7 @@
 package library
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,7 @@ func downloaded(t *testing.T) *Library {
 	t.Helper()
 	l, _, _ := newLibrary(t)
 	check(t, os.RemoveAll(l.Files.Path("pod")))
-	check(t, l.Files.WritePodcast("pod-2", store.Podcast{Title: "Pod", FeedURL: "https://h/rss", Author: "A"}))
+	check(t, l.Files.WritePodcast("pod-2", store.Podcast{Title: "Pod", FeedURL: "https://h/rss", Author: "A", Subscribed: true}))
 	_, err := l.Files.SaveSnapshot("pod-2", []byte(snapshot), day)
 	check(t, err)
 	for _, id := range []string{"1", "2", "4"} {
@@ -128,5 +129,89 @@ func TestCheckDownloads(t *testing.T) {
 	_, problems := verify()
 	if len(problems) != 2 || !strings.Contains(problems[0].Reason+problems[1].Reason, "missing") || !strings.Contains(problems[0].Reason+problems[1].Reason, "damaged") {
 		t.Errorf("damaged downloads: %v", problems)
+	}
+}
+
+func TestRebuildGivesBackHowEachPodcastIsFollowed(t *testing.T) {
+	l, _, _ := newLibrary(t)
+	check(t, os.RemoveAll(l.Files.Path("pod")))
+	for slug, p := range map[string]store.Podcast{
+		"followed": {Subscribed: true, DownloadMode: store.ModeManual},
+		"left":     {Subscribed: false, DownloadMode: store.ModeAuto},
+		"preview":  {Discovery: true, DownloadMode: store.ModeAuto},
+	} {
+		p.Title, p.FeedURL = slug, "https://h/"+slug
+		check(t, l.Files.WritePodcast(slug, p))
+	}
+	// Written by an earlier version, which did not say: better not to download a whole podcast by mistake.
+	write(t, l, "unknown/podcast.json", []byte(`{"title":"unknown","feed_url":"https://h/unknown"}`))
+
+	db := emptyStore(t)
+	if res, err := Rebuild(t.Context(), db, l.Files, day); err != nil || res.Podcasts != 4 || len(res.Problems) != 0 {
+		t.Fatalf("Rebuild() = %+v, %v", res, err)
+	}
+	podcasts, err := db.ListPodcasts(t.Context())
+	check(t, err)
+	type followed struct {
+		subscribed, preview bool
+		mode                store.DownloadMode
+	}
+	got := map[string]followed{}
+	for _, p := range podcasts {
+		got[p.Title] = followed{p.Subscribed, p.Discovery, p.DownloadMode}
+	}
+	want := map[string]followed{
+		"followed": {true, false, store.ModeManual},
+		"left":     {false, false, store.ModeAuto},
+		"preview":  {false, true, store.ModeAuto},
+		"unknown":  {false, false, store.ModeAuto},
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("podcasts = %+v, want %+v", got, want)
+	}
+}
+
+func TestRebuildUsesTheLastFeedCopyThatCanBeRead(t *testing.T) {
+	files := downloaded(t).Files
+	write(t, &Library{Files: files}, "pod-2/feed-snapshots/2099-01-01T000000Z.xml.gz", []byte("cut short"))
+	db := emptyStore(t)
+	if _, err := Rebuild(t.Context(), db, files, day); err != nil {
+		t.Fatal(err)
+	}
+	podcasts, err := db.ListPodcasts(t.Context())
+	check(t, err)
+	if podcasts[0].EpisodeCount != 4 {
+		t.Errorf("%d episodes, want 4: one of them is only in the feed", podcasts[0].EpisodeCount)
+	}
+}
+
+// podcast.json is only read again by Rebuild: it must follow what is chosen in the interface.
+func TestTheDownloadsFolderFollowsTheChoicesOfTheOwner(t *testing.T) {
+	l, _, _ := newLibrary(t)
+	stored := func() store.Podcast {
+		t.Helper()
+		podcasts, problems, err := l.Files.Read()
+		check(t, err)
+		if len(podcasts) != 1 || len(problems) != 0 {
+			t.Fatalf("%d podcasts in the folder, problems %v", len(podcasts), problems)
+		}
+		return podcasts[0].Podcast
+	}
+	p, err := l.DB.PodcastByFeedURL(t.Context(), "u")
+	check(t, err)
+	check(t, l.UpdateSettings(t.Context(), p.ID, store.Settings{Mode: store.ModeManual, MaxNewPerCheck: 3}))
+	if got := stored(); !got.Subscribed || got.DownloadMode != store.ModeManual {
+		t.Errorf("after the settings: subscribed %v, mode %s", got.Subscribed, got.DownloadMode)
+	}
+	check(t, l.Unsubscribe(t.Context(), p.ID))
+	if got := stored(); got.Subscribed || got.DownloadMode != store.ModeManual {
+		t.Errorf("after unsubscribing: subscribed %v, mode %s", got.Subscribed, got.DownloadMode)
+	}
+
+	// Without the disk of the downloads, the choice is still made.
+	check(t, os.RemoveAll(l.Files.Path("")))
+	check(t, l.UpdateSettings(t.Context(), p.ID, store.Settings{Mode: store.ModeStream, MaxNewPerCheck: 3}))
+	if _, err := os.Stat(l.Files.Path("pod")); err == nil {
+		t.Error("a folder was made where the downloads disk is not mounted")
 	}
 }

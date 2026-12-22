@@ -129,6 +129,23 @@ class ProgressRepositoryTest {
     }
 
     @Test
+    fun `un episode marque a la main ne passe pas pour une ecoute, meme envoye plus tard`() = runBlocking {
+        progress.save(key, 7, positionMs = 100_000, durationMs = 100_000, played = true, marked = true)
+        server.enqueue(MockResponse(code = 503))
+        assertFalse(progress.tryPush())
+        server.takeRequest()
+        answer("""{"progress":[${kept(7, 100.0, "2026-12-17T22:00:00Z", played = true)}]}""")
+        assertTrue(progress.tryPush())
+        assertTrue(""""marked":true""" in server.takeRequest().body!!.utf8())
+
+        // Réécouté ensuite : c'est de nouveau une vraie écoute.
+        progress.save(key, 7, 5_000, 100_000, played = false)
+        answer("""{"progress":[${kept(7, 5.0, "2026-12-17T22:00:01Z")}]}""")
+        assertTrue(progress.tryPush())
+        assertFalse("marked" in server.takeRequest().body!!.utf8())
+    }
+
+    @Test
     fun `adopte la position du serveur si elle est plus recente`() = runBlocking {
         progress.save(key, 7, 10_000, 100_000, played = false)
         answer("""{"progress":[${kept(7, 80.0, "2026-12-17T23:00:00Z")}]}""")
