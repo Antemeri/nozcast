@@ -11,6 +11,9 @@ The server and the Android app are versioned independently in this repository (`
 ### [Unreleased]
 
 #### Added
+- **The menu leads to every page:** the inbox, the playlists, the folders, the bookmarks, the history and the statistics had to be found from another page. On a phone, the bar at the bottom has *Home*, *Search*, *Library* and *Queue*, and its *Menu* button opens the rest.
+- **A queue you can put in order:** drag the episodes with a mouse or a finger, or use their arrows from the keyboard. The page also says how long there is to listen to, and can empty the queue. Playlists are put in order the same way.
+- **Add a podcast from the page you have at hand:** its page on Apple Podcasts, the one of an episode, or its website. Nozcast finds the feed. The API (`POST /podcasts`, `POST /explore/preview`) and `nozcast add` take these addresses too.
 - **`make screens` opens every page in Chrome**, at the size of a small phone, of a phone and of a computer, in both languages. It fails when something is out of the screen, when the menu or the player is out of sight, when a text is squeezed or when the console reports an error. GitHub runs it on every change of the server and keeps the pictures for a week.
 
 #### Fixed
@@ -20,8 +23,12 @@ The server and the Android app are versioned independently in this repository (`
 - **Errors of downloads and feeds are written in the language of the page.** The API still gives them in English.
 - The playback settings are saved with *Save*, no longer *Save the language*, and the welcome page no longer says that there can be only one account.
 - The wave of the small player is no longer cut into dots, and the *Continue listening* row lines up with the rest of the page on a computer.
+- **What is selected from the keyboard no longer hides behind the menu or the player.** A title in one long word is no longer cut without a sign.
 
 #### Changed
+- **The page of an episode is down to what is used every time:** listen, queue, and download when there is no copy. The rest is behind *…*, with one line per playlist instead of a list to open and a button.
+- The buttons to the inbox, the playlists, the folders, the bookmarks and the history are no longer at the top of the library, nor the statistics in the settings: they are in the menu.
+- Each version of the server has its release on GitHub again, with the notes of this file.
 - **Pages, lists of the API, feeds, styles and scripts are sent compressed (gzip):** 200 episodes take 10 KB instead of 106. Audio and pictures are sent as before.
 
 ---

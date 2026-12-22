@@ -50,7 +50,7 @@ If the downloads folder is not mounted, Nozcast refuses to start instead of writ
 
 ## Searching for new podcasts
 
-The search page also queries the public Apple Podcasts directory (`itunes.apple.com`, no account or key), to find the feed of a podcast and subscribe to it. Only the searched words leave the server, over HTTPS, and the covers of the results go through Nozcast: the browser never contacts Apple. If the server has no access to the Internet, the page says so and the library stays usable; a podcast can always be added with the address of its feed. The API (`GET /api/v1/directory` and `/api/v1/directory/image`) gives the same search to the Android app, with the same 15-minute memory; an Apple outage becomes a 502 error there.
+The search page also queries the public Apple Podcasts directory (`itunes.apple.com`, no account or key), to find the feed of a podcast and subscribe to it. Only the searched words leave the server, over HTTPS, and the covers of the results go through Nozcast: the browser never contacts Apple. If the server has no access to the Internet, the page says so and the library stays usable; a podcast can always be added with the address of its feed. When you add a podcast by its page on Apple Podcasts, only the number and the country in that address are sent, to the same directory. The API (`GET /api/v1/directory` and `/api/v1/directory/image`) gives the same search to the Android app, with the same 15-minute memory; an Apple outage becomes a 502 error there.
 
 ## Streaming and covers
 
