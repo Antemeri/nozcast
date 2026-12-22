@@ -9,7 +9,9 @@ import io.github.antemeri.nozcast.data.api.Bookmark
 import io.github.antemeri.nozcast.data.api.Episode
 import io.github.antemeri.nozcast.data.api.Folder
 import io.github.antemeri.nozcast.data.api.Podcast
+import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.player.applyIntroSkip
+import io.github.antemeri.nozcast.player.nextStart
 import io.github.antemeri.nozcast.player.shouldSkipOutro
 import io.github.antemeri.nozcast.ui.screens.bookmarks.BookmarksViewModel
 
@@ -32,6 +34,16 @@ class V012FeaturesTest {
         assertFalse(shouldSkipOutro(positionMs = 40_000L, durationMs = 60_000L, skipIntroMs = 30_000L, skipOutroMs = 30_000L))
         // Outro disabled (0) never triggers.
         assertFalse(shouldSkipOutro(positionMs = 599_000L, durationMs = 600_000L, skipIntroMs = 0L, skipOutroMs = 0L))
+    }
+
+    @Test
+    fun theNextEpisodeStillSkipsItsIntroAfterItsPositionIsReadAgain() {
+        fun local(positionMs: Long, played: Boolean = false) =
+            LocalProgress("s", 3, positionMs, 600_000, played, updatedAt = 1, pending = false)
+        assertEquals(45_000L, nextStart(local(0), preparedMs = 45_000, durationMs = 600_000, skipIntroMs = 45_000))
+        assertEquals(45_000L, nextStart(local(600_000, played = true), preparedMs = 45_000, durationMs = 600_000, skipIntroMs = 45_000))
+        assertEquals(120_000L, nextStart(local(120_000), preparedMs = 45_000, durationMs = 600_000, skipIntroMs = 45_000))
+        assertEquals(45_000L, nextStart(null, preparedMs = 45_000, durationMs = 600_000, skipIntroMs = 45_000))
     }
 
     @Test

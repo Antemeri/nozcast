@@ -104,7 +104,7 @@ internal class MediaLibraryTree(
                 id = "$NODE_PODCAST_PREFIX${p.id}",
                 title = p.title,
                 subtitle = p.author.takeIf { it.isNotBlank() },
-                artworkUri = ui.cover.smallImage,
+                artworkUri = sharedCover(ui.cover.smallImage),
                 mediaType = MediaMetadata.MEDIA_TYPE_PODCAST,
             )
         }

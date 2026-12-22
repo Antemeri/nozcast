@@ -2,6 +2,7 @@ package io.github.antemeri.nozcast.data.db
 
 import android.content.Context
 import androidx.room3.AutoMigration
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.DeleteColumn
@@ -36,6 +37,8 @@ data class LocalProgress(
     val updatedAt: Long,
     /** Vrai tant que le serveur ne l'a pas reçue. */
     val pending: Boolean,
+    /** « Marquer comme écouté » (ou non), et non une écoute : le serveur ne la compte pas dans les statistiques. */
+    @ColumnInfo(defaultValue = "0") val marked: Boolean = false,
 )
 
 /** Dernier épisode lancé, pour le reprendre après un redémarrage, même sans réseau. */
@@ -264,10 +267,11 @@ class DropSingleSpeed : AutoMigrationSpec
         LocalProgress::class, LastEpisode::class, PodcastSpeed::class, SavedPage::class,
         QueueItem::class, QueueChange::class, Download::class, ProgressRevision::class,
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = DropSingleSpeed::class),
         AutoMigration(from = 2, to = 3), // quatre tables de plus
+        AutoMigration(from = 3, to = 4), // progress.marked
     ],
 )
 abstract class NozcastDatabase : RoomDatabase() {

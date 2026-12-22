@@ -107,6 +107,28 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Android App
 
+### [Unreleased]
+
+#### Fixed
+- **Covers in Android Auto:** the lists and the player of the car had none, because Android Auto only reads covers through a content provider of the app and never sees the token of the server. The provider gives covers and nothing else.
+- **A cover that failed once comes back:** the error itself was kept in the image cache, everywhere in the app.
+- **Skipping the outro ends the episode like listening to it:** the next episode starts at its own position, the "end of episode" sleep timer stops the playback, and an outro longer than the last 5% of an episode is skipped as well. Pausing in the outro no longer skips it.
+- **The next episode skips its intro** even when its position was read again in the meantime.
+- **The copy on the phone stays until the episode is left**, instead of disappearing at 95% with the last minutes still to hear.
+- **Widget:** the buttons work with the app closed, a widget added during playback shows the right state, and other apps can no longer send it commands.
+- **Marking as played is not listening:** the app says so to the server, which leaves it out of the statistics and of the history (a server without this field ignores it).
+- **The token saved on the phone is never sent to another server** typed in the settings, nor over http once the server was reached over https. The address field no longer starts with an example address.
+- **The controls of the player stay in sight** in landscape (cover on the side) and in a small window (smaller cover).
+- **Inbox:** a card comes back when the server refuses the action, and *Dismiss all* no longer lets a page asked before bring the episodes back.
+- Skipping in an episode of unknown length no longer goes back to its start.
+- Failures in folders, in *Dismiss* and in *Mark older as played* are said, and a refused request is no longer reported as an unreadable feed.
+- The number of files a `keep_last` rule would delete comes from the server as a number, not from its sentence.
+
+#### Changed
+- Sorting many episodes reloads the catalog at most every 3 seconds instead of once per card.
+
+---
+
 ### [android-v0.4.1] — 2026-12-21
 
 #### Added

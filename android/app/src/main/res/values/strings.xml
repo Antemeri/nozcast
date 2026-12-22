@@ -18,8 +18,6 @@
         <item quantity="one">Voir %1$d épisode</item>
         <item quantity="other">Voir les %1$d épisodes</item>
     </plurals>
-    <string name="search_directory">Sur Apple Podcasts</string>
-    <string name="search_directory_failed">Apple Podcasts ne répond pas.</string>
     <string name="search_hint_member">Cherche dans tes podcasts et leurs épisodes.</string>
     <string name="search_add">Ajouter</string>
     <string name="search_adding">Ajout en cours</string>
@@ -45,7 +43,6 @@
     <string name="action_share">Partager</string>
     <string name="action_queue">File d\'attente</string>
     <string name="action_queue_add">Ajouter à la file</string>
-    <string name="action_local_feed">Flux RSS local</string>
     <string name="action_search_episodes">Rechercher dans les épisodes</string>
     <string name="action_collapse_player">Réduire le lecteur</string>
     <string name="action_open_player">Ouvrir le lecteur</string>
@@ -55,7 +52,6 @@
     <string name="playback_progress">Progression de la lecture</string>
 
     <!-- Filtres -->
-    <string name="filter_all">Tout</string>
     <string name="filter_all_episodes">Tous</string>
     <string name="filter_unplayed">Non écoutés</string>
     <string name="filter_in_progress">En cours</string>
@@ -98,6 +94,8 @@
     <string name="error_forbidden">Ton compte peut écouter, mais pas modifier la bibliothèque. Demande à un administrateur du serveur.</string>
     <string name="error_bad_feed_title">Flux du podcast illisible</string>
     <string name="error_bad_feed">Le serveur n\'a pas réussi à lire ce flux. Vérifie l\'adresse, ou réessaie plus tard.</string>
+    <string name="error_bad_request_title">Demande refusée</string>
+    <string name="error_bad_request">Le serveur n\'a pas accepté cette demande. Le détail technique dit pourquoi.</string>
     <string name="error_not_found_title">Introuvable sur le serveur</string>
     <string name="error_not_found">Cet élément n\'existe plus ou n\'est pas disponible sur ce serveur.</string>
     <string name="error_conflict_title">Action impossible pour ce podcast</string>
@@ -129,11 +127,6 @@
     <string name="greeting_day_plain">Bonjour</string>
     <string name="greeting_evening_plain">Bonsoir</string>
     <string name="home_resume">Reprendre</string>
-    <string name="home_new_episodes">Nouveaux épisodes</string>
-    <plurals name="new_episodes">
-        <item quantity="one">%1$s, %2$d nouveau</item>
-        <item quantity="other">%1$s, %2$d nouveaux</item>
-    </plurals>
 
     <!-- Épisodes et podcasts -->
     <string name="time_remaining">%1$s restantes</string>
@@ -471,7 +464,6 @@
     <string name="inbox_title">Boîte de réception</string>
     <string name="inbox_short">Triage</string>
     <string name="inbox_subtitle">Trier les nouveaux épisodes</string>
-    <string name="inbox_lead">Ajoute à la file les épisodes à écouter, ou ignore les autres sans polluer ton historique ni tes statistiques.</string>
     <string name="inbox_tab_to_triage">À trier</string>
     <string name="inbox_tab_dismissed">Ignorés</string>
     <string name="inbox_empty_to_triage">Tout est trié ! Aucun nouvel épisode en attente.</string>

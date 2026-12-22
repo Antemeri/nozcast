@@ -75,6 +75,15 @@ class PodcastEnhancementsTest {
     }
 
     @Test
+    fun pendingDeletionPrefersTheNumbersOfTheServerToItsSentence() {
+        val pending = PodcastViewModel.parsePendingDeletion(
+            PodcastSettings(keepLast = 5), "cette règle supprimerait des fichiers", wouldDeleteCount = 12, wouldDeleteBytes = 456789012L,
+        )
+        assertEquals(12, pending.count)
+        assertEquals(456789012L, pending.bytes)
+    }
+
+    @Test
     fun mergeSeasonsSortsDescendingAndIgnoresInvalidValues() {
         val cover = CoverStyle("Lp", Color.Black, Color.White)
         val eps = listOf(

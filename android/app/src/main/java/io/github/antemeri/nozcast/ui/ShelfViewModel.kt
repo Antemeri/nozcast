@@ -44,7 +44,7 @@ class ShelfViewModel(private val container: AppContainer) : ViewModel() {
         val durationMs = episode.durationSeconds * 1000L
         val positionMs = if (nextPlayed) durationMs else 0L
         act { server ->
-            container.progress.save(server, episode.id, positionMs, durationMs, nextPlayed)
+            container.progress.save(server, episode.id, positionMs, durationMs, nextPlayed, marked = true)
             if (nextPlayed) container.queue.remove(server, episode.id)
             if (!container.progress.tryPush()) SyncWorker.schedule(container.application)
         }
@@ -57,7 +57,7 @@ class ShelfViewModel(private val container: AppContainer) : ViewModel() {
         val durationMs = episode.durationSeconds * 1000L
         val positionMs = episode.positionSeconds * 1000L
         act { server ->
-            container.progress.save(server, episode.id, positionMs, durationMs, prevPlayed)
+            container.progress.save(server, episode.id, positionMs, durationMs, prevPlayed, marked = true)
             if (wasQueued) container.queue.add(server, episode.toCard())
             if (!container.progress.tryPush()) SyncWorker.schedule(container.application)
         }

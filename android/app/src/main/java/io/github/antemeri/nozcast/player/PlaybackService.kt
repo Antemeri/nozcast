@@ -51,7 +51,6 @@ import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.data.db.PodcastSpeed
 import io.github.antemeri.nozcast.data.db.QueueItem
 import io.github.antemeri.nozcast.data.repository.AudioFiles
-import io.github.antemeri.nozcast.data.repository.startPosition
 import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ServerConnection
@@ -92,10 +91,11 @@ class PlaybackService : MediaLibraryService() {
             player, container.mainScope, container.progress,
             onUnsent = { SyncWorker.schedule(appContext) },
             // Le serveur fait de même : un épisode écouté quitte la file.
-            onFinished = { server, id ->
-                container.queue.remove(server, id)
-                // Seulement la copie du téléphone : jamais rien sur le serveur. Si l'épisode est réécouté,
-                // LocalAudio ne trouve plus le fichier et lit le serveur.
+            onFinished = { server, id -> container.queue.remove(server, id) },
+            // Seulement la copie du téléphone : jamais rien sur le serveur. Pas avant que le lecteur ait quitté
+            // l'épisode, sinon ses dernières minutes manqueraient hors ligne. S'il est réécouté, LocalAudio ne
+            // trouve plus le fichier et lit le serveur.
+            onLeft = { server, id ->
                 if (container.appSettings.current().removeAfterListening) container.downloads.remove(server, id)
             },
             autoCompletePercent = { container.account.autoCompletePercent.value },
@@ -109,7 +109,10 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, SessionCallback())
             .setSessionActivity(openPlayerIntent())
             .setBitmapLoader(
-                CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(http).build())
+                // Les pochettes ont une adresse « content:// », voir CoverProvider.
+                CacheBitmapLoader(
+                    DataSourceBitmapLoader.Builder(this).setDataSourceFactory(DefaultDataSource.Factory(this, http)).build()
+                )
             )
             .setMediaButtonPreferences(skipButtons(settings))
             .build()
@@ -332,7 +335,7 @@ class PlaybackService : MediaLibraryService() {
         if (after >= player.mediaItemCount) return
         val next = player.getMediaItemAt(after)
         val local = positions.firstOrNull { it.server == next.server && it.episodeId.toString() == next.mediaId }
-        val start = if (local == null) next.startMs else startPosition(local, remote = null, fallbackMs = 0)
+        val start = nextStart(local, next.startMs, next.durationMs, next.skipIntroMs)
         val speed = speeds.firstOrNull { it.server == next.server && it.podcastId == next.podcastId }?.speed
             ?: defaultSpeed ?: next.speed
         if (start == next.startMs && speed == next.speed) return

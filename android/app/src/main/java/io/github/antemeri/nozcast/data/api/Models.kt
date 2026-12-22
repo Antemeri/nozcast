@@ -391,6 +391,8 @@ data class Progress(
     @SerialName("duration_seconds") val durationSeconds: Double,
     val played: Boolean,
     @SerialName("updated_at") val updatedAt: String,
+    /** Seulement à l'envoi. Un serveur plus ancien l'ignore. */
+    val marked: Boolean = false,
 )
 
 /** Abonné à ce podcast ? */

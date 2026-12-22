@@ -7,16 +7,22 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.AppContainer
@@ -52,6 +58,12 @@ data class Loadable<T>(
 fun CreationExtras.container(): AppContainer = (this[APPLICATION_KEY] as NozcastApplication).container
 
 /** Podcasts et épisodes en cours, partagés par l'accueil et la bibliothèque. */
+/** Laisse passer le premier changement tout de suite, puis au plus un par [pause] : le dernier n'est jamais perdu. */
+internal fun <T> Flow<T>.atMostEvery(pause: Duration): Flow<T> = conflate().transform {
+    emit(it)
+    delay(pause)
+}
+
 class CatalogViewModel(
     private val repository: PodcastRepository,
     private val queue: QueueRepository,
@@ -87,7 +99,7 @@ class CatalogViewModel(
                 }
             }
         }
-        viewModelScope.launch { repository.changes.collect { refresh(quiet = true) } }
+        viewModelScope.launch { repository.changes.atMostEvery(REFRESH_PAUSE).collect { refresh(quiet = true) } }
         viewModelScope.launch {
             network.available.collect { if (_state.value.error != null) refresh(animated = false) }
         }
@@ -162,6 +174,9 @@ class CatalogViewModel(
     }
 
     companion object {
+        /** Une relecture du catalogue coûte plusieurs requêtes : trier vingt épisodes n'en fait pas vingt. */
+        private val REFRESH_PAUSE = 3.seconds
+
         val Factory = viewModelFactory {
             initializer { container().run { CatalogViewModel(podcasts, queue, progress, connections, network, account, appSettings) } }
         }

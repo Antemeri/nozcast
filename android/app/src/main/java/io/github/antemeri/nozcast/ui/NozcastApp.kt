@@ -270,13 +270,15 @@ fun NozcastApp(
                 sayUndo(if (next) R.string.notice_episode_dismissed else R.string.notice_episode_restored) {
                     catalogViewModel.setDismissed(ep.id, !next)
                 }
+            } else {
+                say(R.string.inbox_action_failed)
             }
         }
     }
     val markOlderPlayed: (EpisodeUi) -> Unit = { ep ->
         catalogViewModel.markOlderPlayed(ep.podcastId, ep.id) { marked ->
             when {
-                marked == null -> Unit
+                marked == null -> say(R.string.inbox_action_failed)
                 marked == 0 -> say(R.string.notice_marked_older_none)
                 else -> notice(R.plurals.notice_marked_older, marked)
             }
@@ -402,8 +404,8 @@ fun NozcastApp(
                     say(R.string.playlist_created)
                 }
             },
-            onAddEpisodeToPlaylist = { playlistId, episodeId ->
-                playlistsViewModel.addEpisode(playlistId, episodeId)
+            onAddEpisodeToPlaylist = { playlistId, episodeId, onFailed ->
+                playlistsViewModel.addEpisode(playlistId, episodeId, onFailed)
             },
             onEnqueue = enqueue,
             onToggleQueue = toggleQueue,
@@ -663,7 +665,7 @@ private fun MainLayer(
     onChooseTriageTarget: (Long) -> Unit,
     onChooseInboxDays: (Int) -> Unit,
     onCreateTriagePlaylist: (String) -> Unit,
-    onAddEpisodeToPlaylist: (Long, Long) -> Unit,
+    onAddEpisodeToPlaylist: (playlistId: Long, episodeId: Long, onFailed: () -> Unit) -> Unit,
     onEnqueue: (EpisodeUi) -> Unit,
     onToggleQueue: (EpisodeUi) -> Unit,
     onToggleDownload: (EpisodeUi) -> Unit,
@@ -905,9 +907,9 @@ private fun MainLayer(
                             onPlay = onPlay,
                             onOpenEpisode = onOpenEpisode,
                             onKeep = { ep ->
-                                inbox.removeLocally(ep.id)
+                                val putBack = inbox.removeLocally(ep.id)
                                 if (targetPlaylist != null) {
-                                    onAddEpisodeToPlaylist(targetPlaylist.id, ep.id)
+                                    onAddEpisodeToPlaylist(targetPlaylist.id, ep.id, putBack)
                                 } else {
                                     onEnqueue(ep)
                                 }

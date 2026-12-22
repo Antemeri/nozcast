@@ -17,6 +17,7 @@ import io.github.antemeri.nozcast.data.LoadError
 import io.github.antemeri.nozcast.data.api.Folder
 import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
+import io.github.antemeri.nozcast.ui.components.title
 import io.github.antemeri.nozcast.ui.container
 import io.github.antemeri.nozcast.ui.model.EpisodeUi
 import io.github.antemeri.nozcast.ui.model.PodcastUi
@@ -60,8 +61,8 @@ class FoldersViewModel(private val repository: PodcastRepository) : ViewModel() 
                 repository.createFolder(trimmed)
             } ?: return@launch
             if (addPodcastId != null) {
-                loading(onError = {}) { repository.addPodcastToFolder(created.id, addPodcastId) }
-                _messages.tryEmit(R.string.folder_podcast_added)
+                loading(onError = { _messages.tryEmit(it.title) }) { repository.addPodcastToFolder(created.id, addPodcastId) }
+                    ?.let { _messages.tryEmit(R.string.folder_podcast_added) }
             } else {
                 _messages.tryEmit(R.string.folder_created)
             }
@@ -71,7 +72,7 @@ class FoldersViewModel(private val repository: PodcastRepository) : ViewModel() 
 
     fun togglePodcast(folderId: Long, podcastId: Long, currentlyIn: Boolean) {
         viewModelScope.launch {
-            val ok = loading(onError = {}) {
+            val ok = loading(onError = { _messages.tryEmit(it.title) }) {
                 if (currentlyIn) repository.removePodcastFromFolder(folderId, podcastId)
                 else repository.addPodcastToFolder(folderId, podcastId)
             } != null
@@ -168,7 +169,7 @@ class FolderDetailViewModel(
 
     fun addPodcast(podcastId: Long) {
         viewModelScope.launch {
-            if (loading(onError = {}) { repository.addPodcastToFolder(folderId, podcastId) } != null) {
+            if (loading(onError = { _messages.tryEmit(it.title) }) { repository.addPodcastToFolder(folderId, podcastId) } != null) {
                 _messages.tryEmit(R.string.folder_podcast_added)
                 load(refreshing = true)
             }
@@ -177,7 +178,7 @@ class FolderDetailViewModel(
 
     fun removePodcast(podcastId: Long) {
         viewModelScope.launch {
-            if (loading(onError = {}) { repository.removePodcastFromFolder(folderId, podcastId) } != null) {
+            if (loading(onError = { _messages.tryEmit(it.title) }) { repository.removePodcastFromFolder(folderId, podcastId) } != null) {
                 _messages.tryEmit(R.string.folder_podcast_removed)
                 load(refreshing = true)
             }
@@ -198,7 +199,7 @@ class FolderDetailViewModel(
 
     fun delete(onDeleted: () -> Unit) {
         viewModelScope.launch {
-            if (loading(onError = {}) { repository.deleteFolder(folderId) } != null) {
+            if (loading(onError = { _messages.tryEmit(it.title) }) { repository.deleteFolder(folderId) } != null) {
                 _messages.tryEmit(R.string.folder_deleted)
                 onDeleted()
             }

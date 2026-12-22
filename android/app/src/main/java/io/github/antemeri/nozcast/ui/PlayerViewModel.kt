@@ -211,13 +211,12 @@ class PlayerViewModel(private val context: Application, private val container: A
 
     fun seekTo(positionMs: Long) {
         val duration = (state.value ?: return).episode.durationSeconds * 1000L
-        val target = positionMs.coerceIn(0, duration.coerceAtLeast(0))
         command { player ->
             if (player.currentMediaItem == null) {
                 load(player, suggestion.value ?: return@command)
                 player.prepare()
             }
-            player.seekTo(target)
+            player.seekTo(seekTarget(positionMs, if (duration > 0) duration else player.duration))
         }
     }
 
@@ -358,3 +357,7 @@ class PlayerViewModel(private val context: Application, private val container: A
         }
     }
 }
+
+/** Reste dans l'épisode. Sans durée connue (0 ou moins), seul le début fait limite. */
+internal fun seekTarget(positionMs: Long, durationMs: Long): Long =
+    if (durationMs > 0) positionMs.coerceIn(0, durationMs) else positionMs.coerceAtLeast(0)

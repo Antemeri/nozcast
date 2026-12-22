@@ -78,6 +78,14 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // Les messages du système (« Connection refused ») doivent être les mêmes sur un PC en français.
+        unitTests.all { it.environment("LC_ALL", "C.UTF-8") }
+    }
+    lint {
+        // La recherche vocale (« lance X sur Nozcast ») n'existe pas : l'annoncer à Android serait mentir.
+        disable += "MissingIntentFilterForMediaSearch"
+    }
     // Exigé par F-Droid et IzzyOnDroid : retire le bloc de métadonnées chiffré destiné au Play Store.
     dependenciesInfo {
         includeInApk = false

@@ -22,10 +22,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,6 +90,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -154,143 +157,196 @@ fun PlayerScreen(
     val scroll = rememberScrollState()
     var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
+    val topBar = @Composable { TopBar(timerSeconds, timerAuto, onCollapse, onOpenTimer, onOpenMenu) }
+    val details = @Composable {
+        Column {
+            EpisodeTitle(episode, onOpenEpisode, Modifier.padding(top = 22.dp))
+            if (chapters.isNotEmpty() && onOpenChapters != null) {
+                CurrentChapterBanner(
+                    chapters = chapters,
+                    positionMs = positionMs,
+                    color = tint.deepTint(),
+                    onOpenChapters = onOpenChapters,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            Progress(state, chapters, positionMs, onSeek)
+            Controls(
+                state = state,
+                timerActive = timerSeconds != null,
+                onTogglePlaying = onTogglePlaying,
+                onSkip = onSkip,
+                onOpenSpeed = onOpenSpeed,
+                onOpenTimer = onOpenTimer,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            StatusRow(state, onPhone, onOpenQueue, onShare, onAddBookmark, Modifier.padding(top = 2.dp))
+            UpNext(state.upNext, tint.deepTint(), onPlay, onOpenQueue, Modifier.padding(top = 4.dp))
+        }
+    }
+
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { rootCoords = it },
         ) {
-            // Défile seulement si tout ne tient pas : petit écran ou grande police.
-            Column(
-                Modifier
-                    .verticalScroll(scroll)
-                    .organicBackground(OrganicBlob.Player, tint)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                // Poignée discrète indiquant qu'on peut tirer le lecteur vers le bas.
-                Box(
+            val background = Modifier
+                .organicBackground(OrganicBlob.Player, tint)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+            if (maxWidth >= 560.dp && maxHeight < 480.dp) {
+                // Téléphone couché : au-dessus, la pochette pousserait les commandes hors de l'écran.
+                Row(
                     Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(top = 2.dp, bottom = 6.dp)
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(NozcastColors.Text.copy(alpha = 0.22f)),
-                )
-                TopBar(timerSeconds, timerAuto, onCollapse, onOpenTimer, onOpenMenu)
-                // Pochette vivante façon Apple Music : en lecture 100 % nette & lumineuse avec relief ;
-                // en pause, repliée à 88 % avec une désaturation légère et reposée.
-                val coverScale by animateFloatAsState(
-                    targetValue = if (state.playing) 1f else 0.88f,
-                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
-                    label = "livingCoverScale",
-                )
-                val coverElevation by animateDpAsState(
-                    targetValue = if (state.playing) 24.dp else 4.dp,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
-                    label = "livingCoverElevation",
-                )
-                val coverSaturation by animateFloatAsState(
-                    targetValue = if (state.playing) 1f else 0.72f,
-                    animationSpec = tween(durationMillis = 300),
-                    label = "livingCoverSaturation",
-                )
-                val coverDimAlpha by animateFloatAsState(
-                    targetValue = if (state.playing) 0f else 0.06f,
-                    animationSpec = tween(durationMillis = 300),
-                    label = "livingCoverDim",
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(start = 10.dp, top = 16.dp, end = 10.dp)
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(330f / 310f)
-                        .onGloballyPositioned { coverCoords ->
-                            val root = rootCoords
-                            if (onCoverPositioned != null && root != null && root.isAttached && coverCoords.isAttached) {
-                                val box = root.localBoundingBoxOf(coverCoords, clipBounds = false)
-                                if (box.width > 100f && box.top >= 0f) {
-                                    onCoverPositioned(box)
-                                }
-                            }
-                        },
+                        .fillMaxSize()
+                        .then(background)
+                        .displayCutoutPadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = coverScale
-                                scaleY = coverScale
-                                alpha = if (hideCover) 0f else 1f
-                            }
-                            .shadow(
-                                elevation = if (hideCover) 0.dp else coverElevation,
-                                shape = MaterialTheme.shapes.extraLarge,
-                                clip = false,
-                                ambientColor = tint,
-                                spotColor = tint,
-                            )
-                            .clip(MaterialTheme.shapes.extraLarge),
-                    ) {
-                        CoverArt(
-                            episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
-                            Modifier
-                                .fillMaxSize()
-                                .drawWithContent {
-                                    if (coverSaturation < 0.99f) {
-                                        val paint = Paint().apply {
-                                            colorFilter = ColorFilter.colorMatrix(
-                                                ColorMatrix().apply { setToSaturation(coverSaturation) }
-                                            )
-                                        }
-                                        drawIntoCanvas { canvas ->
-                                            canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
-                                            drawContent()
-                                            canvas.restore()
-                                        }
-                                    } else {
-                                        drawContent()
-                                    }
-                                    if (coverDimAlpha > 0.005f) {
-                                        drawRect(Color.Black.copy(alpha = coverDimAlpha))
-                                    }
-                                },
-                            tagAlignment = Alignment.BottomStart,
-                            tagPadding = PaddingValues(start = 26.dp, bottom = 20.dp),
-                            blobs = CoverBlobs.Two,
-                            title = episode.podcastTitle,
-                            large = true,
-                        )
+                    LivingCover(
+                        state, tint, hideCover, { rootCoords }, onCoverPositioned,
+                        Modifier.widthIn(max = this@BoxWithConstraints.maxWidth * 0.4f),
+                    )
+                    Column(Modifier.weight(1f).verticalScroll(scroll)) {
+                        topBar()
+                        details()
                     }
                 }
-                EpisodeTitle(episode, onOpenEpisode, Modifier.padding(top = 22.dp))
-                if (chapters.isNotEmpty() && onOpenChapters != null) {
-                    CurrentChapterBanner(
-                        chapters = chapters,
-                        positionMs = positionMs,
-                        color = tint.deepTint(),
-                        onOpenChapters = onOpenChapters,
-                        modifier = Modifier.padding(top = 10.dp),
+            } else {
+                // Défile seulement si tout ne tient pas : petit écran ou grande police.
+                Column(
+                    Modifier
+                        .verticalScroll(scroll)
+                        .then(background)
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                ) {
+                    // Poignée discrète indiquant qu'on peut tirer le lecteur vers le bas.
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(top = 2.dp, bottom = 6.dp)
+                            .width(38.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(NozcastColors.Text.copy(alpha = 0.22f)),
                     )
+                    topBar()
+                    LivingCover(
+                        state, tint, hideCover, { rootCoords }, onCoverPositioned,
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(start = 10.dp, top = 16.dp, end = 10.dp)
+                            .widthIn(max = coverMaxWidth(this@BoxWithConstraints.maxHeight))
+                            .fillMaxWidth(),
+                    )
+                    details()
                 }
-                Progress(state, chapters, positionMs, onSeek)
-                Controls(
-                    state = state,
-                    timerActive = timerSeconds != null,
-                    onTogglePlaying = onTogglePlaying,
-                    onSkip = onSkip,
-                    onOpenSpeed = onOpenSpeed,
-                    onOpenTimer = onOpenTimer,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                StatusRow(state, onPhone, onOpenQueue, onShare, onAddBookmark, Modifier.padding(top = 2.dp))
-                UpNext(state.upNext, tint.deepTint(), onPlay, onOpenQueue, Modifier.padding(top = 4.dp))
             }
             StatusBarScrim(visible = scroll.canScrollBackward)
+        }
+    }
+}
+
+/** Largeur au-delà de laquelle la pochette pousserait le bouton de lecture hors d'une petite fenêtre. */
+internal fun coverMaxWidth(windowHeight: Dp): Dp =
+    ((windowHeight - ROOM_FOR_CONTROLS) * (330f / 310f)).coerceIn(80.dp, 420.dp)
+
+/** Hauteur de tout ce qui entoure la pochette, de la barre d'état au bouton de lecture. */
+private val ROOM_FOR_CONTROLS = 430.dp
+
+@Composable
+private fun LivingCover(
+    state: PlayerUiState,
+    tint: Color,
+    hideCover: Boolean,
+    root: () -> LayoutCoordinates?,
+    onCoverPositioned: ((Rect) -> Unit)?,
+    modifier: Modifier,
+) {
+    // Pochette vivante façon Apple Music : en lecture 100 % nette & lumineuse avec relief ;
+    // en pause, repliée à 88 % avec une désaturation légère et reposée.
+    val coverScale by animateFloatAsState(
+        targetValue = if (state.playing) 1f else 0.88f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
+        label = "livingCoverScale",
+    )
+    val coverElevation by animateDpAsState(
+        targetValue = if (state.playing) 24.dp else 4.dp,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 360f),
+        label = "livingCoverElevation",
+    )
+    val coverSaturation by animateFloatAsState(
+        targetValue = if (state.playing) 1f else 0.72f,
+        animationSpec = tween(durationMillis = 300),
+        label = "livingCoverSaturation",
+    )
+    val coverDimAlpha by animateFloatAsState(
+        targetValue = if (state.playing) 0f else 0.06f,
+        animationSpec = tween(durationMillis = 300),
+        label = "livingCoverDim",
+    )
+    Box(
+        modifier
+            .aspectRatio(330f / 310f)
+            .onGloballyPositioned { coverCoords ->
+                val screen = root()
+                if (onCoverPositioned != null && screen != null && screen.isAttached && coverCoords.isAttached) {
+                    val box = screen.localBoundingBoxOf(coverCoords, clipBounds = false)
+                    if (box.width > 100f && box.top >= 0f) {
+                        onCoverPositioned(box)
+                    }
+                }
+            },
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = coverScale
+                    scaleY = coverScale
+                    alpha = if (hideCover) 0f else 1f
+                }
+                .shadow(
+                    elevation = if (hideCover) 0.dp else coverElevation,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    clip = false,
+                    ambientColor = tint,
+                    spotColor = tint,
+                )
+                .clip(MaterialTheme.shapes.extraLarge),
+        ) {
+            CoverArt(
+                state.episode.cover, MaterialTheme.shapes.extraLarge, tagSize = 112.dp,
+                Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        if (coverSaturation < 0.99f) {
+                            val paint = Paint().apply {
+                                colorFilter = ColorFilter.colorMatrix(
+                                    ColorMatrix().apply { setToSaturation(coverSaturation) }
+                                )
+                            }
+                            drawIntoCanvas { canvas ->
+                                canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
+                                drawContent()
+                                canvas.restore()
+                            }
+                        } else {
+                            drawContent()
+                        }
+                        if (coverDimAlpha > 0.005f) {
+                            drawRect(Color.Black.copy(alpha = coverDimAlpha))
+                        }
+                    },
+                tagAlignment = Alignment.BottomStart,
+                tagPadding = PaddingValues(start = 26.dp, bottom = 20.dp),
+                blobs = CoverBlobs.Two,
+                title = state.episode.podcastTitle,
+                large = true,
+            )
         }
     }
 }
@@ -438,7 +494,8 @@ private fun Progress(
                 onScrubbingChange = { scrubbing = it },
                 onSeek = { target = it },
                 onSeekFinished = {
-                    target?.let { onSeek((it * duration * 1000).toLong()) }
+                    // Sans durée connue, la barre ne désigne aucun moment de l'épisode.
+                    target?.takeIf { duration > 0 }?.let { onSeek((it * duration * 1000).toLong()) }
                     target = null
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 },

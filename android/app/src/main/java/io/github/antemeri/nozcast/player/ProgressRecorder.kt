@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.data.repository.AccountRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.startPosition
@@ -21,7 +22,8 @@ import io.github.antemeri.nozcast.data.repository.startPosition
  * serveur, et tout de suite après une pause, un saut, un changement d'épisode ou la fin.
  *
  * @param onUnsent appelé quand une position n'a pas pu partir à l'arrêt de la lecture.
- * @param onFinished appelé quand un épisode a été écouté jusqu'au bout.
+ * @param onFinished appelé quand un épisode compte comme écouté. Il peut rester une minute ou deux à entendre.
+ * @param onLeft appelé quand un épisode écouté n'est plus lu.
  */
 @OptIn(UnstableApi::class)
 class ProgressRecorder(
@@ -30,6 +32,7 @@ class ProgressRecorder(
     private val progress: ProgressRepository,
     private val onUnsent: () -> Unit,
     private val onFinished: suspend (server: String, episodeId: Long) -> Unit,
+    private val onLeft: suspend (server: String, episodeId: Long) -> Unit,
     private val autoCompletePercent: () -> Int = { AccountRepository.DEFAULT_AUTO_COMPLETE },
 ) : Player.Listener {
     private var ticking: Job? = null
@@ -37,14 +40,16 @@ class ProgressRecorder(
     /** Épisode réellement écouté. Un épisode seulement affiché ne doit rien enregistrer. */
     private var heard: String? = null
 
-    /** Épisode écouté jusqu'au bout, encore affiché par le lecteur. */
-    private var finished: String? = null
+    private val end = EpisodeEnd()
+
+    /** Épisode écouté que le lecteur tient encore. */
+    private var leaving: MediaItem? = null
 
     /** Moment du dernier appui sur lecture. */
     private var resumedAt = 0L
 
-    /** Saut demandé par [follow] : ce n'est pas une écoute, il ne doit pas être enregistré. */
-    private var following = false
+    /** Saut fait par cette classe : ce n'est pas un choix de l'utilisateur, il ne doit pas être enregistré. */
+    private var jumping = false
 
     /**
      * Suit l'écoute faite ailleurs, dans l'interface web par exemple : un lecteur resté en pause
@@ -58,15 +63,20 @@ class ProgressRecorder(
         if (player.playWhenReady && !justResumed) return@collect
         val position = startPosition(row, remote = null, fallbackMs = 0)
         if (abs(position - player.currentPosition) < 2_000) return@collect
-        following = true
-        player.seekTo(position)
-        following = false
+        jump(position)
+    }
+
+    private fun jump(positionMs: Long) {
+        jumping = true
+        player.seekTo(positionMs)
+        jumping = false
     }
 
     /** Arrête la boucle d'enregistrement périodique quand le service se ferme. */
     fun stop() {
         ticking?.cancel()
         ticking = null
+        leave()
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -74,12 +84,12 @@ class ProgressRecorder(
         val item = player.currentMediaItem ?: return
         if (isPlaying) {
             heard = item.mediaId
-            finished = null
+            end.resumed()
             ticking = scope.launch {
                 var ticks = 0
                 while (true) {
                     delay(SAVE_EVERY)
-                    save()
+                    save(maySkip = true)
                     // Dans une coroutine à part : un serveur lent ne doit pas retarder les notes locales.
                     if (++ticks % SAVES_PER_PUSH == 0) scope.launch { progress.tryPush() }
                 }
@@ -105,11 +115,23 @@ class ProgressRecorder(
 
     private fun finishCurrent() {
         val item = player.currentMediaItem ?: return
-        if (item.mediaId == heard) finish(item, player.currentPosition, duration(item))
+        if (item.mediaId != heard) return
+        finish(item, player.currentPosition, duration(item))
+        leave()
+    }
+
+    /** L'épisode écouté n'est plus lu. */
+    private fun leave() {
+        val item = leaving ?: return
+        leaving = null
+        val server = item.server ?: return
+        val id = item.mediaId.toLongOrNull() ?: return
+        scope.launch { onLeft(server, id) }
     }
 
     private fun finish(item: MediaItem, positionMs: Long, durationMs: Long) {
-        finished = item.mediaId
+        end.reached(item.mediaId)
+        leaving = item
         save(item, positionMs, durationMs, played = true)
         val server = item.server ?: return
         val id = item.mediaId.toLongOrNull() ?: return
@@ -124,47 +146,50 @@ class ProgressRecorder(
         newPosition: Player.PositionInfo,
         reason: Int,
     ) {
-        if (following) return
+        if (jumping) return
         val old = oldPosition.mediaItem
         val new = newPosition.mediaItem
         if (old != null && old.mediaId != new?.mediaId) {
-            if (old.mediaId != heard) return
+            if (old.mediaId != heard) return leave()
             if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                 // La file enchaîne : le son continue, sur un autre épisode.
                 finish(old, oldPosition.positionMs, oldPosition.positionMs)
                 heard = new?.mediaId
+            } else if (old.mediaId == end.played) {
+                // Écouté, puis quitté dans ses dernières minutes : il reste écouté.
+                heard = null
+                push()
             } else {
                 heard = null
                 save(old, oldPosition.positionMs, old.durationMs, played = false)
                 push()
             }
+            leave()
         } else if (new != null && reason == Player.DISCONTINUITY_REASON_SEEK) {
             heard = new.mediaId
-            finished = null
+            end.restarted()
+            leaving = null
             save(new, newPosition.positionMs, duration(new), played = false)
             if (!player.isPlaying) push()
         }
     }
 
-    private fun save() {
+    /** @param maySkip faux quand l'utilisateur vient de mettre en pause : ce n'est pas le moment de sauter la fin. */
+    private fun save(maySkip: Boolean = false) {
         val item = player.currentMediaItem ?: return
         val pos = player.currentPosition
         val dur = duration(item)
-        if (item.mediaId != finished && shouldSkipOutro(pos, dur, item.skipIntroMs, item.skipOutroMs)) {
-            finish(item, dur, dur)
-            if (player.hasNextMediaItem()) {
-                player.seekToNextMediaItem()
-            } else {
-                player.pause()
-                player.seekTo(dur)
+        val outro = if (maySkip) item.skipOutroMs else 0
+        when (end.at(item.mediaId, pos, dur, item.skipIntroMs, outro, autoCompletePercent())) {
+            EpisodeEnd.Step.Listening -> save(item, pos, dur, played = item.mediaId == end.played)
+            EpisodeEnd.Step.Played -> finish(item, pos, dur)
+            EpisodeEnd.Step.SkipOutro -> {
+                finish(item, dur, dur)
+                // Au bout du même épisode, et non au suivant : le lecteur finit comme d'habitude, avec le minuteur
+                // « fin de l'épisode », la reprise du suivant là où il en était et l'arrêt s'il n'y en a pas.
+                jump(dur)
             }
-            return
         }
-        if (item.mediaId != finished && AccountRepository.shouldAutoComplete(pos, dur, autoCompletePercent())) {
-            finish(item, pos, dur)
-            return
-        }
-        save(item, pos, dur, played = item.mediaId == finished)
     }
 
     private fun save(item: MediaItem, positionMs: Long, durationMs: Long, played: Boolean) {
@@ -194,6 +219,11 @@ internal fun applyIntroSkip(startMs: Long, durationMs: Long, skipIntroMs: Long):
     if (durationMs > 0L && skipIntroMs >= durationMs - 5_000L) return startMs
     return skipIntroMs
 }
+
+/** Départ de l'épisode suivant, préparé d'avance, quand sa position est relue : un début saute encore l'intro. */
+internal fun nextStart(local: LocalProgress?, preparedMs: Long, durationMs: Long, skipIntroMs: Long): Long =
+    if (local == null) preparedMs
+    else applyIntroSkip(startPosition(local, remote = null, fallbackMs = 0), durationMs, skipIntroMs)
 
 /** Vrai quand la lecture atteint la zone de fin à sauter (skip outro) pour ce podcast. */
 internal fun shouldSkipOutro(positionMs: Long, durationMs: Long, skipIntroMs: Long, skipOutroMs: Long): Boolean {

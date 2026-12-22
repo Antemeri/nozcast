@@ -1,5 +1,6 @@
 package io.github.antemeri.nozcast.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -23,6 +24,8 @@ enum class LoadError {
     /** Aucun chemin vers cette adresse : pare-feu, mauvais réseau, IP fausse. */
     NoRoute,
     Timeout, Insecure, Certificate, NotNozcast, Server, BadFeed,
+    /** Le serveur n'accepte pas la demande telle qu'elle est faite (HTTP 400). */
+    BadRequest,
     /** Le jeton est bon, mais ce compte n'a pas le droit : la route est réservée aux administrateurs. */
     Forbidden,
     /** Ressource introuvable (HTTP 404). */
@@ -38,8 +41,16 @@ data class LoadFailure(val error: LoadError, val detail: String? = null)
 
 class NotConfiguredException : Exception("Aucun serveur enregistré")
 
+/** Le serveur refuse l'adresse du flux qu'on lui donne. */
+class BadFeedException(val refusal: HttpException) : Exception(refusal)
+
+/** Un refus de l'API : `{"error":"..."}`, avec ce qu'une règle `keep_last` supprimerait. */
 @Serializable
-private data class ApiErrorBody(val error: String = "")
+internal data class ApiErrorBody(
+    val error: String = "",
+    @SerialName("would_delete_count") val wouldDeleteCount: Int? = null,
+    @SerialName("would_delete_bytes") val wouldDeleteBytes: Long? = null,
+)
 
 private val ErrorJson = Json { ignoreUnknownKeys = true }
 
@@ -53,6 +64,9 @@ suspend fun <T> loadingDetailed(onError: (LoadFailure) -> Unit, block: suspend (
 } catch (e: NotConfiguredException) {
     onError(LoadFailure(LoadError.NotConfigured))
     null
+} catch (e: BadFeedException) {
+    onError(e.refusal.toFailure().copy(error = LoadError.BadFeed))
+    null
 } catch (e: HttpException) {
     onError(e.toFailure())
     null
@@ -65,20 +79,21 @@ suspend fun <T> loadingDetailed(onError: (LoadFailure) -> Unit, block: suspend (
     null
 }
 
-/** Lit le texte d'erreur JSON `{"error":"..."}` renvoyé par l'API, ou null si absent/illisible. */
-internal fun HttpException.serverErrorMessage(): String? = runCatching {
+/** Lit l'erreur JSON renvoyée par l'API, ou null si elle est absente ou illisible. Ne se lit qu'une fois. */
+internal fun HttpException.serverError(): ApiErrorBody? = runCatching {
     val body = response()?.errorBody()?.string().orEmpty()
-    if (body.isBlank()) null else ErrorJson.decodeFromString<ApiErrorBody>(body).error.trim().takeIf { it.isNotEmpty() }
+    if (body.isBlank()) null else ErrorJson.decodeFromString<ApiErrorBody>(body)
 }.getOrNull()
 
 internal fun HttpException.toFailure(): LoadFailure {
-    val serverText = serverErrorMessage()
+    val serverText = serverError()?.error?.trim()?.takeIf { it.isNotEmpty() }
     val error = when (code()) {
         401 -> LoadError.Unauthorized
         403 -> LoadError.Forbidden
         404 -> if (serverText != null) LoadError.NotFound else LoadError.NotNozcast
         409 -> LoadError.Conflict
-        400, 422 -> LoadError.BadFeed // adresse de flux invalide, ou flux illisible
+        400 -> LoadError.BadRequest
+        422 -> LoadError.BadFeed
         in 500..599 -> LoadError.Server
         else -> LoadError.NotNozcast
     }
