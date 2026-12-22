@@ -83,7 +83,7 @@ If you set `NOZCAST_NOTIFY_URL`, the server also sends a sentence (in English) a
 ## The Android app, outside its own screens
 
 - **Shortcuts:** a long press on the icon offers *Resume listening*, *Queue*, *Inbox* and *Search*.
-- **Quick settings tile:** it plays and pauses without opening the app, and shows the title. Add it with the pencil of the quick settings; a long press on it opens the app. When the app is closed and the phone is locked, Android asks to unlock it before the sound starts; a pause works right away.
+- **Quick settings tile:** it plays and pauses without opening the app, and shows the title (from Android 10). Add it with the pencil of the quick settings; a long press on it opens the app. When the app is closed and the phone is locked, Android asks to unlock it before the sound starts; a pause works right away.
 - **Sharing a page to Nozcast:** from a browser or another app, share the page of a podcast on Apple Podcasts, its website or its feed. *Search* opens with the address, and the podcast is added when you press *Add*, never before. A member, who cannot add podcasts, can send the address to an administrator instead. A text without an address is searched.
 - **Voice**, on the phone and in Android Auto: the name of a podcast plays its episode in progress, or else its newest one not played yet; the title of an episode plays this episode. Without a name, the last episode resumes. When nothing has that name, nothing plays: another episode would be worse. The server answers first, then what the phone knows, its own copies before the rest.
 

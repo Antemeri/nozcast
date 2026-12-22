@@ -156,6 +156,7 @@ The server and the Android app are versioned independently in this repository (`
 
 #### Fixed
 - **A place chosen right after the app is opened is no longer lost:** the progress bar, the chapters and the buttons that skip had no effect until the episode had been played.
+- **Adding a podcast says what really happens:** the server lists the episodes already out, and downloads the next ones as they come. The app said that it downloaded the latest ones.
 - **The tiles of the Library have icons:** they had the initials of French words in every language, such as *Tr* (*triage*) for the inbox.
 - **A long value no longer cuts the words of its name** in the settings, on a narrow screen or with a large font: it goes below.
 
