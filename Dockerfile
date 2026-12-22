@@ -1,6 +1,6 @@
 # Stage 1: build. The binary is static (no CGO), so it is compiled for the target platform
 # (amd64, arm64) on the platform of the builder: no emulation, even for a multi-platform image.
-FROM --platform=$BUILDPLATFORM golang:1.27.5 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
