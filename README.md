@@ -28,7 +28,7 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 - **Subscribe and download.** Add a podcast by its RSS address, by its page on Apple Podcasts or by its website, or import/export an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
 - **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted unless you turn on a per-podcast "keep the N most recent" rule, which is off by default and asks for confirmation.
 - **Web player.** Stream or play your downloads, with resume, a queue and playlists that you put in order by dragging, sleep timer, speed & intro/outro skip per podcast, configurable auto-completion, listening history, inbox triage, personal folders, searchable timestamped bookmarks (with Markdown export), clickable description timestamps, chapters (Podcasting 2.0 and embedded MP3/MP4) and transcripts.
-- **Android app.** Chronological episode feed, Tinder-style inbox triage, personal folders, favourite podcasts, listening history, timestamped bookmarks (with Obsidian Markdown export), toggleable library modules, synced progress & queue, speed, shorter silences and boosted voices per podcast, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, home screen widget, Android Auto and QR code login.
+- **Android app.** Chronological episode feed, Tinder-style inbox triage, personal folders, favourite podcasts, listening history, timestamped bookmarks (with Obsidian Markdown export), toggleable library modules, synced progress & queue, speed, shorter silences and boosted voices per podcast, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, home screen widget, quick settings tile, shortcuts on the icon, adding a podcast by sharing its page, Android Auto with voice and search, and QR code login.
 - **Multi-account.** Each person has their own progress, favorites, folders, inbox triage, bookmarks, queue, playlists and listening statistics, with admin and member roles.
 - **Discover & full-text search.** SQLite FTS5 search across titles, descriptions and transcripts; search Apple Podcasts, fyyd and optionally Podcast Index; browse charts and preview a podcast before subscribing.
 - **Feed alerts & system health.** A warning, optional notification when a feed stops answering, and an admin system health / activity view.
@@ -139,7 +139,7 @@ The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It ta
     <td width="25%"><img src="docs/screenshots/android-home.png" alt="Android home screen with favourites, continue listening and latest episodes feed"></td>
     <td width="25%"><img src="docs/screenshots/android-player.png" alt="Android full-screen player with chapters, progress bar, bookmarks and queue"></td>
     <td width="25%"><img src="docs/screenshots/android-podcast.png" alt="Android podcast page with favourite star, filters and episode groups"></td>
-    <td width="25%"><img src="docs/screenshots/android-episode.png" alt="Android episode page with chapters, timestamped bookmarks and show notes"></td>
+    <td width="25%"><img src="docs/screenshots/android-episode.png" alt="Android episode page with the place to resume at, chapters, timestamped bookmarks and description"></td>
   </tr>
 </table>
 

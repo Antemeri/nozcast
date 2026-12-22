@@ -138,6 +138,11 @@ The server and the Android app are versioned independently in this repository (`
 ### [Unreleased]
 
 #### Added
+- **Shortcuts on the icon:** a long press resumes the last episode, or opens the queue, the inbox or the search.
+- **A quick settings tile** that plays and pauses without opening the app, with the title of the episode.
+- **Share a page to Nozcast** to add its podcast: a page of Apple Podcasts, the website of the podcast or its feed. Nothing is added before you press *Add*. The pages need server 0.14.0; an older server only takes feeds.
+- **Voice, on the phone and in the car:** "Play The Lighthouse Hour" plays the episode in progress of this podcast, or else its newest one not played yet; the title of an episode plays this episode. When nothing has that name, nothing plays, rather than something else.
+- **Search in Android Auto**, among your podcasts and their episodes. Without the server, among those the phone knows.
 - **Shorter silences and boosted voices**, only for the podcasts you choose, in the panel of their speed. The cut is gentle: it leaves breaths alone and spares the words of a quieter speaker. The voices are processed by the app itself: the same result on the speaker, over Bluetooth and in the car.
 - **A small step back when you resume:** 5 seconds after a pause of 5 minutes, 10 after an hour, 20 after a day. Never into a skipped intro, never away from a place you have just chosen, and it can be switched off in *Settings → Playback*.
 
@@ -147,6 +152,7 @@ The server and the Android app are versioned independently in this repository (`
 - **The bottom bar blurs what passes behind it**, so that its labels no longer mix with the lists. Up to Android 12, it is darker instead.
 
 #### Fixed
+- **A place chosen right after the app is opened is no longer lost:** the progress bar, the chapters and the buttons that skip had no effect until the episode had been played.
 - **The tiles of the Library have icons:** they had the initials of French words in every language, such as *Tr* (*triage*) for the inbox.
 - **A long value no longer cuts the words of its name** in the settings, on a narrow screen or with a large font: it goes below.
 

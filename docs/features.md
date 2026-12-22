@@ -80,6 +80,13 @@ Keeping a copy also means knowing when the source stops. When the feed of a podc
 
 If you set `NOZCAST_NOTIFY_URL`, the server also sends a sentence (in English) as a `POST` (plain text) to that address, once per outage: it is the format of [ntfy](https://ntfy.sh), but any address that receives the text will do. The address is a secret (a public ntfy topic can be guessed): it goes neither in the logs nor in the error messages, and stays in `deploy/.env`. If sending fails, it is retried a little later. A successful check resets everything, and a new outage is announced again.
 
+## The Android app, outside its own screens
+
+- **Shortcuts:** a long press on the icon offers *Resume listening*, *Queue*, *Inbox* and *Search*.
+- **Quick settings tile:** it plays and pauses without opening the app, and shows the title. Add it with the pencil of the quick settings; a long press on it opens the app.
+- **Sharing a page to Nozcast:** from a browser or another app, share the page of a podcast on Apple Podcasts, its website or its feed. *Search* opens with the address, and the podcast is added when you press *Add*, never before. A member, who cannot add podcasts, can send the address to an administrator instead. A text without an address is searched.
+- **Voice**, on the phone and in Android Auto: the name of a podcast plays its episode in progress, or else its newest one not played yet; the title of an episode plays this episode. Without a name, the last episode resumes. When nothing has that name, nothing plays: another episode would be worse. The server answers first, then what the phone knows, its own copies before the rest.
+
 ## Starting in development
 
 ```bash

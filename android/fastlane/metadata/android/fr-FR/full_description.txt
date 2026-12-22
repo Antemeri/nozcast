@@ -4,5 +4,6 @@ Nozcast est le compagnon Android de ton serveur de podcasts auto-hébergé Nozca
 - Minuteur de sommeil automatique par plage horaire, fondu doux, secousse pour prolonger et retour de 30 s à la reprise
 - Téléchargements hors ligne, file d'attente partagée et playlists
 - Chapitres (Podcasting 2.0 et embarqués), transcriptions et horodatages cliquables
-- Android Auto et widget écran d'accueil
+- Android Auto avec la voix et la recherche, widget, tuile des réglages rapides et raccourcis de l'icône
+- Ajout d'un podcast en partageant sa page ou son site vers l'appli
 - Zéro pistage, zéro publicité, aucun service Google requis
