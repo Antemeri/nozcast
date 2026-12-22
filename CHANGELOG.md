@@ -130,6 +130,15 @@ The server and the Android app are versioned independently in this repository (`
 
 ### [Unreleased]
 
+#### Added
+- **Shorter silences and boosted voices**, only for the podcasts you choose, in the panel of their speed. The cut is gentle: it leaves breaths alone and spares the words of a quieter speaker. The voices are processed by the app itself: the same result on the speaker, over Bluetooth and in the car.
+- **A small step back when you resume:** 5 seconds after a pause of 5 minutes, 10 after an hour, 20 after a day. Never into a skipped intro, never away from a place you have just chosen, and it can be switched off in *Settings → Playback*.
+
+#### Changed
+- **The Library opens on your podcasts:** the shortcuts are a small grid instead of a column of rows.
+- **The settings start with the playback.** The server comes first only when it needs you: none yet, out of reach, or with a problem.
+- **The bottom bar blurs what passes behind it**, so that its labels no longer mix with the lists. Up to Android 12, it is darker instead.
+
 #### Fixed
 - **The tiles of the Library have icons:** they had the initials of French words in every language, such as *Tr* (*triage*) for the inbox.
 - **A long value no longer cuts the words of its name** in the settings, on a narrow screen or with a large font: it goes below.
