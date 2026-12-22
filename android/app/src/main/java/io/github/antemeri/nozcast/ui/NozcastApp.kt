@@ -42,8 +42,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.withStarted
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -826,11 +828,16 @@ private fun MainLayer(
                     val search = viewModel<SearchViewModel>(factory = SearchViewModel.Factory)
                     val state by search.state.collectAsStateWithLifecycle()
                     LaunchedEffect(search) { search.messages.collect { onSay(it) } }
+                    val here = LocalLifecycleOwner.current.lifecycle
+                    var readyToType by remember { mutableStateOf(false) }
                     LaunchedEffect(searchFor) {
-                        // Vide, il n'y a rien à chercher : c'est le champ qui le prend, voir SearchScreen.
-                        if (searchFor.isNullOrEmpty()) return@LaunchedEffect
-                        search.type(searchFor)
-                        onSearchTaken()
+                        val text = searchFor ?: return@LaunchedEffect
+                        // Rouvert alors qu'il était à l'écran, l'onglet existe deux fois le temps de l'animation : l'ancien,
+                        // déjà arrêté, ne prend rien.
+                        here.withStarted {
+                            if (text.isEmpty()) readyToType = true else search.type(text)
+                            onSearchTaken()
+                        }
                     }
                     val context = LocalContext.current
                     SearchScreen(
@@ -854,8 +861,8 @@ private fun MainLayer(
                         onToggleQueue = onToggleQueue,
                         onTogglePlayed = onTogglePlayed,
                         onShareAddress = { shareText(context, it) },
-                        readyToType = searchFor?.isEmpty() == true,
-                        onTyping = onSearchTaken,
+                        readyToType = readyToType,
+                        onTyping = { readyToType = false },
                     )
                 }
                 tab(Tab.Library.route) {
