@@ -58,6 +58,7 @@ import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.settings.AppSettings
 import io.github.antemeri.nozcast.ui.components.AddBookmarkDialog
+import io.github.antemeri.nozcast.ui.components.BarFade
 import io.github.antemeri.nozcast.ui.components.BottomBar
 import io.github.antemeri.nozcast.ui.components.MiniPlayer
 import io.github.antemeri.nozcast.ui.components.MiniPlayerContent
@@ -66,8 +67,8 @@ import io.github.antemeri.nozcast.ui.components.PlayerBackCancelSpring
 import io.github.antemeri.nozcast.ui.components.PlayerCollapseSpring
 import io.github.antemeri.nozcast.ui.components.PlayerExpandSpring
 import io.github.antemeri.nozcast.ui.components.Tab
-import io.github.antemeri.nozcast.ui.components.bottomFade
 import io.github.antemeri.nozcast.ui.components.rememberPlayerMorphState
+import io.github.antemeri.nozcast.ui.components.softenBehindBar
 import io.github.antemeri.nozcast.ui.format.isWebLink
 import io.github.antemeri.nozcast.ui.model.CatalogUi
 import io.github.antemeri.nozcast.ui.model.CopyState
@@ -718,7 +719,7 @@ private fun MainLayer(
         contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            Column(Modifier.bottomFade().padding(top = 20.dp)) {
+            Column(Modifier.padding(top = BarFade)) {
                 miniPlayer()
                 BottomBar(
                     selected = selected,
@@ -734,7 +735,7 @@ private fun MainLayer(
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().softenBehindBar(padding::calculateBottomPadding)) {
             NavHost(
                 navController = navController,
                 startDestination = Tab.Home.route,

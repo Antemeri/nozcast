@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,7 +45,7 @@ enum class Tab(val route: String, @StringRes val label: Int, @DrawableRes val ic
     Settings("settings", R.string.tab_settings, R.drawable.ic_settings, R.drawable.ic_settings_filled),
 }
 
-/** Barre du bas, sans fond : c'est [bottomFade] qui assombrit le contenu derrière elle. */
+/** Barre du bas, sans fond : c'est [softenBehindBar] qui adoucit le contenu derrière elle. */
 @Composable
 fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -63,16 +61,6 @@ fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modif
         }
     }
 }
-
-/** Fondu continu, de transparent en haut à légèrement translucide en bas : le contenu glisse subtilement derrière. */
-fun Modifier.bottomFade(): Modifier = background(
-    Brush.verticalGradient(
-        0f to NozcastColors.Background.copy(alpha = 0f),
-        0.30f to NozcastColors.Background.copy(alpha = 0.45f),
-        0.65f to NozcastColors.Background.copy(alpha = 0.78f),
-        1f to NozcastColors.Background.copy(alpha = 0.88f),
-    )
-)
 
 @Composable
 private fun TabItem(tab: Tab, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
