@@ -13,7 +13,7 @@
     <div><dt>{{t "system.feeds_errors"}}</dt><dd>{{$h.FeedErrors}}</dd></div>
     <div><dt>{{t "system.downloads_failed"}}</dt><dd>{{$h.Failed}}</dd></div>
   </dl>
-  {{if $h.DownloadsError}}<p class="flash flash-error" role="alert">{{t "downloads.unreachable" $h.DownloadsError}}</p>{{end}}
+  {{if $h.DownloadsError}}<p class="flash flash-error" role="alert">{{t "downloads.unreachable" (reason $h.DownloadsError)}}</p>{{end}}
   <p class="meta">
     {{if $h.LastBackupName}}{{t "system.last_backup" $h.LastBackupName (moment $h.LastBackupAt) (size $h.LastBackupBytes) $h.BackupCount}}
     {{else}}{{t "system.no_backup"}}{{end}}
@@ -31,7 +31,7 @@
     <p class="meta">{{t "system.check.running" $h.Check.Checked $h.Check.Total}}</p>
     {{if gt $h.Check.Total 0}}<progress max="{{$h.Check.Total}}" value="{{$h.Check.Checked}}"></progress>{{end}}
   {{else if $h.Check.Err}}
-    <p class="flash flash-error" role="alert">{{$h.Check.Err}}</p>
+    <p class="flash flash-error" role="alert">{{capital (reason $h.Check.Err)}}</p>
   {{else}}
     <p class="meta">{{t "system.check.summary" $h.Check.Checked (len $h.Check.Problems) (moment $h.Check.FinishedAt)}}</p>
     {{if $h.Check.Problems}}
@@ -49,9 +49,9 @@
   {{if $d.Events}}
   <ul class="activity-list">
   {{range $d.Events}}<li class="level-{{.Level}}">
-    <span class="activity-badge">{{.Category}}</span>
+    <span class="activity-badge">{{category .Category}}</span>
     <div>
-      <p><strong>{{.Event}}</strong> {{.Summary}}</p>
+      <p>{{with event .}}<strong>{{.Label}}</strong> {{.Detail}}{{end}}</p>
       <p class="meta"><span>{{moment .At}}</span>{{if .EpisodeID}}<a href="/episodes/{{.EpisodeID}}">{{t "system.view_episode"}}</a>{{else if .PodcastID}}<a href="/podcasts/{{.PodcastID}}">{{t "system.view_podcast"}}</a>{{end}}</p>
     </div>
   </li>{{end}}

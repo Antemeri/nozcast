@@ -489,8 +489,11 @@ func trouble(p store.Podcast, now time.Time) string {
 	if p.FeedGone() {
 		what = "exists"
 	}
-	days := max(1, int(now.Sub(p.FailingSince)/(24*time.Hour)))
-	return fmt.Sprintf("\"%s\": its feed no longer %s, for %d days.", p.Title, what, days)
+	since := "1 day"
+	if days := int(now.Sub(p.FailingSince) / (24 * time.Hour)); days > 1 {
+		since = fmt.Sprintf("%d days", days)
+	}
+	return fmt.Sprintf("\"%s\": its feed no longer %s, for %s.", p.Title, what, since)
 }
 
 // Subscribe checks the feed of a podcast that is not subscribed, and subscribes

@@ -22,7 +22,7 @@ func TestStatsAndSystemPagesRespectRoles(t *testing.T) {
 		t.Fatalf("POST /systeme/sauvegarder = %d, want 303", status)
 	}
 	sysAfter := v.get("/systeme", http.StatusOK)
-	has(t, sysAfter, "backup.manual")
+	has(t, sysAfter, "Sauvegarde manuelle</strong> nozcast-manual-")
 
 	// A member can view their own /statistiques (without disk usage) and is denied /systeme.
 	v.addMember("bob")
