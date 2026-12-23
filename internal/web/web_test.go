@@ -518,6 +518,21 @@ func TestPlayerOffersTheLastEpisode(t *testing.T) {
 	has(t, v.get("/", 200), "Reprendre", "50 min restantes")
 }
 
+// In the row of episodes to resume, the cover plays and the title only opens the page of the episode.
+func TestResumeTitleOpensTheEpisode(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	id := v.ids["Archivé"]
+	_, err := v.lib.SaveProgress(v.asFirst(), store.Listening{EpisodeID: id, Position: 600, Duration: 3600})
+	v.check(err)
+	_, row, _ := strings.Cut(v.get("/", 200), `<ul class="cards">`)
+	row, _, _ = strings.Cut(row, "</ul>")
+	has(t, row, fmt.Sprintf(`<a class="card-title" href="/episodes/%d">Archivé</a>`, id))
+	button := regexp.MustCompile(`(?s)<button[^>]*data-play="\d+".*?</button>`).FindString(row)
+	has(t, button, fmt.Sprintf(`data-play="%d"`, id), "Reprendre Archivé")
+	hasNot(t, button, "href=")
+}
+
 func TestStaticFilesAndHeaders(t *testing.T) {
 	v := newVisitor(t)
 	page := v.send(httptest.NewRequest("GET", "/bienvenue", nil))

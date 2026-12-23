@@ -121,8 +121,8 @@ progress::-moz-progress-bar{background:var(--accent);border-radius:2px}
 /* Positioned, or else the hidden labels of its cards leave the row, and make the page as wide as all of them. */
 .cards{position:relative;display:flex;gap:16px;margin:0 -18px;padding:4px 18px 8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
 .cards li{flex:none;width:152px;scroll-snap-align:start;scroll-margin-left:18px}
-.card{display:flex;flex-direction:column;gap:4px;width:100%;padding:0;border:0;background:none;text-align:left}
-.card-art{position:relative;display:block;width:100%;margin-bottom:6px}
+.card{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.card-art{position:relative;display:block;width:100%;margin-bottom:6px;padding:0;border:0;background:none}
 .card-art .cover{border-radius:28px 28px 28px 10px}
 .cards li:nth-child(3n+2) .cover{border-radius:28px 10px 28px 28px}
 .cards li:nth-child(3n) .cover{border-radius:28px 28px 10px 28px}
@@ -131,7 +131,8 @@ progress::-moz-progress-bar{background:var(--accent);border-radius:2px}
 .card-art progress::-webkit-progress-value{background:var(--text)}
 .card-art progress::-moz-progress-bar{background:var(--text)}
 .card-title{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700;line-height:1.3}
-.card:hover .card-title{text-decoration:underline}
+a.card-title{color:var(--text);text-decoration:none}
+a.card-title:hover{text-decoration:underline}
 
 /* Episodes */
 .rows{display:flex;flex-direction:column}
