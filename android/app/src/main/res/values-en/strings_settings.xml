@@ -15,8 +15,8 @@
     <string name="settings_auto_advance_hint">Moves on to the next episode when one ends</string>
     <string name="settings_rewind">Go back a little when resuming</string>
     <string name="settings_rewind_hint">5 to 20 s after a long pause, to pick up the thread</string>
-    <string name="settings_auto_complete">Auto-mark as played</string>
-    <string name="settings_auto_complete_hint">Capped to the last 2 minutes so long episodes are never cut short</string>
+    <string name="settings_auto_complete">Mark as played</string>
+    <string name="settings_auto_complete_hint">Never more than 2 minutes before the end, so long episodes aren\'t cut short</string>
     <string name="settings_auto_complete_off">Disabled</string>
     <string name="settings_auto_complete_pct">%1$d%%</string>
     <string name="settings_auto_complete_recommended">%1$d%% (recommended)</string>
@@ -59,7 +59,7 @@
     <!-- QR code & updates -->
     <string name="settings_scan_qr">Scan a QR code</string>
     <string name="settings_qr_prompt">Scan the QR code shown in Nozcast web settings</string>
-    <string name="error_qr_title">Unrecognised QR code</string>
+    <string name="error_qr_title">Unrecognized QR code</string>
     <string name="error_qr_hint">Create an API token in the Nozcast web interface and scan the QR code shown there.</string>
     <string name="settings_section_about">App</string>
     <string name="settings_update_check">Check for updates</string>

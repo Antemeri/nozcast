@@ -429,7 +429,7 @@ func refreshPodcasts(ctx context.Context, a app, podcastID int64) error {
 		case err != nil:
 			fmt.Fprintf(a.out, "%s: failed (%v)\n", p.Title, err)
 		case res.NotModified:
-			fmt.Fprintf(a.out, "%s : rien de nouveau\n", p.Title)
+			fmt.Fprintf(a.out, "%s: nothing new\n", p.Title)
 		default:
 			fmt.Fprintf(a.out, "%s: episodes added: %d, updated: %d, to download: %d\n", p.Title, res.Added, res.Updated, res.Queued)
 		}

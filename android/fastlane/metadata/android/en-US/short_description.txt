@@ -1,1 +1,1 @@
-Self-hosted podcast player with smart automatic sleep timer
+Listen to your Nozcast server's podcasts, with a sleep timer

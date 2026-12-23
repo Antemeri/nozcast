@@ -10,7 +10,7 @@ Run the commands from the `deploy/` folder of the repository.
    mkdir -p /opt/nozcast-data
    ```
 
-2. Copy the configuration and fill it in. `NOZCAST_DOWNLOADS` and `NOZCAST_USER` are yours to decide.
+2. Copy the configuration and fill it in. You choose `NOZCAST_DOWNLOADS` and `NOZCAST_USER`.
 
    ```bash
    cp .env.example .env
@@ -36,13 +36,13 @@ Run the commands from the `deploy/` folder of the repository.
    docker compose exec nozcast /nozcast password alice
    ```
 
-   The other people are then created in Settings → Users. If a password is forgotten, `nozcast password <name>` gives a new one to the account of that name, and to the first administrator when no name is given.
+   The other people are then created in Settings → Accounts. If a password is forgotten, `nozcast password <name>` gives a new one to the account of that name, and to the first administrator when no name is given.
 
 5. In your reverse proxy (Pangolin, Traefik, Nginx…), create the resource `nozcast.example.com` pointing to `NOZCAST_LISTEN`. Two points to check:
    - the authentication of the proxy must let at least `/rss/` and `/api/` through, otherwise podcast apps and the Android app stay out. Nozcast protects everything itself, except `/healthz` and the sign-in page;
    - the proxy must pass `X-Forwarded-For` and `X-Forwarded-Proto` (Traefik does), and you should set `NOZCAST_TRUSTED_PROXIES` in `deploy/.env` to the proxy's IP or CIDR (for instance `127.0.0.1,172.16.0.0/12`). Without `NOZCAST_TRUSTED_PROXIES`, Nozcast ignores `X-Forwarded-For` so LAN clients cannot spoof it, and all proxied visitors share the proxy IP for sign-in rate limiting.
 
-   Nozcast compresses its pages itself: there is nothing to turn on in the proxy for that.
+   Nozcast compresses its pages itself, so there is nothing to turn on in the proxy.
 
    `NOZCAST_LISTEN=127.0.0.1:8088` assumes that the proxy runs on the same machine, outside Docker or on the host network. Otherwise, use the local address of the server.
 
@@ -58,7 +58,7 @@ An episode can be listened to without being downloaded. The browser (or the app)
 
 - The host sees a request coming from the server, named `Nozcast/…`, never the browser nor the session of the listener.
 - If the host does not give the audio (episode removed, link expired), the player says so and the API answers 502: a download would fail the same way.
-- Streaming does not replace the copy: an episode listened to as a stream is not kept. To keep it, download it from its page.
+- A streamed episode is not kept. To keep it, download it from its page.
 
 Covers follow the same idea. For a downloaded episode, the image is the one stored next to the file. Otherwise Nozcast asks the host for it, keeps it in `NOZCAST_DATA_DIR/thumbs/originals/` (512 MB at most: the oldest are removed beyond that) and asks again after 14 days. An episode without an image of its own shows the cover of the podcast. This folder is only a display cache: it can be emptied safely, it is outside the downloads folder and does not need a backup.
 
@@ -85,7 +85,7 @@ A feed that has been failing for `NOZCAST_FEED_ALERT_DAYS` days (3 by default) w
 
 ## Limiting the copies of a podcast
 
-Nozcast keeps every episode unless you ask otherwise. A podcast in automatic mode can keep only its N most recent copies (Settings of the podcast, "Scheduling" tab, "Copies kept"; see `docs/features.md`). Nothing is ever deleted unless the server allows it:
+Nozcast keeps every episode unless you ask otherwise. A podcast in automatic mode can keep only its N most recent copies (Settings of the podcast, "Scheduling" tab, "Copies kept"; see `docs/features.md`). The server must allow it too:
 
 ```
 NOZCAST_AUTO_DELETE=true
@@ -97,9 +97,9 @@ To stop deleting, set the variable back to `false` (or choose "Keep everything" 
 
 ## Backing up
 
-The downloads folder is self-sufficient: audio, metadata and copies of the feeds are in its subfolders. The accounts, the listening positions, the queue, the tokens and the podcasts without files are only in the database.
+The downloads folder holds the audio, the metadata and the copies of the feeds. The accounts, the listening positions, the queue, the tokens and the podcasts without files are only in the database.
 
-**Automatic backup.** Nozcast copies the database once a day, while the server runs, into `NOZCAST_DATA_DIR/backups/` (`nozcast-YYYY-MM-DD.db`). It does so at startup if there is no copy of the day yet, then whenever the date changes. It keeps the `NOZCAST_BACKUP_KEEP` most recent ones (7 by default) and removes the oldest. Only files with that name are removed, never another file of the folder, and never audio. The backups asked for on the **System** page (`nozcast-manual-<date>-<time>.db`) are counted apart: the last 10 are kept, and an older one is removed when a new one is made. To keep one for good, copy or rename it. `NOZCAST_BACKUP_KEEP=0` turns the automatic backup off. The copies are on the same disk as the database: they protect against a mistake or a failed migration, not against the loss of the disk.
+**Automatic backup.** Nozcast copies the database once a day, while the server runs, into `NOZCAST_DATA_DIR/backups/` (`nozcast-YYYY-MM-DD.db`). It does so at startup if there is no copy of the day yet, then whenever the date changes. It keeps the `NOZCAST_BACKUP_KEEP` most recent ones (7 by default) and removes the oldest. Only files with that name are removed. The backups asked for on the **System** page (`nozcast-manual-<date>-<time>.db`) are counted apart: the last 10 are kept, and an older one is removed when a new one is made. To keep one for good, copy or rename it. `NOZCAST_BACKUP_KEEP=0` turns the automatic backup off. The copies are on the same disk as the database: they protect against a mistake or a failed migration, not against the loss of the disk.
 
 **Backup on demand**, for instance before an update:
 
@@ -129,7 +129,7 @@ Each podcast comes back the way it was followed: subscribed or not, and with its
 
 ## Checking the downloads
 
-Reads every audio file again and compares its fingerprint with the one of the download. Nothing is modified. Run it once a month, for instance:
+Reads every audio file again and compares its fingerprint with the one of the download. Run it once a month, for instance:
 
 ```bash
 docker compose exec -T nozcast /nozcast check
@@ -145,7 +145,7 @@ To go back: put the old version back **and** the backup made before the update.
 
 ## Importing Audiobookshelf
 
-Audiobookshelf is never modified: its folder is mounted read-only. Stop Nozcast during the import (`docker compose stop`).
+The Audiobookshelf folder is mounted read-only. Stop Nozcast during the import (`docker compose stop`).
 
 Compare, without copying anything:
 

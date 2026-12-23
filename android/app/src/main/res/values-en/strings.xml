@@ -7,7 +7,7 @@
 
     <!-- Recherche -->
     <string name="search_field">Podcast or episode</string>
-    <string name="search_hint">Search your podcasts and their episodes, find new podcasts, or paste an address: an RSS feed, an Apple Podcasts page or the podcast\'s website.</string>
+    <string name="search_hint">Search your podcasts and their episodes, or find new podcasts. You can also paste the address of an RSS feed, an Apple Podcasts page or the podcast\'s website.</string>
     <string name="search_podcasts">My podcasts</string>
     <string name="search_episodes">Episodes</string>
     <string name="search_more">The %1$d most recent of %2$d. Refine your search to see the others.</string>
@@ -20,7 +20,7 @@
     <string name="search_add">Add</string>
     <string name="search_adding">Adding</string>
     <string name="search_resume">Resume</string>
-    <string name="search_followed">Following</string>
+    <string name="search_followed">Subscribed</string>
     <string name="search_added">Podcast added. Your server will download its next episodes.</string>
     <string name="action_clear">Clear</string>
 
@@ -67,11 +67,11 @@
     <string name="error_unreachable_title">No connection</string>
     <string name="error_unreachable">The phone cannot reach the network, or the connection dropped. Check Wi-Fi or mobile data.</string>
     <string name="error_dns_title">Address not found (DNS)</string>
-    <string name="error_dns">The server name is not recognised. Check its spelling. If it works on 5G but not on your Wi-Fi, your router probably does not know this name locally: use the server\'s IP address, or fix the router\'s DNS.</string>
+    <string name="error_dns">The server name isn\'t recognized. Check its spelling. If it works on 5G but not on your Wi-Fi, your router probably doesn\'t know this name locally. Use the server\'s IP address, or fix the router\'s DNS.</string>
     <string name="error_refused_title">Connection refused</string>
-    <string name="error_refused">The server is reached, but nothing listens on this port. Check the port in the address and that Nozcast is running.</string>
+    <string name="error_refused">The server was reached, but nothing is listening on this port. Check the port in the address and that Nozcast is running.</string>
     <string name="error_no_route_title">Server unreachable from this network</string>
-    <string name="error_no_route">No path to this address: wrong IP address, firewall, guest Wi-Fi or VPN. Try mobile data to compare.</string>
+    <string name="error_no_route">Your phone can\'t find a path to this address. The cause can be a wrong IP address, a firewall, a guest Wi-Fi or a VPN. Try mobile data to compare.</string>
     <string name="local_network_title">Local network access blocked</string>
     <string name="local_network_body">Android 17 stops apps from reaching devices on your local network, such as a server at home, without your consent. That is why the connection fails on Wi-Fi while it works on 5G.</string>
     <string name="local_network_refused">Android will not ask again. Open the app settings, then Permissions, and allow nearby devices or the local network.</string>
@@ -79,7 +79,7 @@
     <string name="local_network_open_settings">Open app settings</string>
     <string name="error_detail">Technical detail: %1$s</string>
     <string name="error_timeout_title">Server not responding</string>
-    <string name="error_timeout">It is taking too long to answer. A wrong address or port, or a firewall silently dropping the request, are common causes.</string>
+    <string name="error_timeout">It takes too long to answer. The cause is often a wrong address, a wrong port or a firewall that ignores the request.</string>
     <string name="error_insecure_title">Insecure address</string>
     <string name="error_insecure">Android blocks http addresses. Use an https address.</string>
     <string name="error_certificate_title">Secure connection failed</string>
@@ -97,7 +97,7 @@
     <string name="error_not_found_title">Not found on the server</string>
     <string name="error_not_found">This item no longer exists or is unavailable on this server.</string>
     <string name="error_conflict_title">Action not allowed for this podcast</string>
-    <string name="error_conflict">The current podcast setting prevents this action (for example streaming-only or unsubscribed).</string>
+    <string name="error_conflict">The current podcast setting prevents this action (for example streaming only or not subscribed).</string>
     <string name="error_keystore_title">Could not save the token</string>
     <string name="error_keystore">Android Keystore could not encrypt the token. Restart the phone or try again.</string>
     <string name="error_address_title">Invalid address</string>
@@ -136,7 +136,7 @@
     <string name="episode_description">Description</string>
     <string name="episode_no_description">No description for this episode.</string>
     <string name="episode_not_downloaded_hint">This episode is not on your server yet, so it cannot be played.</string>
-    <string name="episode_streaming_hint">Not on your server yet: streamed from the podcast site.</string>
+    <string name="episode_streaming_hint">Not on your server yet. Stream it from the podcast host.</string>
     <string name="episode_not_downloaded">Not downloaded</string>
     <string name="downloaded_on_server">Downloaded on your server</string>
     <string name="podcast_all_downloaded">Everything is downloaded on your server</string>
@@ -149,14 +149,14 @@
     <string name="podcast_detail_episodes">Episodes</string>
     <string name="podcast_detail_downloaded">%1$d downloaded</string>
     <string name="podcast_detail_pending">To download</string>
-    <string name="podcast_detail_failed">Downloads given up</string>
+    <string name="podcast_detail_failed">Failed downloads</string>
     <string name="podcast_detail_author">Author</string>
     <string name="podcast_detail_language">Language</string>
     <string name="podcast_detail_site">Website</string>
     <string name="podcast_detail_checked">Feed last checked</string>
-    <string name="podcast_detail_error">Feed last error</string>
+    <string name="podcast_detail_error">Last feed error</string>
     <string name="podcast_detail_feed">Feed address</string>
-    <string name="podcast_empty_paused">Your server is not following this podcast. Its episodes will show up once an administrator subscribes.</string>
+    <string name="podcast_empty_paused">Your server isn\'t subscribed to this podcast. Its episodes will show up once an administrator subscribes.</string>
     <plurals name="downloaded_count">
         <item quantity="one">%1$d episode downloaded</item>
         <item quantity="other">%1$d episodes downloaded</item>
@@ -183,7 +183,7 @@
 
     <!-- Episodes kept on the phone -->
     <string name="phone_title">On this phone</string>
-    <string name="phone_empty">No episodes here yet. Download some to listen offline.</string>
+    <string name="phone_empty">No episodes yet. Download some to listen offline.</string>
     <string name="phone_waiting">Waiting…</string>
     <string name="phone_percent">%1$d %%</string>
     <string name="phone_failed">Failed, try again</string>
@@ -195,7 +195,7 @@
     <string name="action_phone_cancel">Cancel download</string>
     <string name="action_phone_remove">Remove from this phone</string>
     <string name="phone_remove_title">Remove from this phone?</string>
-    <string name="phone_remove_text">Only the copy on this phone is deleted. The episode stays on your server.</string>
+    <string name="phone_remove_text">The episode stays on your server.</string>
     <string name="action_remove">Remove</string>
     <string name="size_megabytes">%1$d MB</string>
     <string name="size_gigabytes">%1$d.%2$d GB</string>
@@ -204,7 +204,7 @@
     <string name="playback_channel">Now playing</string>
     <string name="player_loading">Loading…</string>
     <string name="player_reconnecting">Connection lost. Playback will resume by itself.</string>
-    <string name="player_failed">Can\'t play. Press play to try again.</string>
+    <string name="player_failed">Can\'t play. Tap play to try again.</string>
     <string name="player_position">%1$s of %2$s</string>
     <string name="player_up_next">Up next</string>
     <string name="player_timer_auto">Auto timer · %1$s</string>
@@ -238,7 +238,7 @@
     <string name="timer_from_title">Range start</string>
     <string name="timer_to_title">Range end</string>
     <string name="search_feed_title">Add this podcast</string>
-    <string name="search_feed_hint">Your server reads the list of its episodes, then downloads the next ones as they come out.</string>
+    <string name="search_feed_hint">Your server lists its episodes, then downloads new ones as they come out.</string>
     <string name="search_feed_member">Only an administrator of your server can add a podcast. Send them this address.</string>
     <string name="search_feed_added">Added to your library</string>
     <string name="search_feed_open">Open the podcast</string>
@@ -249,8 +249,8 @@
     <string name="server_downloaded">Downloaded</string>
     <string name="server_downloaded_value">%1$d of %2$d · %3$s</string>
     <string name="server_pending">To download</string>
-    <string name="server_failed">Abandoned downloads</string>
-    <string name="server_feed_errors">Feeds in error</string>
+    <string name="server_failed">Failed downloads</string>
+    <string name="server_feed_errors">Failing feeds</string>
     <string name="server_free">Free space</string>
     <string name="server_problem">Downloads folder unusable</string>
     <string name="episode_season_number">S%1$d E%2$d</string>
@@ -269,20 +269,20 @@
     <string name="podcast_mode_auto">Automatic</string>
     <string name="podcast_mode_manual">Manual</string>
     <string name="podcast_mode_stream">Streaming</string>
-    <string name="podcast_mode_auto_hint">The server downloads new episodes. Those already in the feed are not.</string>
-    <string name="podcast_mode_manual_hint">Nothing is downloaded on its own: you ask for episodes one by one.</string>
-    <string name="podcast_mode_stream_hint">Nothing is downloaded: episodes stream from their host.</string>
+    <string name="podcast_mode_auto_hint">The server downloads new episodes, not the ones already in the feed.</string>
+    <string name="podcast_mode_manual_hint">You choose which episodes to download.</string>
+    <string name="podcast_mode_stream_hint">Episodes are streamed from their host.</string>
     <string name="podcast_max_new">New episodes per check</string>
-    <string name="podcast_max_new_hint">The most recent are downloaded, the others wait for your request.</string>
+    <string name="podcast_max_new_hint">The most recent are downloaded. You can download the others yourself.</string>
     <string name="podcast_max_new_less">One fewer</string>
     <string name="podcast_max_new_more">One more</string>
     <string name="podcast_keep_last">Copies kept on the server</string>
     <string name="podcast_keep_all">All</string>
     <string name="podcast_keep_count">Last %1$d</string>
     <string name="podcast_delete_played_only">Played episodes only</string>
-    <string name="podcast_delete_played_only_hint">Keep older episodes that nobody has finished yet.</string>
+    <string name="podcast_delete_played_only_hint">Keep older episodes that nobody has played to the end.</string>
     <string name="podcast_keep_hint_all">The server keeps every downloaded episode without limit.</string>
-    <string name="podcast_keep_hint_active">Older copies (not queued, in playlists, or in progress) are cleaned up automatically.</string>
+    <string name="podcast_keep_hint_active">Older copies are deleted, except the ones queued, in a playlist or in progress.</string>
     <string name="podcast_keep_hint_inactive">Rule saved, but automatic deletion (NOZCAST_AUTO_DELETE) is disabled on the server.</string>
     <string name="podcast_keep_confirm_title">Delete older copies?</string>
     <plurals name="podcast_keep_confirm_text">
@@ -296,7 +296,7 @@
     <string name="podcast_check_minutes">%1$d min</string>
     <string name="podcast_check_hours">%1$d h</string>
     <string name="podcast_unsubscribe_title">Unsubscribe?</string>
-    <string name="podcast_unsubscribe_text">The server will stop checking the feed and downloading. Episodes already downloaded stay on the server and can still be played.</string>
+    <string name="podcast_unsubscribe_text">The server will stop checking the feed and downloading. You can still play the episodes already downloaded.</string>
     <string name="podcast_download_all_title">Download everything?</string>
     <string name="podcast_download_all_text">The server will download the episodes it does not have yet (about %1$d). This can take time and space.</string>
     <string name="podcast_download_all_text_any">The server will download the episodes it does not have yet. This can take time and space.</string>
@@ -339,13 +339,13 @@
     <string name="explore_title">Explore</string>
     <string name="explore_all_categories">All</string>
     <string name="explore_popular">Popular podcasts</string>
-    <string name="explore_episodes">Trending episodes</string>
+    <string name="explore_episodes">Popular episodes</string>
     <string name="playlists_title">Playlists</string>
     <plurals name="playlists_count">
         <item quantity="one">%1$d playlist</item>
         <item quantity="other">%1$d playlists</item>
     </plurals>
-    <string name="playlists_empty">No playlists yet. Create one to group your favourite episodes.</string>
+    <string name="playlists_empty">No playlists yet. Create one to group episodes.</string>
     <string name="playlist_new">New</string>
     <string name="playlist_create_title">New playlist</string>
     <string name="playlist_create_action">Create</string>
@@ -371,22 +371,22 @@
     <string name="stats_period_year">This year</string>
     <string name="stats_period_all">All time</string>
     <string name="stats_listened">Time listened</string>
-    <string name="stats_finished">Finished</string>
+    <string name="stats_finished">Played</string>
     <string name="stats_sessions">Sessions</string>
     <string name="stats_active_days">Active days</string>
     <string name="stats_streak">Current streak</string>
     <string name="stats_longest_streak">Best streak</string>
     <string name="stats_avg_day">Avg / active day</string>
-    <string name="stats_all_time_finished">All-time finished</string>
+    <string name="stats_all_time_finished">All-time played</string>
     <plurals name="stats_days">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="stats_sources">Web: %1$s · App: %2$s</string>
-    <string name="stats_empty">No listening sessions recorded for this period yet. Your next plays will appear here.</string>
+    <string name="stats_empty">No listening in this period.</string>
     <string name="stats_top_podcasts">Top podcasts</string>
     <string name="stats_by_weekday">By day of the week</string>
-    <string name="stats_by_hour">Favourite hours</string>
+    <string name="stats_by_hour">Favorite hours</string>
     <string name="stats_hour_label">%1$02d:00</string>
     <string name="weekday_mon">Monday</string>
     <string name="weekday_tue">Tuesday</string>
@@ -407,23 +407,23 @@
 
     <!-- Home feed, Favourites, History & Bookmarks -->
     <string name="home_feed_title">Latest episodes</string>
-    <string name="feed_favorites">Favourites</string>
+    <string name="feed_favorites">Favorites</string>
     <string name="feed_downloaded">Downloaded</string>
     <string name="feed_subscribed">Subscribed</string>
-    <string name="feed_empty_favorites">No recent episodes from your favourites yet. Tap the star on a podcast to favourite it.</string>
-    <string name="feed_empty_downloaded">No unplayed downloaded episodes right now.</string>
+    <string name="feed_empty_favorites">No recent episodes in your favorites. Tap the star on a podcast to add it.</string>
+    <string name="feed_empty_downloaded">No downloaded episodes to listen to.</string>
     <string name="feed_empty_subscribed">No unplayed episodes in your subscriptions.</string>
-    <string name="action_favorite">Add to favourites</string>
-    <string name="action_unfavorite">Remove from favourites</string>
-    <string name="notice_favorite_added">Added to favourites</string>
-    <string name="notice_favorite_removed">Removed from favourites</string>
-    <string name="library_favorites">Favourites</string>
+    <string name="action_favorite">Add to favorites</string>
+    <string name="action_unfavorite">Remove from favorites</string>
+    <string name="notice_favorite_added">Added to favorites</string>
+    <string name="notice_favorite_removed">Removed from favorites</string>
+    <string name="library_favorites">Favorites</string>
     <string name="library_all_podcasts">All podcasts</string>
     <string name="history_title">History</string>
     <string name="history_tab_in_progress">In progress</string>
-    <string name="history_tab_played">Finished</string>
+    <string name="history_tab_played">Played</string>
     <string name="history_empty_in_progress">No episodes in progress.</string>
-    <string name="history_empty_played">No finished episodes yet.</string>
+    <string name="history_empty_played">No played episodes yet.</string>
     <string name="episode_bookmarks">Bookmarks</string>
     <string name="bookmarks_empty">No bookmarks on this episode.</string>
     <string name="bookmark_add_action">Add</string>
@@ -447,7 +447,7 @@
     <string name="action_restore">Restore</string>
     <string name="action_mark_older_played">Mark older as played</string>
     <string name="mark_older_confirm">Mark all older episodes of this podcast as played?</string>
-    <string name="notice_episode_dismissed">Episode dismissed (history untouched)</string>
+    <string name="notice_episode_dismissed">Episode dismissed</string>
     <string name="notice_episode_restored">Episode restored</string>
     <string name="notice_marked_older_none">No older episodes to mark</string>
     <plurals name="notice_marked_older">
@@ -457,21 +457,21 @@
     <string name="notice_skip_saved">Intro / outro skip saved</string>
     <string name="podcast_skip_title">Intro / outro skip</string>
     <string name="podcast_skip_summary">Skip intro %1$ds · outro %2$ds</string>
-    <string name="podcast_skip_help">Automatically skip the start of new episodes and finish before the end for this podcast (saved per account).</string>
+    <string name="podcast_skip_help">Skips the start of new episodes and cuts the end, for this podcast and your account only.</string>
     <string name="podcast_skip_intro">Skip at start</string>
     <string name="podcast_skip_outro">Skip at end</string>
     <string name="podcast_skip_off">Off</string>
     <string name="inbox_title">Inbox</string>
     <string name="inbox_short">Inbox</string>
-    <string name="inbox_tab_to_triage">To triage</string>
+    <string name="inbox_tab_to_triage">To sort</string>
     <string name="inbox_tab_dismissed">Dismissed</string>
-    <string name="inbox_empty_to_triage">Inbox zero! No new episodes waiting for triage.</string>
+    <string name="inbox_empty_to_triage">No new episodes to sort.</string>
     <string name="inbox_empty_dismissed">No dismissed episodes yet.</string>
     <string name="bookmarks_export_md">Export Markdown</string>
     <string name="bookmarks_export_heading">Nozcast Bookmarks</string>
     <string name="bookmarks_search_hint">Search bookmarks…</string>
     <string name="bookmarks_no_match">No bookmark matches.</string>
-    <string name="bookmarks_all_empty">No bookmarks saved yet.</string>
+    <string name="bookmarks_all_empty">No bookmarks yet.</string>
     <string name="folders_title">Folders</string>
     <plurals name="folders_count">
         <item quantity="one">%1$d folder</item>
@@ -479,7 +479,7 @@
     </plurals>
     <string name="folders_new">New folder</string>
     <string name="folders_name_hint">Folder name…</string>
-    <string name="folders_empty">No folder yet. Create a folder to group your podcasts by topic.</string>
+    <string name="folders_empty">No folders yet. Create one to group your podcasts by topic.</string>
     <plurals name="folder_podcast_count">
         <item quantity="one">%1$d podcast</item>
         <item quantity="other">%1$d podcasts</item>
@@ -488,10 +488,10 @@
     <string name="folder_episodes_section">Latest episodes</string>
     <string name="folder_add_podcast">Add a podcast</string>
     <string name="folder_remove_podcast">Remove from folder</string>
-    <string name="folder_empty_podcasts">This folder has no podcasts yet.</string>
+    <string name="folder_empty_podcasts">This folder is empty.</string>
     <string name="folder_open_feed">Open \"%1$s\" feed</string>
     <string name="folder_delete_title">Delete this folder?</string>
-    <string name="folder_delete_confirm">Only the folder is deleted: podcasts, episodes and audio files stay untouched.</string>
+    <string name="folder_delete_confirm">Only the folder is deleted. Your podcasts and their files stay.</string>
     <string name="folder_created">Folder created</string>
     <string name="folder_renamed">Folder renamed</string>
     <string name="folder_deleted">Folder deleted</string>
@@ -505,8 +505,8 @@
     <string name="inbox_dismiss_all">Dismiss all</string>
     <string name="inbox_dismiss_all_title">Clear inbox?</string>
     <plurals name="inbox_dismiss_all_confirm">
-        <item quantity="one">Dismiss %1$d waiting episode? This does not affect your history or stats, and you can restore it anytime from Dismissed.</item>
-        <item quantity="other">Dismiss all %1$d waiting episodes? This does not affect your history or stats, and you can restore them anytime from Dismissed.</item>
+        <item quantity="one">Dismiss %1$d waiting episode? You can restore it from Dismissed.</item>
+        <item quantity="other">Dismiss all %1$d waiting episodes? You can restore them from Dismissed.</item>
     </plurals>
     <string name="notice_inbox_dismissed_all_none">No episodes to dismiss</string>
     <plurals name="notice_inbox_dismissed_all">
@@ -515,20 +515,20 @@
     </plurals>
     <string name="inbox_keep_action">Keep this episode</string>
     <string name="inbox_stamp_keep">KEEP</string>
-    <string name="inbox_stamp_pass">PASS</string>
-    <string name="inbox_swipe_hint">← Pass · Keep (%1$s) →</string>
+    <string name="inbox_stamp_pass">DISMISS</string>
+    <string name="inbox_swipe_hint">← Dismiss · Keep (%1$s) →</string>
     <string name="triage_target_chip">Keep → %1$s</string>
     <string name="triage_target_title">Where to send kept episodes?</string>
-    <string name="triage_target_subtitle">Choose your play queue or a \"Listen later\" playlist.</string>
-    <string name="triage_target_queue">Play queue</string>
-    <string name="triage_target_new_playlist">Create a dedicated playlist…</string>
+    <string name="triage_target_subtitle">Choose your queue or a \"Listen later\" playlist.</string>
+    <string name="triage_target_queue">Queue</string>
+    <string name="triage_target_new_playlist">New playlist…</string>
     <string name="triage_later_playlist_default">Listen later</string>
     <string name="settings_section_modules">Library modules</string>
-    <string name="settings_module_inbox_hint">Show the Inbox and Triage shortcut</string>
+    <string name="settings_module_inbox_hint">Show the inbox and its button</string>
     <string name="settings_module_folders_hint">Show personal folders and folder filters</string>
     <string name="settings_module_bookmarks_hint">Show bookmarks in the library and player</string>
     <string name="settings_module_playlists_hint">Show personal playlists</string>
-    <string name="settings_module_history_hint">Show in-progress and finished history</string>
+    <string name="settings_module_history_hint">Show in-progress and played history</string>
 
     <!-- Playback speed picker -->
     <string name="speed_sheet_title">Speed and sound</string>
@@ -549,25 +549,25 @@
     <string name="inbox_window_30">30 days</string>
     <string name="inbox_window_90">90 days</string>
     <string name="inbox_window_all">All episodes</string>
-    <string name="inbox_action_failed">Action failed: make sure the server is up to date.</string>
+    <string name="inbox_action_failed">Action failed. Make sure the server is up to date.</string>
 
     <!-- New episode notifications -->
     <string name="alerts_title">Notifications</string>
     <string name="alerts_episodes">New episodes</string>
-    <string name="alerts_episodes_hint">A podcast\'s menu can set it apart</string>
+    <string name="alerts_episodes_hint">You can change this in each podcast\'s menu</string>
     <string name="alerts_scope_none">None</string>
-    <string name="alerts_scope_favorites">My favourites</string>
+    <string name="alerts_scope_favorites">My favorites</string>
     <string name="alerts_scope_subscriptions">All my subscriptions</string>
     <string name="alerts_rhythm">How often</string>
     <string name="alerts_every_3_hours">Every 3 hours at most</string>
     <string name="alerts_daily">Once a day</string>
     <string name="alerts_daily_time">Notification time</string>
     <string name="alerts_quiet">Quiet hours</string>
-    <string name="alerts_quiet_hint">Nothing during these hours, the rest comes after</string>
+    <string name="alerts_quiet_hint">No notifications during these hours. They arrive afterwards.</string>
     <string name="alerts_blocked">Blocked by Android</string>
     <string name="alerts_blocked_hint">Tap here to allow them</string>
     <string name="alerts_ask_title">Hear about new episodes?</string>
-    <string name="alerts_ask_body">A single notification, never at night. You can change everything in the settings.</string>
+    <string name="alerts_ask_body">A single notification, never at night. You can change this in the settings.</string>
     <string name="alerts_ask_all">All</string>
     <string name="alerts_ask_no">No thanks</string>
     <string name="alerts_podcast_general">Same as the settings</string>

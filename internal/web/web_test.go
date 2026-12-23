@@ -281,7 +281,7 @@ func TestPages(t *testing.T) {
 		"/reglages":                              {"Jetons d'API", "1.2.3"},
 		"/podcasts/ajouter":                      {"Adresse du podcast", "Apple Podcasts", "OPML"},
 		"/podcasts/1/modifier":                   {"Titre", "Auteur", "Adresse du flux RSS", "Flux RSS pour une autre appli", "https://noz.example/rss/", "pcast:https://noz.example/rss/"},
-		"/podcasts/1/modifier?onglet=couverture": {"Téléverser une image", "Couverture"},
+		"/podcasts/1/modifier?onglet=couverture": {"Téléverser une image", "Pochette"},
 		"/podcasts/1/modifier?onglet=programmation": {"Téléchargement automatique", "Toutes les heures", "Nouveaux épisodes téléchargés par vérification"},
 		"/podcasts/1?filtre=inconnu":                {"Archivé"},
 		"/podcasts/1?filtre=non-ecoutes":            {"Archivé"},
@@ -473,7 +473,7 @@ func TestFollowPodcasts(t *testing.T) {
 	r := httptest.NewRequest("POST", "/podcasts/importer", &body)
 	r.Header.Set("Content-Type", form.FormDataContentType())
 	v.send(r)
-	has(t, v.get("/bibliotheque", 200), "1 podcast ajouté, pas encore abonné", "Importé", "Pas abonné")
+	has(t, v.get("/bibliotheque", 200), "1 podcast ajouté sans abonnement", "Importé", "Pas abonné")
 	has(t, v.do("/podcasts/importer", nil, "/podcasts/ajouter"), "Choisis d'abord")
 }
 
@@ -648,7 +648,7 @@ func TestEpisodesThatAreNotDownloadedCanBePlayed(t *testing.T) {
 
 	// "Vieux" is not asked for: it is played from its host, or downloaded on demand.
 	page := v.get(fmt.Sprint("/episodes/", vieux), 200)
-	has(t, page, fmt.Sprintf(`data-play="%d"`, vieux), `data-downloaded="false"`, "<span>Écouter</span>", "Écoute en streaming", "rien n'est gardé", "Télécharger cet épisode", "Ajouter à la file")
+	has(t, page, fmt.Sprintf(`data-play="%d"`, vieux), `data-downloaded="false"`, "<span>Écouter</span>", "Écoute en streaming", "Rien n'est gardé", "Télécharger cet épisode", "Ajouter à la file")
 	hasNot(t, page, "Ta copie")
 	// "Frais" will be downloaded, which streaming does not stop.
 	has(t, v.get(fmt.Sprint("/episodes/", frais), 200), fmt.Sprintf(`data-play="%d"`, frais), "en attendant la fin du téléchargement")
@@ -795,7 +795,7 @@ func TestUploadingACover(t *testing.T) {
 		v.send(r)
 		return v.get("/podcasts/1/modifier?onglet=couverture", 200)
 	}
-	has(t, upload("c.jpg", []byte("\xff\xd8\xff\xe0"+strings.Repeat("0", 64))), "Couverture changée")
+	has(t, upload("c.jpg", []byte("\xff\xd8\xff\xe0"+strings.Repeat("0", 64))), "Pochette changée")
 	if got, err := v.lib.Files.FindImage("pod/cover"); err != nil || got != "pod/cover.jpg" {
 		t.Errorf("cover = %q, %v, want pod/cover.jpg", got, err)
 	}
@@ -1121,7 +1121,7 @@ func TestMembersSeeNoButtonsToManageTheLibrary(t *testing.T) {
 
 	nav := v.get("/reglages", 200)
 	has(t, nav, `href="/chercher"`, `href="/bibliotheque"`, `href="/reglages"`)
-	hasNot(t, nav, `href="/telechargements"`, `href="/utilisateurs"`, "Utilisateurs")
+	hasNot(t, nav, `href="/telechargements"`, `href="/utilisateurs"`, "Comptes")
 	// The search covers the library, not the directory of Apple.
 	has(t, v.get("/chercher?q=archive", 200), "Archivé")
 	hasNot(t, v.get("/chercher?q=archive", 200), "Nouveaux podcasts", "annuaire=1")
@@ -1204,7 +1204,7 @@ func TestTheAdministratorManagesTheAccounts(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp()
 	page := v.get("/utilisateurs", 200)
-	has(t, page, "Utilisateurs", "alice", "Administrateur")
+	has(t, page, "Comptes", "alice", "Administrateur")
 	has(t, v.get("/reglages", 200), `href="/utilisateurs"`)
 
 	// create sends the form and returns the page that tells how it went.

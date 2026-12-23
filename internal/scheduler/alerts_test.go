@@ -57,7 +57,7 @@ func TestAFeedThatIsGoneIsAnnouncedOnceAfterThreeDays(t *testing.T) {
 		t.Fatalf("announcements after 5 days = %d, want 1: %v", box.count(), box.sent)
 	}
 	msg := box.sent[0]
-	for _, want := range []string{"Radio Phare", "no longer exists", "copies"} {
+	for _, want := range []string{"Radio Phare", "no longer exists"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message %q lacks %q", msg, want)
 		}

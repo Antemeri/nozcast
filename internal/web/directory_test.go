@@ -198,7 +198,7 @@ func TestExploreSaysWhenTheDirectoryDoesNotAnswer(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp()
 	v.dir.srv.Close()
-	has(t, v.get("/explorer", 200), "Les classements ne sont pas disponibles pour le moment")
+	has(t, v.get("/explorer", 200), "les classements sont indisponibles")
 }
 
 func TestExploreIsForTheAdministrator(t *testing.T) {

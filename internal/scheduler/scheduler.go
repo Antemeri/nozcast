@@ -490,7 +490,7 @@ func trouble(p store.Podcast, now time.Time) string {
 		what = "exists"
 	}
 	days := max(1, int(now.Sub(p.FailingSince)/(24*time.Hour)))
-	return fmt.Sprintf("\"%s\": its feed no longer %s, for %d days. The copies of the episodes stay on your server.", p.Title, what, days)
+	return fmt.Sprintf("\"%s\": its feed no longer %s, for %d days.", p.Title, what, days)
 }
 
 // Subscribe checks the feed of a podcast that is not subscribed, and subscribes
