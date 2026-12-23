@@ -1,0 +1,2 @@
+- Shorter and simpler texts, in French and in English.
+- The app is now in English on a phone that is neither in French nor in English.

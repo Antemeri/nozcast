@@ -8,6 +8,25 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [server-v0.15.1] — 2026-12-23
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.15.0 can be put back without a backup.
+
+#### Changed
+- The texts of the web interface are shorter and simpler, in French and in English.
+- The Users page is now called Accounts.
+- The notification of a feed in trouble no longer says that the copies stay on your server.
+- `docs/translating.md` explains how to translate Nozcast into another language.
+
+#### Fixed
+- The activity log of the System page is in the language of the page, instead of codes and English sentences.
+- The reason why the downloads disk cannot be reached is in the language of the page too.
+- On a small phone, a long badge no longer squeezes the text of the activity log.
+- The notification of a feed in trouble says "1 day" instead of "1 days".
+
+---
+
 ### [server-v0.15.0] — 2026-12-23
 
 #### Before updating
@@ -147,6 +166,16 @@ The server and the Android app are versioned independently in this repository (`
 ---
 
 ## Android App
+
+### [android-v0.7.1] — 2026-12-23
+
+#### Changed
+- The texts of the app are shorter and simpler, in French and in English.
+
+#### Fixed
+- A phone that is neither in French nor in English now gets the app in English instead of French.
+
+---
 
 ### [android-v0.7.0] — 2026-12-23
 
