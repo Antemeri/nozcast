@@ -1,20 +1,24 @@
 package io.github.antemeri.nozcast
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 class StringsParityTest {
     @Test
-    fun frenchAndEnglishResourcesMatch() {
+    fun everyLanguageHasTheKeysOfEnglish() {
         val resDir = File("src/main/res")
-        val fr = keysIn(File(resDir, "values"))
-        val en = keysIn(File(resDir, "values-en"))
-        val missingInEn = (fr - en).sorted()
-        val extraInEn = (en - fr).sorted()
-        assertEquals("Missing keys in values-en", emptyList<String>(), missingInEn)
-        assertEquals("Extra keys in values-en", emptyList<String>(), extraInEn)
+        val english = keysIn(File(resDir, "values"))
+        // Les dossiers de langue sont ceux qui ont des textes : values-v31 n'en a pas.
+        val languages = resDir.listFiles { f -> f.name.startsWith("values-") && File(f, "strings.xml").exists() }.orEmpty()
+        assertTrue("values-fr is missing", languages.any { it.name == "values-fr" })
+        for (dir in languages) {
+            val keys = keysIn(dir)
+            assertEquals("Missing keys in ${dir.name}", emptyList<String>(), (english - keys).sorted())
+            assertEquals("Extra keys in ${dir.name}", emptyList<String>(), (keys - english).sorted())
+        }
     }
 
     private fun keysIn(dir: File): Set<String> {

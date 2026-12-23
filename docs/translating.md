@@ -29,7 +29,7 @@ In the texts:
 
 ## The Android app
 
-1. Copy `strings.xml` and `strings_settings.xml` from `android/app/src/main/res/values-en/` to a folder such as `values-it/`, and translate them. An apostrophe is written `\'`.
+1. Copy `strings.xml` and `strings_settings.xml` from `android/app/src/main/res/values/` to a folder such as `values-it/` next to it, and translate them. Leave out `app_name`, which is the same everywhere. An apostrophe is written `\'`.
 2. Add the language to `AppLanguage.kt`, and its name to `languageLabel` in `SettingsScreen.kt`. The name is a text like `settings_language_english`, to add in every language.
 3. Run `./gradlew testDebugUnitTest lintDebug` in `android/`.
 

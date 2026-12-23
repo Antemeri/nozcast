@@ -166,7 +166,7 @@ Nozcast is vibe-coded: written almost entirely by Claude, directed by a sysadmin
 
 Nozcast is young. It works, but expect rough edges.
 
-- The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is in French and English too, and follows the language of the phone.
+- The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is in French and English too, and follows the language of the phone. Any other language gets English.
 - Search and charts call Apple's public APIs, fyyd, and optionally Podcast Index (when configured). Nothing else leaves your server except requests to the podcast hosts and, if you set one, the notification address. There is no telemetry.
 - It is meant to sit behind a reverse proxy that provides HTTPS.
 - Syncing progress with other podcast apps (gPodder) is not done.
