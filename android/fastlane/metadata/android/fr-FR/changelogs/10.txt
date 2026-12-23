@@ -1,0 +1,2 @@
+- Des textes plus courts et plus simples, en français et en anglais.
+- L'appli s'affiche en anglais sur un téléphone qui n'est ni en français ni en anglais.
