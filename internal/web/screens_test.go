@@ -299,6 +299,8 @@ func (v *visitor) sampleLibrary() []screen {
 	for _, a := range []store.Activity{
 		{Category: store.ActivityDownload, Level: store.LevelInfo, Event: "download.done", Summary: titles[0], PodcastID: first, EpisodeID: newest},
 		{Category: store.ActivityFeed, Level: store.LevelWarn, Event: "feed.failed", Summary: names[3] + ": fetch feed: unexpected HTTP status 404 Not Found", PodcastID: podcasts[3]},
+		{Category: store.ActivitySystem, Level: store.LevelWarn, Event: "check.done", Summary: "1200 files checked, 2 problem(s)"},
+		{Category: store.ActivityAuth, Level: store.LevelWarn, Event: store.LoginFailed, Summary: "192.168.1.20"},
 	} {
 		v.check(db.LogActivity(ctx, a))
 	}

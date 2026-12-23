@@ -44,6 +44,7 @@ var reasons = []struct {
 	{regexp.MustCompile(`^file unreadable: .*?([^:]+)$`), "reason.file_unreadable"},
 	{regexp.MustCompile(`^file damaged or modified: (\d+) bytes instead of (\d+)$`), "reason.file_size"},
 	{regexp.MustCompile(`^file damaged or modified: its content changed$`), "reason.file_changed"},
+	{regexp.MustCompile(`^no (\S+) file in (.+): is the downloads disk mounted\?$`), "reason.no_marker"},
 	{regexp.MustCompile(`(permission denied|read-only file system|input/output error|no space left on device)$`), "reason.folder"},
 }
 

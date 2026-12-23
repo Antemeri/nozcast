@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Antemeri/nozcast/internal/store"
 )
 
 // outbox is a Notifier that keeps what it was told.
@@ -128,5 +130,14 @@ func TestTheLogsOfAnAnnouncementHaveNoAddress(t *testing.T) {
 	f.days(3)
 	if strings.Contains(f.log.String(), f.host) {
 		t.Errorf("the log holds an address:\n%s", f.log.String())
+	}
+}
+
+func TestAnAnnouncementCountsTheDays(t *testing.T) {
+	now := time.Date(2026, 12, 23, 8, 0, 0, 0, time.UTC)
+	for days, want := range map[int]string{0: "for 1 day.", 1: "for 1 day.", 2: "for 2 days."} {
+		if msg := trouble(store.Podcast{Title: "Radio Phare", FailingSince: now.AddDate(0, 0, -days)}, now); !strings.Contains(msg, want) {
+			t.Errorf("after %d days: %q lacks %q", days, msg, want)
+		}
 	}
 }

@@ -34,6 +34,7 @@ type Activity struct {
 	Summary   string // human-readable detail without secrets
 	PodcastID int64  // 0 when unrelated
 	EpisodeID int64  // 0 when unrelated
+	Title     string // of the episode or else of the podcast, as it is now; only read, never stored
 }
 
 // LogActivity appends an entry to activity_log and trims old rows beyond maxActivityRows.
@@ -78,10 +79,12 @@ func (s *Store) ListActivity(ctx context.Context, category, level string, limit 
 		limit = 100
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT id, at, category, level, event, summary, coalesce(podcast_id, 0), coalesce(episode_id, 0)
-FROM activity_log
-WHERE (?1 = '' OR category = ?1) AND (?2 = '' OR level = ?2)
-ORDER BY at DESC, id DESC
+SELECT a.id, a.at, a.category, a.level, a.event, a.summary, coalesce(a.podcast_id, 0), coalesce(a.episode_id, 0), coalesce(e.title, p.title, '')
+FROM activity_log a
+LEFT JOIN episodes e ON e.id = a.episode_id
+LEFT JOIN podcasts p ON p.id = a.podcast_id
+WHERE (?1 = '' OR a.category = ?1) AND (?2 = '' OR a.level = ?2)
+ORDER BY a.at DESC, a.id DESC
 LIMIT ?3`, category, level, limit)
 	if err != nil {
 		return nil, err
@@ -90,7 +93,7 @@ LIMIT ?3`, category, level, limit)
 	var list []Activity
 	for rows.Next() {
 		var a Activity
-		if err := rows.Scan(&a.ID, (*dbTime)(&a.At), &a.Category, &a.Level, &a.Event, &a.Summary, &a.PodcastID, &a.EpisodeID); err != nil {
+		if err := rows.Scan(&a.ID, (*dbTime)(&a.At), &a.Category, &a.Level, &a.Event, &a.Summary, &a.PodcastID, &a.EpisodeID, &a.Title); err != nil {
 			return nil, err
 		}
 		list = append(list, a)

@@ -62,6 +62,8 @@ func (w *web) funcs(tr *i18n.Translator, now func() time.Time) template.FuncMap 
 		"minGroup": func() int { return store.MinGroupEpisodes },
 		"reason":   func(failure string) string { return reason(tr, failure) },
 		"capital":  capital,
+		"event":    func(a store.Activity) eventLine { return tellEvent(tr, a) },
+		"category": func(category string) string { return categoryLabel(tr, category) },
 	}
 	for name, f := range messageFuncs(tr) {
 		funcs[name] = f
