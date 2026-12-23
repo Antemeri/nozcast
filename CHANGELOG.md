@@ -8,6 +8,16 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [server-v0.15.2] — 2026-12-23
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.15.1 can be put back without a backup.
+
+#### Changed
+- In *Resume*, on the home page, the title opens the page of the episode. The cover still plays it.
+
+---
+
 ### [server-v0.15.1] — 2026-12-23
 
 #### Before updating

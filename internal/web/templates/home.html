@@ -8,9 +8,9 @@
   <li><a href="/file"><span class="cover tint-file" aria-hidden="true"><span class="initials">{{icon "queue"}}</span></span><span class="shelf-title">{{t "nav.queue"}}<small>{{n "count.episodes" $.Data.Queued}}</small></span></a></li>
 </ul>{{end}}
 {{with .Data.Resume}}<section><header class="top"><h2>{{t "resume"}}</h2><a class="button small" href="/historique">{{t "history.title"}}</a></header><ul class="cards">{{range .}}
-  <li><button type="button" class="card" {{player .}}><span class="hidden">{{t "resume"}}</span>
-    <span class="card-art">{{template "episode-cover" .}}<progress max="100" value="{{percent .Position .Length}}" aria-hidden="true"></progress></span>
-    <span class="card-title">{{.Episode.Title}}</span><span class="meta">{{t "row.left" (remaining .)}}</span></button></li>{{end}}
+  <li class="card"><button type="button" class="card-art" {{player .}}><span class="hidden">{{t "resume"}} {{.Episode.Title}}</span>
+    {{template "episode-cover" .}}<progress max="100" value="{{percent .Position .Length}}" aria-hidden="true"></progress></button>
+    <a class="card-title" href="/episodes/{{.Episode.ID}}">{{.Episode.Title}}</a><span class="meta">{{t "row.left" (remaining .)}}</span></li>{{end}}
 </ul></section>{{end}}
 {{if or .Data.Fresh .Data.Podcasts}}<section><h2>{{t "home.fresh"}}</h2>
 <nav class="chips" aria-label="{{t "home.lists"}}"><a href="/?liste=favoris"{{if eq .Data.List "favoris"}} aria-current="true"{{end}}>{{t "home.list.favorites"}}</a><a href="/?liste=telecharges"{{if eq .Data.List "telecharges"}} aria-current="true"{{end}}>{{t "home.list.downloaded"}}</a><a href="/?liste=tous"{{if eq .Data.List "tous"}} aria-current="true"{{end}}>{{t "home.list.all"}}</a></nav>
