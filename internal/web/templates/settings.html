@@ -1,7 +1,7 @@
 {{define "content"}}<header class="top"><h1>{{t "nav.settings"}}</h1><form method="post" action="/deconnexion" hx-boost="false"><button class="button">{{t "settings.sign_out"}}</button></form></header>
 <section class="panel"><h2>{{t "settings.language"}}</h2>
 <form method="post" action="/reglages/langue" hx-boost="false"><p class="hint">{{t "settings.language.help"}}</p>
-  <label>{{t "settings.language"}}<select name="langue"><option value=""{{if eq .Data.Language ""}} selected{{end}}>{{t "settings.language.auto"}}</option><option value="fr"{{if eq .Data.Language "fr"}} selected{{end}}>Français</option><option value="en"{{if eq .Data.Language "en"}} selected{{end}}>English</option></select></label>
+  <label>{{t "settings.language"}}<select name="langue"><option value=""{{if eq .Data.Language ""}} selected{{end}}>{{t "settings.language.auto"}}</option>{{range .Data.Languages}}<option value="{{.Code}}"{{if eq .Code $.Data.Language}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   <button class="button">{{t "settings.language.save"}}</button></form></section>
 <section class="panel"><h2>{{t "settings.playback"}}</h2>
 <form method="post" action="/reglages/lecture" hx-swap="outerHTML show:none"><p class="hint">{{t "settings.playback.auto_complete.help"}}</p>

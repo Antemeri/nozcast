@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Antemeri/nozcast/internal/i18n"
 )
 
 // newUser creates a member or an administrator and returns a context that acts for them.
@@ -275,6 +277,17 @@ func TestUserLanguageIsAutomaticUntilChosen(t *testing.T) {
 	check(t, s.SetUserLanguage(t.Context(), alice.ID, ""))
 	if got, _ = s.UserByID(t.Context(), alice.ID); got.Language != "" {
 		t.Errorf("language %q, want automatic", got.Language)
+	}
+}
+
+// The site offers every language that has a catalog, so an account must be able to choose it.
+func TestEveryLanguageOfTheInterfaceCanBeSaved(t *testing.T) {
+	s := openTemp(t)
+	alice, _ := newUser(t, s, "alice", true)
+	for _, lang := range i18n.Supported {
+		if err := s.SetUserLanguage(t.Context(), alice.ID, lang); err != nil {
+			t.Errorf("%s: %v\nthe CHECK of users.language (migration 0014) refuses this language: a new migration must lift it", lang, err)
+		}
 	}
 }
 

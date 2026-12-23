@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A self-hosted podcast server, with an Android app.</strong><br>
-  Podcasts can vanish overnight. Keep yours.
+  Nozcast keeps a copy of your podcasts on your own disk.
 </p>
 
 <p align="center">
@@ -25,16 +25,22 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 
 ## Features
 
-- **Subscribe and download.** Add a podcast by its RSS address, by its page on Apple Podcasts or by its website, or import/export an OPML file. Episodes download in the background (queue, resume, retries), and each podcast can be automatic, manual or stream-only.
-- **A copy you keep.** Plain files sorted by podcast and year, a dated snapshot of every feed, and a database you can rebuild from the disk. Nothing is deleted unless you turn on a per-podcast "keep the N most recent" rule, which is off by default and asks for confirmation.
-- **Web player.** Stream or play your downloads, with resume, a queue and playlists that you put in order by dragging, sleep timer, speed & intro/outro skip per podcast, configurable auto-completion, listening history, inbox triage, personal folders, searchable timestamped bookmarks (with Markdown export), clickable description timestamps, chapters (Podcasting 2.0 and embedded MP3/MP4) and transcripts.
-- **Android app.** Chronological episode feed, Tinder-style inbox triage, personal folders, favourite podcasts, listening history, timestamped bookmarks (with Obsidian Markdown export), toggleable library modules, synced progress & queue, a progress bar in the shape of the sound, speed, shorter silences and boosted voices per podcast, playlists, Explore charts with preview, listening stats, chapters, timestamps, swipe gestures, grouped notifications of new episodes, home screen widget, quick settings tile, shortcuts on the icon, adding a podcast by sharing its page, Android Auto with voice and search, and QR code login.
-- **Multi-account.** Each person has their own progress, favorites, folders, inbox triage, bookmarks, queue, playlists and listening statistics, with admin and member roles.
-- **Discover & full-text search.** SQLite FTS5 search across titles, descriptions and transcripts; search Apple Podcasts, fyyd and optionally Podcast Index; browse charts and preview a podcast before subscribing.
-- **Feed alerts & system health.** A warning, optional notification when a feed stops answering, and an admin system health / activity view.
-- **Audiobookshelf import.** Copy an existing podcast library instead of starting over.
-- **REST API.** Described in an [OpenAPI file](internal/api/openapi.yaml).
-- **Small to run.** One static binary, SQLite, a minimal Docker image and a daily database backup.
+- Add a podcast by its RSS address, its Apple Podcasts page or its website, or import and export an OPML file.
+- Episodes download in the background, with a queue, resume and retries. Each podcast can be automatic, manual or streaming only.
+- Your copies are plain files sorted by podcast and year, with a dated snapshot of every feed. The database can be rebuilt from the disk.
+- Nothing is deleted unless you turn on the "keep the N most recent" rule for a podcast. It is off by default and asks for confirmation.
+- The web player streams episodes or plays your downloads. It resumes where you stopped and has a sleep timer, a queue and playlists you reorder by dragging.
+- Speed and intro/outro skip are set per podcast, and you choose when an episode counts as played.
+- It also has a listening history, an inbox to sort new episodes, and folders.
+- Bookmarks are timestamped. You can search them and export them to Markdown.
+- Chapters (Podcasting 2.0 and embedded MP3/MP4), transcripts, and timestamps you can click in descriptions.
+- There is an [Android app](#android-app).
+- Several people can share a server, as admins or members. Each has their own progress, favorites, folders, inbox, bookmarks, queue, playlists and statistics.
+- Search covers titles, descriptions and transcripts (SQLite FTS5). To find new podcasts, search Apple Podcasts, fyyd and optionally Podcast Index, or browse the charts and preview a podcast before subscribing.
+- When a feed stops responding you get a warning, and a notification if you set one up. Admins have a page for system health and activity.
+- You can copy an Audiobookshelf podcast library instead of starting over.
+- The REST API is described in an [OpenAPI file](internal/api/openapi.yaml).
+- It runs as one static binary with SQLite, in a minimal Docker image, and backs up its database every day.
 
 <table>
   <tr>
@@ -43,7 +49,7 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
   </tr>
   <tr>
     <td><img src="docs/screenshots/library.png" alt="The library: folders, favorites and all the podcasts"></td>
-    <td><img src="docs/screenshots/queue.png" alt="The queue, with the time there is to listen to"></td>
+    <td><img src="docs/screenshots/queue.png" alt="The queue, with the total listening time"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/downloads.png" alt="The downloads page"></td>
@@ -132,13 +138,22 @@ Built with Go and its standard library, SQLite (pure Go, no CGO), `html/template
 
 ## Android app
 
-The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. A signed APK is attached to each Android [release](https://github.com/Antemeri/nozcast/releases) (`android-v*`, compatible with [Obtainium](https://github.com/ImranR98/Obtainium)): download it, allow installation, then scan the QR code from **Settings → API tokens** on your server (or enter the address and token manually). It is a young app, still a work in progress.
+The Android app (Kotlin and Jetpack Compose) is in [`android/`](android/). It talks to the server through the REST API. A signed APK is attached to each Android [release](https://github.com/Antemeri/nozcast/releases) (`android-v*`, compatible with [Obtainium](https://github.com/ImranR98/Obtainium)): download it, allow installation, then scan the QR code from **Settings → API tokens** on your server (or enter the address and token manually).
+
+- Latest episodes by date, an inbox you swipe through, folders, favorites, listening history and statistics.
+- Progress and queue synced with the server.
+- A progress bar in the shape of the sound. Speed, shorter silences and boosted voices per podcast.
+- Chapters, timestamps, playlists, and bookmarks with Markdown export for Obsidian.
+- Explore charts with preview, swipe gestures and grouped notifications of new episodes.
+- Home screen widget, quick settings tile, icon shortcuts, and Android Auto with voice and search.
+- Share the page of a podcast to the app to add it.
+- You can hide the library sections you don't use.
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/screenshots/android-home.png" alt="Android home screen with favourites, continue listening and latest episodes feed"></td>
+    <td width="25%"><img src="docs/screenshots/android-home.png" alt="Android home screen with favorites, continue listening and latest episodes feed"></td>
     <td width="25%"><img src="docs/screenshots/android-player.png" alt="Android full-screen player with chapters, progress bar, bookmarks and queue"></td>
-    <td width="25%"><img src="docs/screenshots/android-podcast.png" alt="Android podcast page with favourite star, filters and episode groups"></td>
+    <td width="25%"><img src="docs/screenshots/android-podcast.png" alt="Android podcast page with favorite star, filters and episode groups"></td>
     <td width="25%"><img src="docs/screenshots/android-episode.png" alt="Android episode page with the place to resume at, chapters, timestamped bookmarks and description"></td>
   </tr>
 </table>
@@ -151,7 +166,7 @@ Nozcast is vibe-coded: written almost entirely by Claude, directed by a sysadmin
 
 Nozcast is young. It works, but expect rough edges.
 
-- The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is in French and English too, and follows the language of the phone.
+- The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is in French and English too, and follows the language of the phone. Any other language gets English.
 - Search and charts call Apple's public APIs, fyyd, and optionally Podcast Index (when configured). Nothing else leaves your server except requests to the podcast hosts and, if you set one, the notification address. There is no telemetry.
 - It is meant to sit behind a reverse proxy that provides HTTPS.
 - Syncing progress with other podcast apps (gPodder) is not done.
@@ -159,6 +174,8 @@ Nozcast is young. It works, but expect rough edges.
 ## Contributing
 
 Issues and pull requests are welcome. Run `make check` before sending a change, and `make hooks` once per clone: it enables a pre-commit check that blocks secrets and personal information. More notes for contributors (features in detail, code layout, the Git guard) are in [`docs/features.md`](docs/features.md).
+
+To translate Nozcast into another language, see [`docs/translating.md`](docs/translating.md).
 
 ## License
 

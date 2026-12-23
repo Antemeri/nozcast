@@ -24,7 +24,7 @@ func TestTheHomePageWarnsAboutAFeedThatIsGone(t *testing.T) {
 	v.check(v.lib.DB.MarkFetched(t.Context(), 1, "", "", time.Now()))
 	v.fail(1, 6, "unexpected HTTP status 404 Not Found")
 	page := v.get("/", 200)
-	has(t, page, `role="alert"`, "Pod &lt;b&gt;", "n'existe plus", "depuis 6 jours", `href="/podcasts/1"`, "Tes copies restent sur ton serveur")
+	has(t, page, `role="alert"`, "Pod &lt;b&gt;", "n'existe plus", "depuis 6 jours", `href="/podcasts/1"`, "Les nouveaux épisodes n'arrivent plus")
 }
 
 func TestTheHomePageSaysThatAFeedDoesNotAnswer(t *testing.T) {

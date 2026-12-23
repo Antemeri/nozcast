@@ -1,1 +1,1 @@
-Lecteur de podcasts auto-hébergé avec minuteur de sommeil intelligent
+Écoute les podcasts de ton serveur Nozcast, avec un minuteur de sommeil

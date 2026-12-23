@@ -26,7 +26,7 @@ func TestSettingsOffersToCleanTheAbandonedPreviews(t *testing.T) {
 	v.openedDaysAgo("https://idle.example", 10)
 	v.openedDaysAgo("https://fresh.example", 1) // too soon
 	page := v.get("/reglages", 200)
-	has(t, page, `action="/reglages/apercus/nettoyer"`, "1 aperçu", "plus de 7 jours", "jamais écouté")
+	has(t, page, `action="/reglages/apercus/nettoyer"`, "1 aperçu", "plus de 7 jours", "sans abonnement")
 }
 
 func TestCleaningThePreviewsRemovesOnlyTheAbandonedOnes(t *testing.T) {

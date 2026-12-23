@@ -63,7 +63,7 @@ func TestHistoryPageShowsInProgressAndPlayed(t *testing.T) {
 	v.check(err)
 
 	inProg := v.get("/historique", 200)
-	has(t, inProg, "Historique", "En cours (1)", "Terminés (1)", "Archivé")
+	has(t, inProg, "Historique", "En cours (1)", "Écoutés (1)", "Archivé")
 	hasNot(t, inProg, "Absent")
 
 	played := v.get("/historique?onglet=termines", 200)

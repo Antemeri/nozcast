@@ -130,7 +130,8 @@ func (w *web) changePassword(r *http.Request) (string, error) {
 
 type settings struct {
 	Language     string // the language this person chose, empty to follow their browser
-	AutoComplete int    // 0 = off, else 90/95/98 (capped to last 2 minutes)
+	Languages    []i18n.Language
+	AutoComplete int // 0 = off, else 90/95/98 (capped to last 2 minutes)
 	Tokens       []store.APIToken
 	NewToken     string // shown once
 	NewName      string
@@ -146,7 +147,7 @@ func (w *web) settingsPage(rw http.ResponseWriter, r *http.Request) (page, error
 func (w *web) settings(r *http.Request, data settings) (p page, err error) {
 	data.Tokens, err = w.DB.ListAPITokens(r.Context(), store.UserID(r.Context()))
 	user, _ := auth.UserFrom(r.Context())
-	data.Language = user.Language
+	data.Language, data.Languages = user.Language, i18n.Languages()
 	data.AutoComplete = user.AutoCompletePercent
 	if err == nil && user.Admin {
 		data.Previews, err = w.AbandonedPreviews(r.Context())

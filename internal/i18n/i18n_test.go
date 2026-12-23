@@ -62,11 +62,13 @@ func TestMissingKeyIsVisible(t *testing.T) {
 
 func sample(lang string) *Translator {
 	return &Translator{lang: lang, messages: map[string]string{
-		"args":           map[string]string{"en": "%[1]s has %[2]s episodes", "fr": "%[2]s épisodes pour %[1]s"}[lang],
-		"episodes.one":   "%s " + map[string]string{"en": "episode", "fr": "épisode"}[lang],
-		"episodes.other": "%s " + map[string]string{"en": "episodes", "fr": "épisodes"}[lang],
-		"left.one":       "%[1]s day left for %[2]s",
-		"left.other":     "%[1]s days left for %[2]s",
+		"args":             map[string]string{"en": "%[1]s has %[2]s episodes", "fr": "%[2]s épisodes pour %[1]s"}[lang],
+		"episodes.one":     "%s " + map[string]string{"en": "episode", "fr": "épisode"}[lang],
+		"episodes.other":   "%s " + map[string]string{"en": "episodes", "fr": "épisodes"}[lang],
+		"number.thousands": raw(lang, "number.thousands"),
+		"plural.zero":      raw(lang, "plural.zero"),
+		"left.one":         "%[1]s day left for %[2]s",
+		"left.other":       "%[1]s days left for %[2]s",
 	}}
 }
 
@@ -110,7 +112,7 @@ func TestNumberGroupsThousands(t *testing.T) {
 }
 
 func TestNumbersInArgumentsAreGroupedAndStayStrings(t *testing.T) {
-	m := &Translator{lang: "fr", messages: map[string]string{"k": "%[1]s, %[2]s, %[3]s"}}
+	m := &Translator{lang: "fr", messages: map[string]string{"k": "%[1]s, %[2]s, %[3]s", "number.thousands": "\u202f"}}
 	if got := m.T("k", 4600, int64(1234567), "2024"); got != "4\u202f600, 1\u202f234\u202f567, 2024" {
 		t.Errorf("got %q", got)
 	}
@@ -119,6 +121,23 @@ func TestNumbersInArgumentsAreGroupedAndStayStrings(t *testing.T) {
 func TestPluralWithMoreArguments(t *testing.T) {
 	if got := sample("en").N("left", 2, "Phare"); got != "2 days left for Phare" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// Each catalog says how its language is called and how it counts.
+func TestEachCatalogDescribesItsLanguage(t *testing.T) {
+	names := map[string]string{}
+	for _, l := range Languages() {
+		if l.Name == "" || names[l.Name] != "" {
+			t.Errorf("%s: the name %q is empty or already the one of %q", l.Code, l.Name, names[l.Name])
+		}
+		names[l.Name] = l.Code
+		if zero := raw(l.Code, "plural.zero"); zero != "one" && zero != "other" {
+			t.Errorf("%s: plural.zero is %q, want one or other", l.Code, zero)
+		}
+	}
+	if names["Français"] != "fr" || names["English"] != "en" || !Valid(Default) {
+		t.Errorf("languages: %v", names)
 	}
 }
 

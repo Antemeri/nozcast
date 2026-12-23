@@ -34,14 +34,14 @@ const keepTab = "/podcasts/1/modifier?onglet=programmation"
 func TestTheRuleThatLimitsCopiesIsOnTheSchedulePage(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp()
-	has(t, v.get(keepTab, 200), "Copies conservées", "Tout garder", "Les 10 plus récents", "déjà écoutés", `action="/podcasts/1/modifier/conservation"`)
+	has(t, v.get(keepTab, 200), "Copies gardées", "Tout garder", "Les 10 plus récents", "déjà écoutés", `action="/podcasts/1/modifier/conservation"`)
 	has(t, v.get(keepTab, 200), "désactivée sur ce serveur") // the switch of the server is off in the tests
 }
 
 func TestARuleThatDeletesNothingIsSavedAtOnce(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp() // one copy only: nothing is beyond ten
-	has(t, v.do("/podcasts/1/modifier/conservation", url.Values{"garder": {"10"}}, keepTab), "Règle de conservation enregistrée")
+	has(t, v.do("/podcasts/1/modifier/conservation", url.Values{"garder": {"10"}}, keepTab), "Règle enregistrée")
 	p, err := v.lib.DB.GetPodcast(t.Context(), 1)
 	v.check(err)
 	if p.KeepLast != 10 || p.DeletePlayedOnly {

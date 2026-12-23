@@ -1,6 +1,6 @@
 {{define "content"}}{{$d := .Data}}<header class="top"><h1>{{t "downloads.title"}}</h1></header>
 <div id="activity"{{if or $d.Downloading $d.Pending}} hx-get="/telechargements" hx-trigger="every 4s" hx-select="#activity" hx-target="this" hx-swap="outerHTML" hx-push-url="false" hx-indicator="this"{{end}}>
-{{if $d.DownloadsError}}<p class="flash flash-error" role="alert">{{t "downloads.unreachable" $d.DownloadsError}}</p>{{end}}
+{{if $d.DownloadsError}}<p class="flash flash-error" role="alert">{{t "downloads.unreachable" (reason $d.DownloadsError)}}</p>{{end}}
 <section class="sum">
   <p class="sum-main">{{h "downloads.summary" (n "downloads.downloaded" $d.Downloaded) $d.Episodes (size $d.Bytes)}}</p>
   {{if $d.Episodes}}<svg class="split" viewBox="0 0 {{$d.Episodes}} 10" preserveAspectRatio="none" aria-hidden="true">

@@ -93,6 +93,23 @@ func TestActivityLogFiltersAndOrdersNewestFirst(t *testing.T) {
 	}
 }
 
+func TestActivityComesWithTheTitleOfWhatItIsAbout(t *testing.T) {
+	s, ctx, podcastID, ids, now := heardAndMarked(t)
+	for i, a := range []Activity{
+		{Event: "feed.failed", PodcastID: podcastID},
+		{Event: "download.failed", PodcastID: podcastID, EpisodeID: ids[2]},
+		{Event: "backup.daily"},
+	} {
+		a.At, a.Category, a.Level = now.Add(-time.Duration(i)*time.Minute), ActivitySystem, LevelInfo
+		check(t, s.LogActivity(ctx, a))
+	}
+	all, err := s.ListActivity(ctx, "", "", 10)
+	check(t, err)
+	if len(all) != 3 || all[0].Title != "P" || all[1].Title != "E2" || all[2].Title != "" {
+		t.Errorf("activity = %+v, want the titles P, E2 and none", all)
+	}
+}
+
 // heardAndMarked is a podcast of 6 episodes of an hour, the newest first, for one account.
 func heardAndMarked(t *testing.T) (s *Store, ctx context.Context, podcastID int64, ids []int64, now time.Time) {
 	t.Helper()

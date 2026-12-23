@@ -30,9 +30,9 @@ func TestWebInboxTriageDismissAndRestore(t *testing.T) {
 	home := v.get("/?liste=telecharges", 200)
 	hasNot(t, home, "Archivé")
 
-	// History "Terminés" must stay completely untouched!
+	// History "Écoutés" must stay completely untouched!
 	history := v.get("/historique?onglet=termines", 200)
-	has(t, history, "Terminés (0)", "Aucun épisode terminé")
+	has(t, history, "Écoutés (0)", "Aucun épisode écouté")
 
 	// Restore Archivé -> back in inbox & home!
 	v.post(fmt.Sprintf("/episodes/%d/ignorer", epID), url.Values{"ignorer": {"non"}}, "/boite?onglet=ignores&jours=0")
@@ -42,10 +42,10 @@ func TestWebInboxTriageDismissAndRestore(t *testing.T) {
 	// English check on /boite (no French leaks).
 	v.headers["Accept-Language"] = "en"
 	enInbox := v.get("/boite?jours=0", 200)
-	has(t, enInbox, "Inbox", "To triage (3)", "Dismissed (0)", "Dismiss all", "3 weeks")
+	has(t, enInbox, "Inbox", "To sort (3)", "Dismissed (0)", "Dismiss all", "3 weeks")
 
 	// Dismiss all clears inbox cleanly.
 	v.post("/boite/tout-ignorer", url.Values{"jours": {"0"}}, "/boite?jours=0")
 	enInbox = v.get("/boite?jours=0", 200)
-	has(t, enInbox, "To triage (0)", "Dismissed (3)", "Inbox zero")
+	has(t, enInbox, "To sort (0)", "Dismissed (3)", "All sorted")
 }
