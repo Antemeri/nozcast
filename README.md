@@ -175,6 +175,8 @@ Nozcast is young. It works, but expect rough edges.
 
 Issues and pull requests are welcome. Run `make check` before sending a change, and `make hooks` once per clone: it enables a pre-commit check that blocks secrets and personal information. More notes for contributors (features in detail, code layout, the Git guard) are in [`docs/features.md`](docs/features.md).
 
+To translate Nozcast into another language, see [`docs/translating.md`](docs/translating.md).
+
 ## License
 
 [MIT](LICENSE). The bundled Figtree font and htmx keep their own licenses, in [`internal/web/static/`](internal/web/static/).

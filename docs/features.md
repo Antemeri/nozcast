@@ -25,7 +25,7 @@ Some podcasts mix several shows (main show, series, specials). In the settings o
 
 ## Languages
 
-The web interface is in French and English. The messages live in `internal/i18n/fr.json` and `en.json` (one flat key → text object each, `%s` for a value, `key.one` / `key.other` for plurals); a test checks that both files have the same keys and placeholders, and that every key used by the templates, the Go code and `app.js` exists. To add a language: add its file, its name in `Supported`, and its choice in the Settings form. The URLs, the API and the names in the files on disk do not change with the language.
+The web interface is in French and English. The messages live in `internal/i18n/fr.json` and `en.json` (one flat key → text object each, `%s` for a value, `key.one` / `key.other` for plurals); a test checks that both files have the same keys and placeholders, and that every key used by the templates, the Go code and `app.js` exists. To add a language, see [translating.md](translating.md). The URLs, the API and the names in the files on disk do not change with the language.
 
 ## The menu and the queue
 
