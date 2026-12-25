@@ -1,0 +1,51 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Before you post logs or pictures, remove your tokens, your server's address and the addresses of local feeds, which contain a token.
+        For a security problem, use the [private form](https://github.com/Antemeri/nozcast/security/advisories/new) instead.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - Server or web interface
+        - Android app
+        - Both, or not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The server and the app each show theirs in Settings.
+      placeholder: server 0.15.2, app 0.7.1
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I see it too?
+      description: The steps, one per line. If it only happens with one podcast, give the address of its public feed.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser, or phone and Android version
+      placeholder: Firefox 140 on Linux, or Pixel 8 with Android 16
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server logs
+      description: "With Docker, in the `deploy` folder: `docker compose logs --no-log-prefix --tail 100`"
+      render: text

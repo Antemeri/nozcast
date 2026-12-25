@@ -1,0 +1,26 @@
+name: Idea
+description: Something you would like Nozcast to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the situation, and what you do today instead.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How do you imagine it?
+      description: Optional. A sketch or an example from another app helps.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - Server or web interface
+        - Android app
+        - Both, or not sure
+    validations:
+      required: true
