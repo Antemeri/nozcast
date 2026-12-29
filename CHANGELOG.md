@@ -8,6 +8,16 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [server-v0.16.1] — 2026-12-29
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.16.0 can be put back without a backup.
+
+#### Fixed
+- The *Favorites* list of the home page, on the site and in the app, keeps the episodes dismissed from the inbox. After *Dismiss all*, the new episodes of your favorite podcasts seemed to have stopped.
+
+---
+
 ### [server-v0.16.0] — 2026-12-29
 
 #### Before updating
