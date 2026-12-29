@@ -8,7 +8,7 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
-### [Unreleased]
+### [server-v0.16.0] — 2026-12-29
 
 #### Before updating
 - Nothing to do: the database does not change, and 0.15.2 can be put back without a backup.
