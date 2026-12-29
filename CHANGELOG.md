@@ -8,6 +8,18 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [Unreleased]
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.15.2 can be put back without a backup.
+
+#### Added
+- Once a day, the server asks GitHub whether a new version is out, and tells the administrator in Settings.
+- Anonymous usage statistics, to help improve Nozcast. They are on by default, and an administrator can turn them off in Settings.
+- `NOZCAST_UPDATE_CHECK=false` turns both off.
+
+---
+
 ### [server-v0.15.2] — 2026-12-23
 
 #### Before updating

@@ -143,6 +143,14 @@ docker compose exec -T nozcast /nozcast check
 
 To go back: put the old version back **and** the backup made before the update.
 
+Once a day, Nozcast reads a small public file on GitHub that holds the number of the latest version. When there is a newer one, the administrator sees it in Settings; nothing is installed.
+
+### Anonymous statistics
+
+Once a day too, the server downloads `usage-server.txt` from the release of its own version on GitHub, and `usage-web.txt`, `usage-pwa.txt` or `usage-android.txt` if it was used that way since the day before. These files are only there to be counted: GitHub shows how many times each one was downloaded, and that is all I can see. The requests carry the name and the version of Nozcast, like all the others. As with any download, GitHub sees the address of the server.
+
+The first count comes a day after the update. To turn it off, uncheck **Settings > Anonymous statistics**: the check for new versions goes on. `NOZCAST_UPDATE_CHECK=false` turns both off. The choice is kept in `update-check.json`, in the data folder, next to the database.
+
 ## Importing Audiobookshelf
 
 The Audiobookshelf folder is mounted read-only. Stop Nozcast during the import (`docker compose stop`).

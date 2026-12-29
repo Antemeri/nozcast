@@ -11,6 +11,7 @@ import (
 	"github.com/Antemeri/nozcast/internal/auth"
 	"github.com/Antemeri/nozcast/internal/i18n"
 	"github.com/Antemeri/nozcast/internal/store"
+	"github.com/Antemeri/nozcast/internal/updates"
 )
 
 // form is a form shown again with what was wrong.
@@ -129,7 +130,10 @@ func (w *web) changePassword(r *http.Request) (string, error) {
 }
 
 type settings struct {
-	Language     string // the language this person chose, empty to follow their browser
+	Update       *updates.Release // for the administrator: the version to update to
+	HasStats     bool             // for the administrator: whether there are anonymous statistics to turn on or off
+	Stats        bool             // whether they are on
+	Language     string           // the language this person chose, empty to follow their browser
 	Languages    []i18n.Language
 	AutoComplete int // 0 = off, else 90/95/98 (capped to last 2 minutes)
 	Tokens       []store.APIToken
@@ -150,6 +154,7 @@ func (w *web) settings(r *http.Request, data settings) (p page, err error) {
 	data.Language, data.Languages = user.Language, i18n.Languages()
 	data.AutoComplete = user.AutoCompletePercent
 	if err == nil && user.Admin {
+		data.Update, data.HasStats, data.Stats = w.Updates.Newer(), w.Updates != nil, w.Updates.StatsOn()
 		data.Previews, err = w.AbandonedPreviews(r.Context())
 	}
 	return page{template: "settings", Title: translator(r).T("nav.settings"), Section: "settings", Data: data}, err
@@ -222,6 +227,28 @@ func (w *web) setPlayback(r *http.Request) (string, error) {
 		return "", err
 	}
 	return translator(r).T("msg.playback_saved"), nil
+}
+
+// setStats turns the anonymous statistics on or off.
+func (w *web) setStats(r *http.Request) (string, error) {
+	on := r.PostFormValue("actif") != ""
+	if err := w.Updates.SetStats(on); err != nil {
+		return "", err
+	}
+	if on {
+		return translator(r).T("msg.stats_on"), nil
+	}
+	return translator(r).T("msg.stats_off"), nil
+}
+
+// noteUsage is what a page says when it opens: in a browser, or installed as an app.
+func (w *web) noteUsage(rw http.ResponseWriter, r *http.Request) {
+	kind := updates.Web
+	if r.PostFormValue("mode") == updates.PWA {
+		kind = updates.PWA
+	}
+	w.Updates.Saw(kind)
+	rw.WriteHeader(http.StatusNoContent)
 }
 
 // exportOPML sends the library subscriptions as a downloadable OPML 2.0 file.

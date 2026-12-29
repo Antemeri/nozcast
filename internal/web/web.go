@@ -66,6 +66,7 @@ type page struct {
 	User    string
 	Admin   bool // the user manages the library and the accounts
 	Version string
+	Usage   bool // the page tells whether it is in a browser or installed, for the anonymous statistics
 	Flash   flash
 	Current *store.EpisodeView // what the player offers to resume
 }
@@ -175,11 +176,13 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"POST /episodes/{id}/telecharger":            w.download,
 		"POST /telechargements/reessayer":            w.retryAll,
 		"POST /reglages/apercus/nettoyer":            w.cleanPreviews,
+		"POST /reglages/statistiques":                w.setStats,
 		"POST /systeme/sauvegarder":                  w.systemBackup,
 		"POST /systeme/verifier":                     w.systemCheck,
 	} {
 		mux.HandleFunc(route, w.administrator(w.action(h)))
 	}
+	mux.HandleFunc("POST /usage", w.private(w.noteUsage))
 	mux.HandleFunc("POST /playlists", w.private(w.createPlaylist))
 	mux.HandleFunc("POST /playlists/{id}/supprimer", w.private(w.deletePlaylist))
 	mux.HandleFunc("POST /dossiers", w.private(w.createFolder))
@@ -437,7 +440,7 @@ func (w *web) render(rw http.ResponseWriter, r *http.Request, status int, p page
 			}
 		}
 		if allowed {
-			p.User, p.Admin = user.Name, user.Admin
+			p.User, p.Admin, p.Usage = user.Name, user.Admin, w.Updates.StatsOn()
 			if user.Language != "" {
 				r = r.WithContext(withLanguage(r.Context(), user.Language))
 			}

@@ -16,7 +16,7 @@
 {{if .User}}<script src="{{.Assets}}htmx.min.js" defer></script>
 <script src="{{.Assets}}app.js" defer></script>{{end}}
 </head>
-{{if .User}}<body data-text="{{pageText}}" hx-boost="true" hx-target="#page" hx-select="#page" hx-swap="outerHTML show:window:top" hx-indicator="#loading">
+{{if .User}}<body data-text="{{pageText}}"{{if .Usage}} data-usage{{end}} hx-boost="true" hx-target="#page" hx-select="#page" hx-swap="outerHTML show:window:top" hx-indicator="#loading">
 <a class="skip" href="#page" hx-boost="false">{{t "layout.skip"}}</a>
 <div id="loading" aria-hidden="true"></div>
 <nav id="nav" aria-label="{{t "nav.main"}}">

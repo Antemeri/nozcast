@@ -1,10 +1,73 @@
 package web
 
 import (
+	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/Antemeri/nozcast/internal/updates"
 )
+
+func TestNewVersionIsShownInTheSettingsOfTheAdministratorOnly(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	hasNot(t, v.get("/reglages", http.StatusOK), "est sorti")
+	v.withUpdates(`{"latest":"9.8.7"}`)
+	has(t, v.get("/reglages", http.StatusOK), "Nozcast 9.8.7 est sorti.", `href="https://github.com/Antemeri/nozcast/releases/tag/server-v9.8.7"`)
+	for _, path := range []string{"/", "/systeme"} {
+		hasNot(t, v.get(path, http.StatusOK), "est sorti")
+	}
+	v.addMember("bob")
+	v.logInAs("bob")
+	hasNot(t, v.get("/reglages", http.StatusOK), "est sorti")
+}
+
+// withUpdates gives the server what it keeps about new versions and statistics; it never asks GitHub.
+func (v *visitor) withUpdates(kept string) (file string) {
+	dir := v.t.TempDir()
+	file = filepath.Join(dir, "update-check.json")
+	v.check(os.WriteFile(file, []byte(kept), 0o600))
+	v.lib.Updates = updates.New("1.2.3", "test", dir, slog.New(slog.DiscardHandler))
+	return file
+}
+
+func TestAnonymousStatistics(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	hasNot(t, v.get("/reglages", http.StatusOK), "Statistiques anonymes", "data-usage") // NOZCAST_UPDATE_CHECK=false
+
+	file := v.withUpdates(`{}`)
+	kept := func() string {
+		raw, err := os.ReadFile(file)
+		v.check(err)
+		return string(raw)
+	}
+	has(t, v.get("/reglages", http.StatusOK), "Statistiques anonymes", `name="actif" value="oui" checked`, "data-usage")
+	for _, mode := range []string{"pwa", "web", "anything"} {
+		if status, _ := v.post("/usage", url.Values{"mode": {mode}}, "/"); status != http.StatusNoContent {
+			t.Fatalf("POST /usage = %d", status)
+		}
+	}
+	has(t, kept(), `"used":["pwa","web"]`)
+
+	v.post("/reglages/statistiques", url.Values{}, "/reglages")
+	page := v.get("/reglages", http.StatusOK)
+	has(t, page, "Statistiques anonymes désactivées.", `name="actif" value="oui">`)
+	hasNot(t, page, "data-usage")
+	v.post("/usage", url.Values{"mode": {"web"}}, "/")
+	has(t, kept(), `"stats_off":true`)
+	hasNot(t, kept(), "used")
+
+	v.addMember("bob")
+	v.logInAs("bob")
+	hasNot(t, v.get("/reglages", http.StatusOK), "Statistiques anonymes")
+	if status, _ := v.post("/reglages/statistiques", url.Values{"actif": {"oui"}}, "/reglages"); status != http.StatusForbidden || v.lib.Updates.StatsOn() {
+		t.Errorf("a member changed the statistics: %d", status)
+	}
+}
 
 func TestStatsAndSystemPagesRespectRoles(t *testing.T) {
 	v := newVisitor(t)

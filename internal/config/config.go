@@ -40,6 +40,8 @@ type Config struct {
 
 	AutoDelete bool // the rules that limit the copies of a podcast may delete audio files; off by default
 
+	UpdateCheck bool // ask GitHub once a day whether a newer version is out
+
 	TrustedProxies []netip.Prefix // reverse proxies allowed to supply X-Forwarded-For; empty trusts none
 }
 
@@ -108,6 +110,9 @@ func Load(getenv func(string) string) (Config, error) {
 
 	cfg.AutoDelete, err = parseSwitch(get("NOZCAST_AUTO_DELETE", "false"))
 	check("NOZCAST_AUTO_DELETE", err)
+
+	cfg.UpdateCheck, err = parseSwitch(get("NOZCAST_UPDATE_CHECK", "true"))
+	check("NOZCAST_UPDATE_CHECK", err)
 
 	cfg.TrustedProxies, err = parsePrefixes(get("NOZCAST_TRUSTED_PROXIES", ""))
 	check("NOZCAST_TRUSTED_PROXIES", err)
