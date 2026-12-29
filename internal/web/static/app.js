@@ -564,4 +564,18 @@
   }
   if (player.dataset.play) load(fromButton(player), false);
   mark();
+
+  // For the anonymous statistics, when they are on: a browser, or the app installed from it.
+  // An installed app can stay open for days, so it says so again when it comes back.
+  if ("usage" in document.body.dataset) {
+    let told = 0;
+    const tell = () => {
+      if (document.hidden || Date.now() - told < 6 * 3600e3) return;
+      told = Date.now();
+      const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+      fetch("/usage", { method: "POST", body: new URLSearchParams({ mode: installed ? "pwa" : "web" }) }).catch(() => { /* not essential */ });
+    };
+    document.addEventListener("visibilitychange", tell);
+    tell();
+  }
 })();

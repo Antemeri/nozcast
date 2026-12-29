@@ -18,6 +18,7 @@ import (
 	"github.com/Antemeri/nozcast/internal/relay"
 	"github.com/Antemeri/nozcast/internal/scheduler"
 	"github.com/Antemeri/nozcast/internal/store"
+	"github.com/Antemeri/nozcast/internal/updates"
 )
 
 // StateDownloading is the state of an episode being downloaded right now.
@@ -48,6 +49,8 @@ type Options struct {
 	UserAgent      string    // how the server introduces itself to the hosts of podcasts, "Nozcast" if empty
 	// Downloading tells whether an episode is being downloaded; nil when unknown.
 	Downloading func(episodeID int64) bool
+	// Updates knows the version of Nozcast to update to and counts the servers; nil when that is off.
+	Updates *updates.Checker
 }
 
 // Library gives access to the podcasts. The rest of the fields are for what

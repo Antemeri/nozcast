@@ -80,3 +80,20 @@ jobs:
           } >> notes.md
           case "$num" in *-*) kind=--prerelease ;; *) kind=--latest=false ;; esac
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Nozcast ${num}" --notes-file notes.md "$kind"
+      # What the servers read once a day (internal/updates): the files that count them, by version and by use,
+      # then the number of the latest version.
+      - name: Publish the files that the servers read
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          num="${GITHUB_REF_NAME#server-v}"
+          case "$num" in *-*) exit 0 ;; esac
+          for use in server web pwa android; do
+            echo "Nozcast servers read this file for the anonymous statistics, see the README." > "usage-$use.txt"
+          done
+          gh release upload "$GITHUB_REF_NAME" usage-*.txt --clobber
+          echo "$num" > version.txt
+          gh release view server-latest > /dev/null 2>&1 ||
+            gh release create server-latest --prerelease --target "$GITHUB_SHA" --title "Latest server version" \
+              --notes "Nozcast servers read version.txt once a day to know whether a new version is out. There is nothing to install here."
+          gh release upload server-latest version.txt --clobber

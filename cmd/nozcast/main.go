@@ -30,6 +30,7 @@ import (
 	"github.com/Antemeri/nozcast/internal/scheduler"
 	"github.com/Antemeri/nozcast/internal/server"
 	"github.com/Antemeri/nozcast/internal/store"
+	"github.com/Antemeri/nozcast/internal/updates"
 	"github.com/Antemeri/nozcast/internal/web"
 )
 
@@ -147,6 +148,7 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 		"refresh_interval", cfg.RefreshInterval.String(),
 		"backup_keep", cfg.BackupKeep,
 		"auto_delete", cfg.AutoDelete,
+		"update_check", cfg.UpdateCheck,
 	)
 
 	// The background work stops with the server, whatever makes it stop.
@@ -171,6 +173,11 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 		saves := daily.New(db, filepath.Join(cfg.DataDir, "backups"), cfg.BackupKeep, logger)
 		background.Go(func() { saves.Run(ctx) })
 	}
+	var news *updates.Checker // nil: nothing is asked and nothing is counted
+	if cfg.UpdateCheck && updates.Published(version) {
+		news = updates.New(version, userAgent(), cfg.DataDir, logger)
+		background.Go(func() { news.Run(ctx) })
+	}
 	defer background.Wait()
 	defer stop() // runs before Wait: deferred calls go from last to first
 
@@ -178,7 +185,7 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 	lib := library.New(db, files, sched, library.Options{
 		PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, FeedAlertAfter: time.Duration(cfg.FeedAlertDays) * 24 * time.Hour,
 		MinFreeBytes: cfg.MinFreeBytes, StartedAt: time.Now(), ThumbDir: filepath.Join(cfg.DataDir, "thumbs"), WaveformDir: filepath.Join(cfg.DataDir, "waveforms"),
-		UserAgent: userAgent(), Downloading: downloads.Active,
+		UserAgent: userAgent(), Downloading: downloads.Active, Updates: news,
 	})
 	if testLocalHTTP {
 		lib.WithLocalClients()

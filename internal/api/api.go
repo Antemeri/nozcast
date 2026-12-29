@@ -21,6 +21,7 @@ import (
 	"github.com/Antemeri/nozcast/internal/relay"
 	"github.com/Antemeri/nozcast/internal/scheduler"
 	"github.com/Antemeri/nozcast/internal/store"
+	"github.com/Antemeri/nozcast/internal/updates"
 )
 
 //go:embed openapi.yaml
@@ -183,6 +184,9 @@ func NewHandler(lib *library.Library, who Authenticator, find *directory.Client,
 		if err != nil {
 			a.fail(w, r, err)
 			return
+		}
+		if strings.HasPrefix(r.UserAgent(), "okhttp/") { // the Android app, for the anonymous statistics
+			lib.Updates.Saw(updates.Android)
 		}
 		mux.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), user)))
 	})

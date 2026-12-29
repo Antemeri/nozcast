@@ -63,7 +63,7 @@ The podcasts in these screenshots are made up.
 
 Nozcast runs in Docker behind the reverse proxy of your choice.
 
-**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64 (`ghcr.io/antemeri/nozcast:0.15.2`, or `latest`). You only need the compose file and the settings, no source and no build:
+**1. With the published image (recommended).** Each [release](https://github.com/Antemeri/nozcast/releases) comes with a Docker image for amd64 and arm64 (`ghcr.io/antemeri/nozcast:0.16.0`, or `latest`). You only need the compose file and the settings, no source and no build:
 
 ```bash
 mkdir nozcast && cd nozcast
@@ -102,6 +102,7 @@ Settings are environment variables. In Docker, the ones listed in [`deploy/docke
 | `NOZCAST_EXPLORE_COUNTRIES` | `fr` | Countries of the charts on the Explore page, comma separated |
 | `NOZCAST_FEED_ALERT_DAYS` | `3` | Days a feed must fail before it is reported |
 | `NOZCAST_AUTO_DELETE` | `false` | `true` lets the podcasts that ask for it keep only their N most recent copies (deletes the oldest audio files, never anything else) |
+| `NOZCAST_UPDATE_CHECK` | `true` | Once a day, asks GitHub whether a new version is out, and sends the anonymous statistics. `false` turns both off |
 | `NOZCAST_NOTIFY_URL` | none | Address that receives a plain-text message when a feed is lost (ntfy, for instance). It is a secret |
 | `NOZCAST_PODCASTINDEX_KEY` / `NOZCAST_PODCASTINDEX_SECRET` | none | Optional API credentials to enable Podcast Index alongside Apple Podcasts and fyyd (secrets) |
 | `NOZCAST_TRUSTED_PROXIES` | none | Comma-separated proxy IPs or CIDRs trusted for `X-Forwarded-For` (e.g. `127.0.0.1,172.16.0.0/12`) |
@@ -167,7 +168,9 @@ Nozcast is vibe-coded: written almost entirely by Claude, directed by a sysadmin
 Nozcast is young. It works, but expect rough edges.
 
 - The web interface is in French and English (it follows the language of your browser, and each account can pick one in Settings). The Android app is in French and English too, and follows the language of the phone. Any other language gets English.
-- Search and charts call Apple's public APIs, fyyd, and optionally Podcast Index (when configured). Nothing else leaves your server except requests to the podcast hosts and, if you set one, the notification address. There is no telemetry.
+- Search and charts call Apple's public APIs, fyyd, and optionally Podcast Index (when configured). Nothing else leaves your server except requests to the podcast hosts, the notification address if you set one, and the two below.
+- **New versions:** once a day, the server asks GitHub for the number of the latest version.
+- **Anonymous statistics:** once a day, the server shares anonymous usage statistics that help improve Nozcast. No personal data is collected, and an administrator can turn them off in Settings. [What is counted](docs/operations.md#anonymous-statistics).
 - It is meant to sit behind a reverse proxy that provides HTTPS.
 - Syncing progress with other podcast apps (gPodder) is not done.
 
