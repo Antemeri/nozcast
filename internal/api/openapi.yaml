@@ -610,7 +610,7 @@ paths:
           schema: { type: boolean }
         - name: favorite
           in: query
-          description: When true, only episodes from podcasts favorited by the signed-in account
+          description: When true, only episodes from podcasts favorited by the signed-in account. This feed keeps the dismissed episodes, even with `listening=unplayed`
           schema: { type: boolean }
         - name: inbox
           in: query
@@ -927,8 +927,8 @@ paths:
       operationId: dismissEpisode
       summary: Dismiss (ignore) an episode from the inbox and unplayed feeds
       description: |
-        Hides the episode from the inbox and unplayed home feeds for the signed-in account and
-        removes it from the play queue. Never touches listening history, listening statistics,
+        Hides the episode from the inbox and unplayed home feeds, except the favorites one, for
+        the signed-in account and removes it from the play queue. Never touches listening history, listening statistics,
         or downloaded audio files.
       responses:
         "200":

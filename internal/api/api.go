@@ -945,7 +945,8 @@ func (a *api) listEpisodes(w http.ResponseWriter, r *http.Request) (any, error) 
 	if sinceDays > 0 {
 		f.PublishedSince = time.Now().UTC().AddDate(0, 0, -int(sinceDays))
 	}
-	if f.Listening == store.Unplayed && f.PodcastID == 0 && !f.Dismissed {
+	// A dismissed episode leaves the unplayed feeds, except the one of the favorites.
+	if f.Listening == store.Unplayed && f.PodcastID == 0 && !f.Favorite && !f.Dismissed {
 		f.ExcludeDismissed = true
 	}
 	return a.episodes(r.Context(), f)

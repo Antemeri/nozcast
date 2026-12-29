@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -47,4 +48,15 @@ func TestTheHomeListsHaveEnglishToo(t *testing.T) {
 	if strings.Contains(page, "Tous mes") {
 		t.Error("French left on the English page")
 	}
+}
+
+func TestTheFavoritesListKeepsTheDismissedEpisodes(t *testing.T) {
+	v := newVisitor(t)
+	v.signUp()
+	v.post("/podcasts/1/favori", url.Values{"favori": {"oui"}}, "/podcasts/1")
+	v.post("/boite/tout-ignorer", url.Values{"jours": {"0"}}, "/boite?jours=0")
+
+	has(t, v.get("/?liste=favoris", 200), "Archivé", "Absent", "Raté")
+	hasNot(t, v.get("/?liste=tous", 200), "Archivé", "Absent", "Raté")
+	hasNot(t, v.get("/?liste=telecharges", 200), "Archivé")
 }

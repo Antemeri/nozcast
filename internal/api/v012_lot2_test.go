@@ -47,6 +47,12 @@ func TestInboxTriageAndDismissedState(t *testing.T) {
 	if homeFeed["total"].(float64) != 1 {
 		t.Fatalf("unplayed global feed should exclude dismissed: total=%v, want 1", homeFeed["total"])
 	}
+	// The favorites feed keeps what was dismissed: the inbox is the only thing that was sorted.
+	f.call("POST", "/podcasts/1/favorite", "", 200)
+	favorites := f.call("GET", "/episodes?listening=unplayed&favorite=true", "", 200)
+	if favorites["total"].(float64) != 2 {
+		t.Fatalf("favorites feed should keep dismissed episodes: total=%v, want 2", favorites["total"])
+	}
 	podEps := f.call("GET", "/episodes?podcast_id=1", "", 200)
 	if podEps["total"].(float64) != 2 {
 		t.Fatalf("podcast page should still show dismissed episodes: total=%v, want 2", podEps["total"])

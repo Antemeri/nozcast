@@ -79,12 +79,13 @@ func (w *web) home(rw http.ResponseWriter, r *http.Request) (page, error) {
 	// is only what the server has already downloaded, the rest being the back catalogue.
 	d.Resume, _ = list(store.EpisodeFilter{Listening: store.InProgress, ByListening: true, Limit: 8})
 	d.List = homeList(rw, r)
+	// Sorting the inbox does not empty the favorites: they are followed closely.
 	fresh := store.EpisodeFilter{Listening: store.Unplayed, State: store.StateDownloaded, ExcludeDismissed: true, Limit: 8}
 	switch d.List {
 	case listAll:
 		fresh = store.EpisodeFilter{Listening: store.Unplayed, Subscribed: true, ExcludeDismissed: true, Limit: 8}
 	case listFavorites:
-		fresh = store.EpisodeFilter{Listening: store.Unplayed, Favorite: true, ExcludeDismissed: true, Limit: 8}
+		fresh = store.EpisodeFilter{Listening: store.Unplayed, Favorite: true, Limit: 8}
 	}
 	d.Fresh, _ = list(fresh)
 	_, d.Queued = list(store.EpisodeFilter{Queued: true, Limit: 1})
