@@ -236,7 +236,7 @@ func (l *Library) ImportUnsubscribed(ctx context.Context, opml []byte) (added, k
 		return 0, 0, err
 	}
 	for _, sub := range subs {
-		isNew, err := l.DB.AddUnsubscribed(ctx, store.Podcast{FeedURL: sub.FeedURL, Title: sub.Title, Description: sub.Description}, l.now())
+		isNew, err := l.DB.AddUnsubscribed(ctx, store.Podcast{FeedURL: sub.FeedURL, Title: sub.Title, Link: sub.Link, Description: sub.Description}, l.now())
 		if err != nil {
 			return added, known, err
 		}

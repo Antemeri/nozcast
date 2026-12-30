@@ -174,14 +174,14 @@ func TestServeAudio(t *testing.T) {
 
 func TestImportUnsubscribedPodcasts(t *testing.T) {
 	l, _, _ := newLibrary(t)
-	opml := []byte(`<opml version="2.0"><body><outline type="rss" text="Pod" xmlUrl="u"/><outline type="rss" text="Neuf" xmlUrl="https://n.example/rss"/></body></opml>`)
+	opml := []byte(`<opml version="2.0"><body><outline type="rss" text="Pod" xmlUrl="u"/><outline type="rss" text="Neuf" xmlUrl="https://n.example/rss" htmlUrl="https://n.example/"/></body></opml>`)
 	added, known, err := l.ImportUnsubscribed(t.Context(), opml)
 	if err != nil || added != 1 || known != 1 {
 		t.Errorf("ImportUnsubscribed() = %d, %d, %v, want 1, 1", added, known, err)
 	}
 	podcasts, err := l.Podcasts(t.Context())
 	check(t, err)
-	if len(podcasts) != 2 || podcasts[0].Stats.Downloaded != 1 || podcasts[1].Subscribed {
+	if len(podcasts) != 2 || podcasts[0].Stats.Downloaded != 1 || podcasts[1].Subscribed || podcasts[1].Link != "https://n.example/" {
 		t.Errorf("Podcasts() = %+v", podcasts)
 	}
 }
