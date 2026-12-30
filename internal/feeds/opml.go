@@ -22,6 +22,7 @@ type outline struct {
 	Text        string    `xml:"text,attr"`
 	Title       string    `xml:"title,attr"`
 	FeedURL     string    `xml:"xmlUrl,attr"`
+	Link        string    `xml:"htmlUrl,attr"`
 	Description string    `xml:"description,attr"`
 	Outlines    []outline `xml:"outline"`
 }
@@ -51,6 +52,7 @@ func ParseOPML(data []byte) ([]Subscription, error) {
 				subs = append(subs, Subscription{
 					Title:       unescapeXML.Replace(firstNonEmpty(o.Title, o.Text)),
 					FeedURL:     feedURL,
+					Link:        strings.TrimSpace(unescapeXML.Replace(o.Link)),
 					Description: unescapeXML.Replace(strings.TrimSpace(o.Description)),
 				})
 			}

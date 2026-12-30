@@ -12,7 +12,7 @@ func TestParseOPML(t *testing.T) {
 <opml version="1.0">
   <head><title>Audiobookshelf Podcast Subscriptions</title></head>
   <body>
-    <outline type="rss" text="4 quarts d&amp;apos;heure" title="4 quarts d&amp;apos;heure" xmlUrl="https://x.example/4" description="L&amp;apos;info
+    <outline type="rss" text="4 quarts d&amp;apos;heure" title="4 quarts d&amp;apos;heure" xmlUrl="https://x.example/4" htmlUrl="https://x.example/site?a=1&amp;amp;b=2" description="L&amp;apos;info
 en bref "/>
     <outline type="rss" text="Profils" xmlUrl="https://x.example/flux?name=%22P%22&amp;amp;copy=1"/>
     <outline text="Dossier">
@@ -26,7 +26,7 @@ en bref "/>
 		t.Fatalf("ParseOPML() error = %v", err)
 	}
 	want := []Subscription{
-		{Title: "4 quarts d'heure", FeedURL: "https://x.example/4", Description: "L'info\nen bref"},
+		{Title: "4 quarts d'heure", FeedURL: "https://x.example/4", Link: "https://x.example/site?a=1&b=2", Description: "L'info\nen bref"},
 		{Title: "Profils", FeedURL: "https://x.example/flux?name=%22P%22&copy=1"},
 		{Title: "Dans un dossier", FeedURL: "https://x.example/nested?a=1&copy=2"},
 	}
@@ -59,7 +59,7 @@ func TestWriteOPMLRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseOPML(WriteOPML) error = %v\n%s", err, raw)
 	}
-	if len(got) != 2 || got[0].Title != in[0].Title || got[0].FeedURL != in[0].FeedURL || got[0].Description != in[0].Description || got[1].FeedURL != in[1].FeedURL {
+	if !reflect.DeepEqual(got, in) {
 		t.Errorf("round-trip = %+v, want %+v", got, in)
 	}
 }
