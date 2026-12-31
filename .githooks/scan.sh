@@ -18,7 +18,7 @@ staged | all) ;;
 esac
 
 cd "$(git rev-parse --show-toplevel)" || exit 2
-gitdir=$(git rev-parse --git-dir)
+gitdir=$(git rev-parse --git-common-dir) # the same for every working tree of the repository
 
 tmp=$(mktemp)   # one line per line of code: file:number:text
 names=$(mktemp) # the file names

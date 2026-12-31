@@ -103,6 +103,19 @@ else
 	printf 'FAIL  scan all: should be clean\n'
 	fails=$((fails + 1))
 fi
+# The personal words are those of the repository, in each of its working trees.
+printf 'MySecret\n' > .git/forbidden-terms
+git worktree add -q --detach "$PWD-tree"
+total=$((total + 1))
+if (cd "$PWD-tree" && echo "here is mysecret here" > a.txt && git add -A && sh .githooks/scan.sh staged) >/dev/null 2>&1; then
+	printf 'FAIL  personal term in another working tree: should block\n'
+	fails=$((fails + 1))
+else
+	printf 'ok    personal term in another working tree\n'
+fi
+git worktree remove --force "$PWD-tree"
+rm -f .git/forbidden-terms
+
 echo "token = $tok" > leak.txt
 git add -A
 git commit -q --no-verify -m "chore: leak"
