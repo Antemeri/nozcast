@@ -44,7 +44,6 @@ type Health struct {
 	LastBackupBytes int64
 	MinFreeBytes    int64
 	LowSpace        bool
-	AutoDelete      bool
 	Check           CheckState
 }
 
@@ -61,7 +60,6 @@ func (l *Library) SystemHealth(ctx context.Context) (Health, error) {
 		Check:        l.IntegrityCheckState(),
 	}
 	if l.Scheduler != nil {
-		h.AutoDelete = l.Scheduler.AutoDelete()
 	}
 	if !l.StartedAt.IsZero() {
 		h.Uptime = max(l.now().Sub(l.StartedAt), 0)

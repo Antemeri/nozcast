@@ -8,6 +8,25 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [Unreleased]
+
+#### Before updating
+- **The "Copies kept" rules now apply without `NOZCAST_AUTO_DELETE`.** If you chose such a rule for a podcast while this variable was off, its oldest audio files are deleted once the server is updated. To keep them, choose "Keep everything" in the settings of the podcast first.
+- `NOZCAST_AUTO_DELETE` no longer exists: remove it from your `.env`.
+
+#### Changed
+- Limiting the copies of a podcast only takes its setting: no variable on the server, no page to confirm. The oldest audio files go within a day instead of a week, also when the feed no longer answers.
+- "Only delete episodes that were already played" says that an episode marked as played counts too.
+- In the API, `confirm_deletion` is not needed any more and `auto_delete` is always true.
+
+#### Fixed
+- A download resumed by a host that sends less than what was left was taken for complete, and the audio file was cut short.
+- The episodes of a manual or streaming group no longer take the place of the copies a podcast keeps.
+- The limit on wrong passwords for an account no longer depends on the accents of the name typed.
+- `rebuild` no longer lists an episode twice when its feed changed its identifier, and no longer gives a file to another episode with the same identifier.
+
+---
+
 ### [server-v0.16.2] — 2026-12-31
 
 #### Before updating

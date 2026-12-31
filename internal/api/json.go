@@ -34,7 +34,7 @@ type statusJSON struct {
 	counts
 	FreeBytes      int64  `json:"free_bytes"`
 	DownloadsError string `json:"downloads_error,omitempty"`
-	// AutoDelete tells whether the server applies the rules that limit the copies of the podcasts.
+	// AutoDelete is always true: the apps made for the former servers read it.
 	AutoDelete bool `json:"auto_delete"`
 }
 
@@ -231,9 +231,7 @@ func episodeOf(v store.EpisodeView) episodeJSON {
 }
 
 type errorJSON struct {
-	Error            string `json:"error"`
-	WouldDelete      int    `json:"would_delete_count,omitempty"`
-	WouldDeleteBytes int64  `json:"would_delete_bytes,omitempty"`
+	Error string `json:"error"`
 }
 
 type progressJSON struct {

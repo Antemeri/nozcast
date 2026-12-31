@@ -207,8 +207,6 @@ type httpError struct {
 	status int
 	text   string
 	// what a rule refused without the agreement of the caller would delete, see checkKeepRule
-	wouldDelete      int
-	wouldDeleteBytes int64
 }
 
 func (e httpError) Error() string { return e.text }
@@ -276,7 +274,7 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		a.log.Error("api request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 		known = httpError{status: http.StatusServiceUnavailable, text: "temporarily unavailable, see the log of the server"}
 	}
-	writeJSON(w, known.status, errorJSON{known.text, known.wouldDelete, known.wouldDeleteBytes})
+	writeJSON(w, known.status, errorJSON{known.text})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -357,7 +355,7 @@ func (a *api) status(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	return statusJSON{
 		Version: a.version, Podcasts: o.Podcasts, Paused: o.Unsubscribed, Unsubscribed: o.Unsubscribed, FeedErrors: o.FeedErrors, counts: countsOf(o.Stats),
-		FreeBytes: o.FreeBytes, DownloadsError: o.DownloadsError, AutoDelete: a.Scheduler.AutoDelete(),
+		FreeBytes: o.FreeBytes, DownloadsError: o.DownloadsError, AutoDelete: true,
 	}, err
 }
 
@@ -630,7 +628,7 @@ func (a *api) settings(w http.ResponseWriter, r *http.Request) (any, error) {
 		CheckEveryMinutes *int                `json:"check_every_minutes"`
 		KeepLast          *int                `json:"keep_last"`
 		DeletePlayedOnly  *bool               `json:"delete_played_only"`
-		ConfirmDeletion   bool                `json:"confirm_deletion"`
+		ConfirmDeletion   bool                `json:"confirm_deletion"` // sent by the apps made for the former servers: not needed any more
 	}
 	if err := readStrictJSON(r, &body); err != nil {
 		return nil, err
@@ -652,16 +650,15 @@ func (a *api) settings(w http.ResponseWriter, r *http.Request) (any, error) {
 		if body.DeletePlayedOnly != nil {
 			set.DeletePlayedOnly = *body.DeletePlayedOnly
 		}
-		if err := a.checkKeepRule(r, p, &set, body.KeepLast != nil, body.ConfirmDeletion); err != nil {
+		if err := checkKeepRule(&set, body.KeepLast != nil); err != nil {
 			return err
 		}
 		return a.UpdateSettings(r.Context(), p.ID, set)
 	})
 }
 
-// checkKeepRule settles the rule that limits the copies of a podcast, which only lives in the automatic mode. A rule
-// that would delete audio files now is not accepted until the caller says it agrees: the answer says how many files.
-func (a *api) checkKeepRule(r *http.Request, p store.Podcast, set *store.Settings, asked, agreed bool) error {
+// checkKeepRule settles the rule that limits the copies of a podcast, which only lives in the automatic mode.
+func checkKeepRule(set *store.Settings, asked bool) error {
 	if set.Mode != store.ModeAuto {
 		if asked && set.KeepLast > 0 {
 			return badRequest("keep_last only applies in the automatic mode")
@@ -674,22 +671,7 @@ func (a *api) checkKeepRule(r *http.Request, p store.Podcast, set *store.Setting
 	if !slices.Contains(store.KeepChoices, set.KeepLast) {
 		return fmt.Errorf("%w: keep_last is one of %v", store.ErrInvalidSettings, store.KeepChoices)
 	}
-	if set.KeepLast == 0 || agreed || (set.KeepLast == p.KeepLast && set.DeletePlayedOnly == p.DeletePlayedOnly) {
-		return nil
-	}
-	count, size, err := a.DB.WouldRemove(r.Context(), p.ID, set.KeepLast, set.DeletePlayedOnly, time.Now())
-	if err != nil || count == 0 {
-		return err
-	}
-	files := fmt.Sprintf("%d audio files", count)
-	if count == 1 {
-		files = "1 audio file"
-	}
-	return httpError{
-		status:      http.StatusConflict,
-		text:        fmt.Sprintf("this rule would delete %s (%d bytes) now or within a week; send \"confirm_deletion\": true with it to agree", files, size),
-		wouldDelete: count, wouldDeleteBytes: size,
-	}
+	return nil
 }
 
 // downloadAll asks for the download of all the episodes of a podcast that were not asked for yet.

@@ -37,8 +37,7 @@ type Scheduler struct {
 	alertAfter  time.Duration // how long a feed has to fail for that
 	alertsAfter time.Time     // no announcement before this, after one that could not be sent
 
-	autoDelete bool      // the rules that limit the copies of a podcast are applied, see Prune
-	nextPrune  time.Time // not before this
+	nextPrune time.Time // not before this
 
 	describing sync.Mutex // held while a podcast.json is written, see describe
 }
@@ -385,7 +384,7 @@ func (s *Scheduler) save(ctx context.Context, feedURL string, resp feeds.Respons
 
 // Run checks the feeds when they are due, until ctx is cancelled.
 func (s *Scheduler) Run(ctx context.Context) {
-	// Wait one prune interval after startup so feeds are checked (and failing feeds detected) first.
+	// Wait one prune interval after startup so feeds are checked first.
 	if s.nextPrune.IsZero() {
 		s.nextPrune = s.now().Add(pruneEvery)
 	}

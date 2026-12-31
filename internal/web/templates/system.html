@@ -9,7 +9,6 @@
     <div><dt>{{t "system.database"}}</dt><dd>{{size $h.DatabaseBytes}}</dd></div>
     <div><dt>{{t "system.free_space"}}</dt><dd{{if $h.LowSpace}} class="accent"{{end}}>{{size $h.FreeBytes}}</dd></div>
     <div><dt>{{t "system.downloads_total"}}</dt><dd>{{size $h.Bytes}} ({{$h.Downloaded}})</dd></div>
-    <div><dt>{{t "system.auto_delete"}}</dt><dd>{{if $h.AutoDelete}}{{t "system.on"}}{{else}}{{t "system.off"}}{{end}}</dd></div>
     <div><dt>{{t "system.feeds_errors"}}</dt><dd>{{$h.FeedErrors}}</dd></div>
     <div><dt>{{t "system.downloads_failed"}}</dt><dd>{{$h.Failed}}</dd></div>
   </dl>

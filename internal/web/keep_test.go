@@ -35,10 +35,10 @@ func TestTheRuleThatLimitsCopiesIsOnTheSchedulePage(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp()
 	has(t, v.get(keepTab, 200), "Copies gardées", "Tout garder", "Les 10 plus récents", "déjà écoutés", `action="/podcasts/1/modifier/conservation"`)
-	has(t, v.get(keepTab, 200), "désactivée sur ce serveur") // the switch of the server is off in the tests
+	hasNot(t, v.get(keepTab, 200), "NOZCAST_AUTO_DELETE", "désactivée")
 }
 
-func TestARuleThatDeletesNothingIsSavedAtOnce(t *testing.T) {
+func TestTheRuleIsSaved(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp() // one copy only: nothing is beyond ten
 	has(t, v.do("/podcasts/1/modifier/conservation", url.Values{"garder": {"10"}}, keepTab), "Règle enregistrée")
@@ -53,35 +53,13 @@ func TestARuleThatDeletesNothingIsSavedAtOnce(t *testing.T) {
 	}
 }
 
-func TestARuleThatDeletesFilesAsksFirst(t *testing.T) {
+func TestARuleThatDeletesFilesIsSavedAtOnce(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp()
 	withCopies(v) // six copies
-
-	status, to := v.post("/podcasts/1/modifier/conservation", url.Values{"garder": {"3"}}, keepTab)
-	if status != http.StatusSeeOther || to != "/podcasts/1/modifier/conservation?garder=3" {
-		t.Fatalf("POST = %d %s, want a page to confirm", status, to)
-	}
-	if p, _ := v.lib.DB.GetPodcast(t.Context(), 1); p.KeepLast != 0 {
-		t.Fatalf("keep = %d, want nothing saved before the owner agrees", p.KeepLast)
-	}
-	page := v.get(to, 200)
-	has(t, page, "Supprimer d&#39;anciennes copies", "3 fichiers audio", "Oui, appliquer la règle", `name="confirmer"`, `name="garder" value="3"`)
-
-	has(t, v.do("/podcasts/1/modifier/conservation", url.Values{"garder": {"3"}, "confirmer": {"oui"}}, keepTab), "enregistrée")
+	has(t, v.do("/podcasts/1/modifier/conservation", url.Values{"garder": {"3"}}, keepTab), "enregistrée")
 	if p, _ := v.lib.DB.GetPodcast(t.Context(), 1); p.KeepLast != 3 {
-		t.Errorf("keep = %d, want 3 after the owner agreed", p.KeepLast)
-	}
-
-	// Played only: nothing was played, so nothing would go, and the rule is saved without a question.
-	status, to = v.post("/podcasts/1/modifier/conservation", url.Values{"garder": {"3"}, "ecoutes": {"oui"}}, keepTab)
-	if status != http.StatusSeeOther || to != keepTab {
-		t.Errorf("POST = %d %s, want it saved at once: no episode is played", status, to)
-	}
-
-	// The whole list again: the audio of the oldest copies is not touched by the page.
-	if _, err := v.lib.DB.EpisodeView(t.Context(), v.ids["Archivé"]); err != nil {
-		t.Error(err)
+		t.Errorf("keep = %d, want 3", p.KeepLast)
 	}
 }
 
@@ -93,9 +71,6 @@ func TestTheRuleIsRefusedWhenItIsNotOneOfTheChoices(t *testing.T) {
 	}
 	if p, _ := v.lib.DB.GetPodcast(t.Context(), 1); p.KeepLast != 0 {
 		t.Errorf("keep = %d, want 0", p.KeepLast)
-	}
-	if got := v.get("/podcasts/1/modifier/conservation?garder=abc", 400); got == "" {
-		t.Error("the confirmation page must refuse a rule that is not a choice")
 	}
 }
 
@@ -124,15 +99,12 @@ func TestOnlyTheAdministratorChoosesTheRule(t *testing.T) {
 	if status, _ := v.post("/podcasts/1/modifier/conservation", url.Values{"garder": {"3"}}, "/"); status != http.StatusForbidden {
 		t.Errorf("a member chose the rule: %d", status)
 	}
-	v.get("/podcasts/1/modifier/conservation?garder=3", http.StatusForbidden)
 }
 
 func TestTheRuleHasEnglishToo(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp()
-	withCopies(v)
 	v.headers["Accept-Language"] = "en"
 	has(t, v.get(keepTab, 200), "Copies kept", "Keep everything", "The 10 most recent", "already played")
-	_, to := v.post("/podcasts/1/modifier/conservation", url.Values{"garder": {"3"}}, keepTab)
-	has(t, v.get(to, 200), "Delete old copies?", "3 audio files", "Yes, apply the rule")
+	has(t, v.do("/podcasts/1/modifier/conservation", url.Values{"garder": {"3"}}, keepTab), "Rule saved")
 }

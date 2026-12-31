@@ -145,15 +145,14 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 
 	// Only for an administrator: what changes the library, spends the disk or manages the accounts.
 	for route, h := range map[string]pageFunc{
-		"GET /explorer":                            w.explorePage,
-		"GET /podcasts/ajouter":                    w.addPage,
-		"GET /podcasts/{id}/confirmer":             w.confirmPage,
-		"GET /podcasts/{id}/modifier":              w.editPage,
-		"GET /podcasts/{id}/modifier/conservation": w.keepPage,
-		"GET /telechargements":                     w.downloadsPage,
-		"GET /utilisateurs":                        w.usersPage,
-		"GET /systeme":                             w.systemPage,
-		"POST /utilisateurs/{id}/mot-de-passe":     w.resetUserPassword,
+		"GET /explorer":                        w.explorePage,
+		"GET /podcasts/ajouter":                w.addPage,
+		"GET /podcasts/{id}/confirmer":         w.confirmPage,
+		"GET /podcasts/{id}/modifier":          w.editPage,
+		"GET /telechargements":                 w.downloadsPage,
+		"GET /utilisateurs":                    w.usersPage,
+		"GET /systeme":                         w.systemPage,
+		"POST /utilisateurs/{id}/mot-de-passe": w.resetUserPassword,
 	} {
 		mux.HandleFunc(route, w.administrator(w.page(h)))
 	}

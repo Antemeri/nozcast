@@ -639,8 +639,6 @@ type editData struct {
 	Tabs      []choice
 	LocalFeed string
 	Max       int
-	// AutoDelete tells whether this server applies the rule that limits the copies of a podcast.
-	AutoDelete bool
 }
 
 var editTabs = []struct{ key, label string }{{"details", "edit.tab.details"}, {"couverture", "edit.tab.cover"}, {"programmation", "edit.tab.schedule"}, {"groupes", "edit.tab.groups"}}
@@ -650,7 +648,7 @@ func (w *web) editPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	d := editData{Tab: r.URL.Query().Get("onglet"), Max: store.MaxNewPerCheckLimit, AutoDelete: w.Scheduler.AutoDelete()}
+	d := editData{Tab: r.URL.Query().Get("onglet"), Max: store.MaxNewPerCheckLimit}
 	if d.Podcast, err = w.Podcast(r.Context(), id); err != nil {
 		return page{}, err
 	}
