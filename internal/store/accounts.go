@@ -109,7 +109,7 @@ func (s *Store) createUser(ctx context.Context, name, passwordHash string, admin
 		return User{}, ErrAccountExists
 	}
 	for _, u := range users {
-		if normalize(u.Name) == normalize(name) {
+		if AccountKey(u.Name) == AccountKey(name) {
 			return User{}, ErrUserExists
 		}
 	}
@@ -146,6 +146,10 @@ func listUsers(ctx context.Context, q userRows) ([]User, error) {
 // ListUsers returns all the accounts, the oldest first.
 func (s *Store) ListUsers(ctx context.Context) ([]User, error) { return listUsers(ctx, s.db) }
 
+// AccountKey returns what two spellings of the name of an account have in common: neither the case, the accents nor the
+// spaces around it tell two accounts apart.
+func AccountKey(name string) string { return normalize(name) }
+
 // UserByName finds an account by its name, whatever the case and the accents,
 // and returns its password hash. A disabled account is found too: refusing it is for the caller.
 func (s *Store) UserByName(ctx context.Context, name string) (User, string, error) {
@@ -154,7 +158,7 @@ func (s *Store) UserByName(ctx context.Context, name string) (User, string, erro
 		return User{}, "", err
 	}
 	for _, u := range users {
-		if normalize(u.Name) == normalize(name) {
+		if AccountKey(u.Name) == AccountKey(name) {
 			var hash string
 			err := s.db.QueryRowContext(ctx, "SELECT password_hash FROM users WHERE id = ?", u.ID).Scan(&hash)
 			return u, hash, err

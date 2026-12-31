@@ -445,3 +445,18 @@ func TestAStrangerCannotLockSomeoneOutOfTheirHome(t *testing.T) {
 		t.Errorf("from the local network: error = %v, want none", err)
 	}
 }
+
+// An account is found whatever the accents and the spaces of its name, so its limit must not depend on them either.
+func TestTheLimitOfAnAccountCountsEverySpellingOfItsName(t *testing.T) {
+	s, _ := setUp(t)
+	s.addMember(t, "zoé")
+	spellings := []string{"zoé", "zoe", "ZOÈ", " zoê "}
+	for i := range maxAccountFailures {
+		if _, err := s.login(spellings[i%len(spellings)], "a wrong password", fmt.Sprintf("203.0.113.%d", i)); !errors.Is(err, ErrBadCredentials) {
+			t.Fatalf("error = %v, want ErrBadCredentials", err)
+		}
+	}
+	if _, err := s.login("zoë", "a wrong password", "198.51.100.7"); !errors.Is(err, ErrTooManyAttempts) {
+		t.Errorf("error = %v, want ErrTooManyAttempts", err)
+	}
+}

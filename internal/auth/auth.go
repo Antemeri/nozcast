@@ -143,7 +143,7 @@ func (s *Service) SetDisabled(ctx context.Context, id int64, disabled bool) erro
 // Login opens a session through w when the name and the password are right.
 func (s *Service) Login(w http.ResponseWriter, r *http.Request, name, password string) error {
 	ctx := r.Context()
-	try, err := s.startAttempt(s.ClientIP(r), strings.ToLower(strings.TrimSpace(name)))
+	try, err := s.startAttempt(s.ClientIP(r), store.AccountKey(name))
 	if err != nil {
 		return err
 	}
