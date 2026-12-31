@@ -7,8 +7,6 @@ package backup
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -71,18 +69,8 @@ func (b *Backuper) Once(ctx context.Context) error {
 	if _, err := os.Stat(final); err == nil {
 		return nil
 	}
-	// Copied under another name and renamed, so that a crash never leaves a
-	// half-written file that looks like a backup. A copy left by an earlier
-	// crash is useless.
-	part := final + ".part"
-	if err := os.Remove(part); err != nil && !os.IsNotExist(err) {
+	if err := b.db.Backup(ctx, final); err != nil {
 		return err
-	}
-	if err := b.db.Backup(ctx, part); err != nil {
-		return err
-	}
-	if err := os.Rename(part, final); err != nil {
-		return errors.Join(fmt.Errorf("backup: %w", err), os.Remove(part))
 	}
 	b.log.Info("database backed up", "file", final)
 	_ = b.db.LogActivity(ctx, store.Activity{

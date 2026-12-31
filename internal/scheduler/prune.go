@@ -55,6 +55,10 @@ func (s *Scheduler) Prune(ctx context.Context) (int, error) {
 			s.log.Error("audio not removed", "podcast_id", r.PodcastID, "episode_id", r.EpisodeID, "error", err)
 			continue
 		}
+		// A file that is not there counts as removed, unless it is the disk that went away meanwhile.
+		if err := s.files.Check(); err != nil {
+			return removed, err
+		}
 		if errors.Is(err, downloads.ErrMetadata) {
 			// The audio file itself is already gone; log the metadata warning and still update the database.
 			s.log.Warn("audio removed but metadata not updated", "podcast_id", r.PodcastID, "episode_id", r.EpisodeID, "error", err)

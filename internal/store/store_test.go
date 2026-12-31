@@ -260,3 +260,17 @@ func TestBackup(t *testing.T) {
 		t.Errorf("podcasts of the backup = %+v, %v", podcasts, err)
 	}
 }
+
+// A backup only gets its name once it is whole: one cut short by a crash is not taken for a backup.
+func TestABackupIsWrittenUnderAnotherNameFirst(t *testing.T) {
+	s := openTemp(t)
+	path := filepath.Join(t.TempDir(), "copy.db")
+	check(t, os.WriteFile(path+".part", []byte("cut short"), 0o600)) // left by a crash
+	check(t, s.Backup(t.Context(), path))
+	if _, err := os.Stat(path + ".part"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Stat(.part) = %v, want it gone", err)
+	}
+	copied, err := Open(t.Context(), path)
+	check(t, err)
+	check(t, copied.Close())
+}

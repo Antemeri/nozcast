@@ -155,3 +155,24 @@ func TestPruneLeavesACopyForADay(t *testing.T) {
 		t.Errorf("files gone = %v, want the oldest", gone)
 	}
 }
+
+// The disk may go away while the files are being removed: what cannot be seen any more is not forgotten.
+func TestPruneStopsWhenTheDiskGoesAway(t *testing.T) {
+	f := newFixture(t)
+	podcast, audio := f.copies(5)
+	f.keepLast(podcast, 3)
+	root := f.files.Path("")
+	f.now = func() time.Time { // asked for once the disk was checked
+		if err := os.Rename(root, root+"-away"); err == nil {
+			os.Mkdir(root, 0o755)
+		}
+		return f.clock
+	}
+	if n, err := f.Prune(t.Context()); err == nil || n != 0 {
+		t.Errorf("Prune() = %d, %v, want an error and nothing counted", n, err)
+	}
+	list, _, err := f.db.ListEpisodeViews(t.Context(), store.EpisodeFilter{PodcastID: podcast, State: store.StateDownloaded})
+	if err != nil || len(list) != len(audio) {
+		t.Errorf("%d copies known, %v, want all %d", len(list), err, len(audio))
+	}
+}

@@ -389,6 +389,9 @@ func (w *web) uploadCover(r *http.Request) (string, error) {
 	case len(image) > largestCover:
 		return "", userErr("err.image_too_big")
 	}
+	if err := w.Files.Check(); err != nil {
+		return "", err
+	}
 	slug, err := w.DB.EnsureSlug(r.Context(), p.ID, downloads.Slug(p.Title))
 	if err != nil {
 		return "", err
