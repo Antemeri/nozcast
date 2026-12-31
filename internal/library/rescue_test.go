@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Antemeri/nozcast/internal/downloads"
 	"github.com/Antemeri/nozcast/internal/store"
@@ -213,5 +214,57 @@ func TestTheDownloadsFolderFollowsTheChoicesOfTheOwner(t *testing.T) {
 	check(t, l.UpdateSettings(t.Context(), p.ID, store.Settings{Mode: store.ModeStream, MaxNewPerCheck: 3}))
 	if _, err := os.Stat(l.Files.Path("pod")); err == nil {
 		t.Error("a folder was made where the downloads disk is not mounted")
+	}
+}
+
+// addCopy writes an episode with its audio in the folder of the podcast of downloaded.
+func addCopy(t *testing.T, l *Library, e store.Episode) (audio string) {
+	t.Helper()
+	base, err := l.Files.Reserve("pod-2", e)
+	check(t, err)
+	write(t, l, base+".mp3", []byte("audio"))
+	check(t, l.Files.WriteEpisode(base, e, &downloads.AudioFile{File: filepath.Base(base) + ".mp3", Size: 5, SHA256: "x", DownloadedAt: day}, ""))
+	return base + ".mp3"
+}
+
+// The file on the disk keeps the GUID the episode had when it was downloaded; the feed may have given it another one since.
+func TestRebuildRecognisesAnEpisodeWhoseGUIDChanged(t *testing.T) {
+	l, _, _ := newLibrary(t)
+	check(t, os.RemoveAll(l.Files.Path("pod")))
+	check(t, l.Files.WritePodcast("pod-2", store.Podcast{Title: "Pod", FeedURL: "https://h/rss", Subscribed: true}))
+	_, err := l.Files.SaveSnapshot("pod-2", []byte(snapshot), day)
+	check(t, err)
+	published := time.Date(2026, 12, 17, 5, 0, 0, 0, time.UTC)
+	audio := addCopy(t, l, store.Episode{Identity: "old", GUID: "old", Title: "Deux", PublishedAt: published, EnclosureURL: "https://h/2.mp3"})
+
+	db := emptyStore(t)
+	res, err := Rebuild(t.Context(), db, l.Files, day)
+	if err != nil || res.Episodes != 2 || res.Downloaded != 1 || len(res.Problems) != 0 {
+		t.Fatalf("Rebuild() = %+v, %v, want the two episodes of the feed, one of them downloaded", res, err)
+	}
+	episodes, _, err := db.ListEpisodeViews(t.Context(), store.EpisodeFilter{State: store.StateDownloaded})
+	check(t, err)
+	if len(episodes) != 1 || episodes[0].Episode.Identity != "2" || episodes[0].AudioPath != audio {
+		t.Errorf("downloaded = %+v, want episode 2 with the file on the disk", episodes)
+	}
+}
+
+// A feed that gives the GUID of an old episode to a new one must not give it its file too.
+func TestRebuildDoesNotMixTwoEpisodesOfTheSameGUID(t *testing.T) {
+	l, _, _ := newLibrary(t)
+	check(t, os.RemoveAll(l.Files.Path("pod")))
+	check(t, l.Files.WritePodcast("pod-2", store.Podcast{Title: "Pod", FeedURL: "https://h/rss", Subscribed: true}))
+	_, err := l.Files.SaveSnapshot("pod-2", []byte(snapshot), day)
+	check(t, err)
+	addCopy(t, l, store.Episode{Identity: "2", GUID: "2", Title: "Tout autre chose", PublishedAt: day.AddDate(-1, 0, 0), EnclosureURL: "https://h/autre.mp3"})
+
+	db := emptyStore(t)
+	if _, err := Rebuild(t.Context(), db, l.Files, day); err != nil {
+		t.Fatal(err)
+	}
+	episodes, _, err := db.ListEpisodeViews(t.Context(), store.EpisodeFilter{State: store.StateDownloaded})
+	check(t, err)
+	if len(episodes) != 1 || episodes[0].Episode.Title != "Tout autre chose" {
+		t.Errorf("downloaded = %+v, want the old episode only", episodes)
 	}
 }

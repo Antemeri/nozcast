@@ -41,26 +41,32 @@ func Rebuild(ctx context.Context, db *store.Store, files *downloads.Folder, now 
 	res.Problems = problems
 
 	for _, p := range podcasts {
-		var episodes []store.Episode
-		inFeed := map[string]bool{}
+		// The files first, then the feed: it may have changed the GUID of an episode since its download, or
+		// given it to another one, and saving a feed over known episodes is what tells them apart.
+		onDisk := make([]store.Episode, len(p.Episodes))
+		for i, e := range p.Episodes {
+			onDisk[i] = e.Episode
+		}
+		saved, err := db.SavePodcast(ctx, p.Podcast, onDisk, now)
+		if err != nil {
+			return res, fmt.Errorf("%s: %w", p.Slug, err)
+		}
+		list, err := db.ListEpisodes(ctx, saved.PodcastID)
+		if err != nil {
+			return res, err
+		}
+		ids := map[string]int64{} // by the identity written on the disk
+		for _, e := range list {
+			ids[e.Identity] = e.ID
+		}
 		if p.Feed != nil {
 			feed, err := feeds.Parse(p.Feed)
 			if err != nil {
 				res.Problems = append(res.Problems, fmt.Errorf("%s: last feed snapshot: %w", p.Slug, err))
 			}
-			for _, e := range feed.Episodes {
-				inFeed[e.Identity] = true
-				episodes = append(episodes, e)
+			if _, err := db.SavePodcast(ctx, p.Podcast, feed.Episodes, now); err != nil {
+				return res, fmt.Errorf("%s: %w", p.Slug, err)
 			}
-		}
-		for _, e := range p.Episodes {
-			if !inFeed[e.Episode.Identity] {
-				episodes = append(episodes, e.Episode)
-			}
-		}
-		saved, err := db.SavePodcast(ctx, p.Podcast, episodes, now)
-		if err != nil {
-			return res, fmt.Errorf("%s: %w", p.Slug, err)
 		}
 		slug, err := db.EnsureSlug(ctx, saved.PodcastID, p.Slug)
 		if err != nil {
@@ -75,15 +81,10 @@ func Rebuild(ctx context.Context, db *store.Store, files *downloads.Folder, now 
 			return res, fmt.Errorf("%s: %w", p.Slug, err)
 		}
 
-		list, err := db.ListEpisodes(ctx, saved.PodcastID)
-		if err != nil {
+		if list, err = db.ListEpisodes(ctx, saved.PodcastID); err != nil {
 			return res, err
 		}
 		res.Episodes += len(list)
-		ids := map[string]int64{}
-		for _, e := range list {
-			ids[e.Identity] = e.ID
-		}
 		for _, e := range p.Episodes {
 			if e.AudioPath == "" && e.AudioRemovedAt != nil {
 				// Intentionally removed by keep_last: keep the episode in the database without re-downloading it.
