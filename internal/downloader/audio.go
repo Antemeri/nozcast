@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -94,18 +95,19 @@ func (d *Downloader) fetchPart(ctx context.Context, audioURL, base string) (cont
 	}
 	defer resp.Body.Close()
 
+	var whole int64 // size of the whole file, when it is resumed
 	flags := os.O_CREATE | os.O_WRONLY
 	switch {
 	case resp.StatusCode == http.StatusOK:
 		offset = 0
 		flags |= os.O_TRUNC
 	case resp.StatusCode == http.StatusPartialContent && offset > 0 &&
-		strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", offset)) &&
-		validatorOf(resp.Header) == validator:
+		wholeSize(resp.Header.Get("Content-Range"), offset) > offset && validatorOf(resp.Header) == validator:
+		whole = wholeSize(resp.Header.Get("Content-Range"), offset)
 		flags |= os.O_APPEND
 		d.log.Debug("download resumed", "file", base, "offset", offset)
 	case offset > 0 && (resp.StatusCode == http.StatusPartialContent || resp.StatusCode == http.StatusRequestedRangeNotSatisfiable):
-		// The host resumes something else: start over, without a part file this time.
+		// The host resumes something else, or does not tell where the file ends: start over, without a part file this time.
 		resp.Body.Close()
 		idle.Stop()
 		cancel(nil)
@@ -164,7 +166,25 @@ func (d *Downloader) fetchPart(ctx context.Context, audioURL, base string) (cont
 	if resp.ContentLength >= 0 && written != resp.ContentLength {
 		return "", fmt.Errorf("received %d bytes instead of %d", written, resp.ContentLength)
 	}
+	if whole > 0 && offset+written != whole {
+		// The host may answer with less than what was asked. What came is kept: the next try goes on from there.
+		return "", fmt.Errorf("received %d bytes of a file of %d", offset+written, whole)
+	}
 	return resp.Header.Get("Content-Type"), nil
+}
+
+// wholeSize returns the size of the whole file told by a Content-Range that starts at offset, else 0.
+func wholeSize(contentRange string, offset int64) int64 {
+	rest, ok := strings.CutPrefix(contentRange, fmt.Sprintf("bytes %d-", offset))
+	if !ok {
+		return 0
+	}
+	_, size, _ := strings.Cut(rest, "/")
+	n, err := strconv.ParseInt(size, 10, 64)
+	if err != nil {
+		return 0 // "*": the host does not know
+	}
+	return n
 }
 
 type readerFunc func([]byte) (int, error)
