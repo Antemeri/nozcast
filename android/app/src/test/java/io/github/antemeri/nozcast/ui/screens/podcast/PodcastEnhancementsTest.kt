@@ -52,35 +52,27 @@ class PodcastEnhancementsTest {
     }
 
     @Test
-    fun parsePendingDeletionExtractsPluralAndSingularCounts() {
-        val settings = PodcastSettings(keepLast = 5, deletePlayedOnly = true)
-        val plural = PodcastViewModel.parsePendingDeletion(
-            settings,
-            """this rule would delete 12 audio files (456789012 bytes) now or within a week; send "confirm_deletion": true with it to agree""",
-        )
-        assertEquals(12, plural.count)
-        assertEquals(456789012L, plural.bytes)
+    fun keepLastAndDeletePlayedOnlyIncludeConfirmDeletionForLegacyServer() {
+        val keep = PodcastSettings(keepLast = 10).withRetentionConfirmation()
+        assertEquals(true, keep.confirmDeletion)
+        assertTrue(json.encodeToString(keep).contains(""""confirm_deletion":true"""))
 
-        val singular = PodcastViewModel.parsePendingDeletion(
-            settings,
-            """this rule would delete 1 audio file (1024000 bytes) now or within a week; send "confirm_deletion": true with it to agree""",
-        )
-        assertEquals(1, singular.count)
-        assertEquals(1024000L, singular.bytes)
+        val playedOnly = PodcastSettings(deletePlayedOnly = true).withRetentionConfirmation()
+        assertEquals(true, playedOnly.confirmDeletion)
 
-        val fallback = PodcastViewModel.parsePendingDeletion(settings, "custom server message")
-        assertNull(fallback.count)
-        assertNull(fallback.bytes)
-        assertEquals("custom server message", fallback.serverMessage)
+        val unrelated = PodcastSettings(maxNewPerCheck = 5).withRetentionConfirmation()
+        assertNull(unrelated.confirmDeletion)
     }
 
     @Test
-    fun pendingDeletionPrefersTheNumbersOfTheServerToItsSentence() {
-        val pending = PodcastViewModel.parsePendingDeletion(
-            PodcastSettings(keepLast = 5), "cette règle supprimerait des fichiers", wouldDeleteCount = 12, wouldDeleteBytes = 456789012L,
-        )
-        assertEquals(12, pending.count)
-        assertEquals(456789012L, pending.bytes)
+    fun memberPodcastDecodesEmptyFeedUrl() {
+        val raw = """{
+            "id": 2, "title": "L'Heure du Phare", "cover_url": "/api/v1/podcasts/2/cover",
+            "feed_url": "",
+            "episode_count": 4, "downloaded_count": 4, "to_hear_count": 1, "subscribed": true
+        }"""
+        val podcast = json.decodeFromString<Podcast>(raw)
+        assertTrue(podcast.feedUrl.isBlank())
     }
 
     @Test

@@ -5,10 +5,23 @@ import java.net.URLDecoder
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** Serveur choisi dans les réglages. [url] n'a pas de chemin : `https://nozcast.example.com/`. */
-data class ServerConnection(val url: HttpUrl, val token: String) {
-    /** Range les données du téléphone par serveur. Ne contient pas le jeton. */
-    val key get() = url.toString()
+/**
+ * Serveur choisi dans les réglages. [url] n'a pas de chemin : `https://nozcast.example.com/`.
+ * [account] est le nom renvoyé par `/api/v1/me` (null sur un vieux serveur sans `/me`, ou avant
+ * rattachement d'une ancienne connexion).
+ */
+data class ServerConnection(
+    val url: HttpUrl,
+    val token: String,
+    val account: String? = null,
+    /** Faux tant qu'une ancienne connexion (d'avant la gestion multi-comptes) n'est pas encore rattachée. */
+    val accountKnown: Boolean = true,
+) {
+    /** Adresse du serveur seule, pour ce qui est commun à tous les comptes (fichiers audio). */
+    val serverKey: String get() = url.toString()
+
+    /** Range les données du téléphone par serveur et par compte. Ne contient pas le jeton. */
+    val key: String get() = account?.trim()?.takeIf { it.isNotEmpty() }?.let { "$serverKey#$it" } ?: serverKey
 
     // Écrit à la main pour que le jeton n'apparaisse jamais dans un journal.
     override fun toString() = "ServerConnection($url)"

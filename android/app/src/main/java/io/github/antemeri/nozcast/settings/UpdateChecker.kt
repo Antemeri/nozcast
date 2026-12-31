@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -32,7 +33,9 @@ sealed interface UpdateStatus {
  * compatible Obtainium). Aucun appel automatique en arrière-plan.
  */
 object UpdateChecker {
-    private const val RELEASES_URL = "https://api.github.com/repos/Antemeri/nozcast/releases?per_page=15"
+    private const val RELEASES_URL = "https://api.github.com/repos/Antemeri/nozcast/releases"
+    private const val PER_PAGE = 100
+    private const val MAX_PAGES = 10
     private const val TAG_PREFIX = "android-v"
     private val json = Json { ignoreUnknownKeys = true }
     private val http = OkHttpClient.Builder()
@@ -40,24 +43,45 @@ object UpdateChecker {
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    suspend fun check(currentVersion: String): UpdateStatus = withContext(Dispatchers.IO) {
+    suspend fun check(currentVersion: String): UpdateStatus = check(currentVersion, RELEASES_URL)
+
+    internal suspend fun check(
+        currentVersion: String,
+        releasesUrl: String,
+        maxPages: Int = MAX_PAGES,
+        perPage: Int = PER_PAGE,
+    ): UpdateStatus = withContext(Dispatchers.IO) {
         try {
-            val request = Request.Builder()
-                .url(RELEASES_URL)
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "Nozcast-Android/$currentVersion")
-                .build()
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext UpdateStatus.Failed
-                val body = response.body.string()
-                val releases = json.decodeFromString<List<GitHubRelease>>(body)
-                val latest = latestAndroidRelease(releases) ?: return@withContext UpdateStatus.UpToDate
-                if (isNewerVersion(latest.version, currentVersion)) {
-                    UpdateStatus.Available(latest.version, latest.url)
-                } else {
-                    UpdateStatus.UpToDate
+            val base = releasesUrl.toHttpUrl()
+            for (page in 1..maxPages) {
+                val url = base.newBuilder()
+                    .setQueryParameter("per_page", perPage.toString())
+                    .setQueryParameter("page", page.toString())
+                    .build()
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("User-Agent", "Nozcast-Android/$currentVersion")
+                    .build()
+                val (releases, hasNext) = http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext UpdateStatus.Failed
+                    val body = response.body.string()
+                    val list = json.decodeFromString<List<GitHubRelease>>(body)
+                    val link = response.header("Link")
+                    val next = if (link != null) link.contains("""rel="next"""") else list.size >= perPage
+                    list to next
                 }
+                val latest = latestAndroidRelease(releases)
+                if (latest != null) {
+                    return@withContext if (isNewerVersion(latest.version, currentVersion)) {
+                        UpdateStatus.Available(latest.version, latest.url)
+                    } else {
+                        UpdateStatus.UpToDate
+                    }
+                }
+                if (releases.isEmpty() || !hasNext) break
             }
+            UpdateStatus.Failed
         } catch (_: Exception) {
             UpdateStatus.Failed
         }

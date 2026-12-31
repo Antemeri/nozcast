@@ -1,6 +1,5 @@
 package io.github.antemeri.nozcast.data
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -44,12 +43,10 @@ class NotConfiguredException : Exception("Aucun serveur enregistré")
 /** Le serveur refuse l'adresse du flux qu'on lui donne. */
 class BadFeedException(val refusal: HttpException) : Exception(refusal)
 
-/** Un refus de l'API : `{"error":"..."}`, avec ce qu'une règle `keep_last` supprimerait. */
+/** Un refus de l'API : `{"error":"..."}`. */
 @Serializable
 internal data class ApiErrorBody(
     val error: String = "",
-    @SerialName("would_delete_count") val wouldDeleteCount: Int? = null,
-    @SerialName("would_delete_bytes") val wouldDeleteBytes: Long? = null,
 )
 
 private val ErrorJson = Json { ignoreUnknownKeys = true }

@@ -61,7 +61,9 @@ class QueueRepository(
     /** Envoie ce qui attend, puis relit la file du serveur. Lève une erreur s'il ne répond pas. */
     suspend fun sync() = syncing.withLock {
         server.use { connection, api ->
+            if (!connection.accountKnown) return@use
             dao.changes(connection.key).forEach {
+                if (server.current() != connection) return@use
                 api.send(it)
                 dao.forget(it.id)
             }

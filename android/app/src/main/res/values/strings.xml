@@ -284,14 +284,7 @@
     <string name="podcast_delete_played_only_hint">Keep older episodes that nobody has played to the end.</string>
     <string name="podcast_keep_hint_all">The server keeps every downloaded episode without limit.</string>
     <string name="podcast_keep_hint_active">Older copies are deleted, except the ones queued, in a playlist or in progress.</string>
-    <string name="podcast_keep_hint_inactive">Rule saved, but automatic deletion (NOZCAST_AUTO_DELETE) is disabled on the server.</string>
-    <string name="podcast_keep_confirm_title">Delete older copies?</string>
-    <plurals name="podcast_keep_confirm_text">
-        <item quantity="one">This rule will delete %1$d audio file (%2$s) on the server now or within a week. Continue?</item>
-        <item quantity="other">This rule will delete %1$d audio files (%2$s) on the server now or within a week. Continue?</item>
-    </plurals>
-    <string name="podcast_keep_confirm_fallback">This rule will delete older audio copies on the server. Continue?</string>
-    <string name="podcast_keep_confirm_button">Confirm</string>
+    <string name="podcast_keep_hint_inactive">This server does not delete older copies yet. Update it to apply this rule.</string>
     <string name="podcast_check_every">Check the feed</string>
     <string name="podcast_check_server">Server setting</string>
     <string name="podcast_check_minutes">%1$d min</string>

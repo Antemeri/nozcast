@@ -51,6 +51,8 @@
     <string name="settings_cover_tints_hint">Colore le haut des écrans avec la pochette</string>
     <string name="settings_living_player">Fond qui suit la voix</string>
     <string name="settings_living_player_hint">Fait bouger doucement la couleur du lecteur</string>
+    <string name="settings_chapter_images">Images des chapitres</string>
+    <string name="settings_chapter_images_hint">Elles viennent du site du podcast, qui voit alors l\'adresse du téléphone</string>
     <string name="settings_language">Langue</string>
     <string name="settings_language_system">Langue du système</string>
     <string name="settings_language_french">Français</string>

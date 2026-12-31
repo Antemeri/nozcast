@@ -23,6 +23,7 @@ import io.github.antemeri.nozcast.data.api.FolderPodcastIds
 import io.github.antemeri.nozcast.data.api.GroupList
 import io.github.antemeri.nozcast.data.api.ListeningStats
 import io.github.antemeri.nozcast.data.api.MarkOlderRequest
+import io.github.antemeri.nozcast.data.api.Me
 import io.github.antemeri.nozcast.data.api.NewBookmark
 import io.github.antemeri.nozcast.data.api.Playlist
 import io.github.antemeri.nozcast.data.api.PlaylistDetail
@@ -426,6 +427,13 @@ class PodcastRepository(
 
     /** Essaie un serveur sans l'enregistrer. */
     suspend fun test(connection: ServerConnection): ServerStatus = client.api(connection).status()
+
+    /** Identifie le compte lié à [connection], ou null si un vieux serveur ne connaît pas `/me`. */
+    suspend fun me(connection: ServerConnection): Me? = try {
+        client.api(connection).me()
+    } catch (e: HttpException) {
+        if (e.code() == 404 || e.code() == 405 || e.code() == 501) null else throw e
+    }
 
     private fun listName(podcastId: Long, state: String?, listening: String?, groupId: Long?) =
         "podcast/$podcastId/episodes/${state.orEmpty()}/${listening.orEmpty()}" +

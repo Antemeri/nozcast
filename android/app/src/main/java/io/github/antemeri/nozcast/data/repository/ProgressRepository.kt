@@ -63,7 +63,9 @@ class ProgressRepository(
     /** Envoie tout ce qui attend. Lève une erreur réseau si le serveur ne répond pas. */
     suspend fun push() = sending.withLock {
         server.use { connection, api ->
+            if (!connection.accountKnown) return@use
             do {
+                if (server.current() != connection) break
                 val rows = dao.pending(connection.key, BATCH)
                 if (rows.isEmpty()) break
                 val kept = api.sendProgress(ProgressList(rows.map { it.toApi() }))
@@ -80,6 +82,7 @@ class ProgressRepository(
     suspend fun sync() {
         push()
         server.use { connection, api ->
+            if (!connection.accountKnown) return@use
             val changes = api.progressSince(dao.revision(connection.key) ?: 0)
             writing.withLock {
                 changes.progress.forEach { receive(connection.key, it) }
@@ -112,7 +115,7 @@ class ProgressRepository(
         val remote = withTimeoutOrNull(SERVER_PATIENCE) {
             loading(onError = {}) {
                 this@ProgressRepository.server.use { connection, api ->
-                    if (connection.key == server) api.episode(episodeId) else null
+                    if (connection.accountKnown && connection.key == server) api.episode(episodeId) else null
                 }
             }
         }

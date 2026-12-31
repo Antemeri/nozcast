@@ -73,8 +73,32 @@ class ConnectionStore(
             store.edit {
                 it[URL] = connection.url.toString()
                 it[TOKEN] = token
+                it[ACCOUNT] = connection.account?.trim().orEmpty()
             }
         }
+    }
+
+    /**
+     * Rattache une ancienne connexion (sans clé `server_account`) au compte identifié par son jeton.
+     * Ne fait rien si la connexion a changé entre-temps (ex. bascule vers un autre compte).
+     */
+    suspend fun claimAccount(expectedUrl: okhttp3.HttpUrl, expectedToken: String, account: String): Boolean =
+        withContext(Dispatchers.IO) {
+            var claimed = false
+            store.edit {
+                val savedUrl = it[URL]
+                val savedToken = it[TOKEN]?.let(cipher::decrypt)
+                if (savedUrl == expectedUrl.toString() && savedToken == expectedToken && it[ACCOUNT] == null) {
+                    it[ACCOUNT] = account.trim()
+                    claimed = true
+                }
+            }
+            claimed
+        }
+
+    /** Prénom déjà mémorisé par AccountRepository avant la mise à jour, s'il existe. */
+    suspend fun legacyAccountName(): String? = withContext(Dispatchers.IO) {
+        store.data.first()[LEGACY_ACCOUNT_NAME]?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun read(settings: Preferences): ServerConnection? {
@@ -85,11 +109,20 @@ class ConnectionStore(
         } else {
             BuildConfig.DEBUG_SERVER_TOKEN // vide hors du build debug
         }
-        return if (token.isNullOrBlank()) null else ServerConnection(url, token)
+        if (token.isNullOrBlank()) return null
+        if (savedUrl == null) return ServerConnection(url, token)
+        val savedAccount = settings[ACCOUNT]
+        return if (savedAccount != null) {
+            ServerConnection(url, token, account = savedAccount.ifBlank { null }, accountKnown = true)
+        } else {
+            ServerConnection(url, token, account = null, accountKnown = false)
+        }
     }
 
     private companion object {
         val URL = stringPreferencesKey("server_url")
         val TOKEN = stringPreferencesKey("server_token")
+        val ACCOUNT = stringPreferencesKey("server_account")
+        val LEGACY_ACCOUNT_NAME = stringPreferencesKey("account_name")
     }
 }

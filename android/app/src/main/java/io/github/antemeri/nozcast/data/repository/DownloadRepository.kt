@@ -38,7 +38,7 @@ class AudioFiles(private val root: File) {
         return complete(server, id).takeIf { it.isFile }
     }
 
-    private fun folder(server: String) = File(root, server.encodeUtf8().sha256().hex().take(16))
+    private fun folder(server: String) = File(root, server.substringBefore('#').encodeUtf8().sha256().hex().take(16))
 
     companion object {
         private val AudioPath = Regex("/api/v1/episodes/(\\d+)/audio")
@@ -78,18 +78,23 @@ class DownloadRepository(
 
     suspend fun remove(server: String, episodeId: Long) {
         dao.delete(server, episodeId)
-        withContext(Dispatchers.IO) {
-            files.complete(server, episodeId).delete()
-            files.partial(server, episodeId).delete()
+        val serverKey = server.substringBefore('#')
+        if (dao.countForServer(serverKey, "$serverKey#", episodeId) == 0) {
+            withContext(Dispatchers.IO) {
+                files.complete(server, episodeId).delete()
+                files.partial(server, episodeId).delete()
+            }
         }
     }
 
     /** Télécharge tout ce qui attend, un épisode à la fois. Renvoie faux s'il faudra réessayer. */
     suspend fun run(): Boolean = running.withLock {
         val server = server.current()
+        if (!server.accountKnown) return true
         val postponed = mutableSetOf<Long>()
         val asked = mutableListOf<Long>()
         while (true) {
+            if (this.server.current().key != server.key) break
             // Relu à chaque tour : un épisode a pu être ajouté pendant le précédent.
             val next = dao.waiting(server.key).firstOrNull { it.episode.episodeId !in postponed } ?: break
             asked += next.episode.episodeId
@@ -105,6 +110,12 @@ class DownloadRepository(
 
     private suspend fun fetch(server: ServerConnection, download: Download) {
         val id = download.episode.episodeId
+        val complete = files.complete(server.key, id)
+        if (complete.isFile) {
+            val size = complete.length()
+            dao.update(server.key, id, Download.DONE, size, size, download.etag)
+            return
+        }
         val part = files.partial(server.key, id)
         val have = if (download.etag != null && part.isFile) part.length() else 0
         val request = Request.Builder().url(checkNotNull(server.url.resolve(AudioFiles.path(id))))
@@ -163,11 +174,16 @@ class DownloadRepository(
         }
         if (kept && total > 0 && bytes != total) throw IOException("Fichier incomplet")
         val complete = files.complete(server.key, id)
+        val serverKey = server.serverKey
         if (!kept || dao.find(server.key, id) == null) {
-            part.delete() // retiré pendant le téléchargement
+            if (dao.countForServer(serverKey, "$serverKey#", id) == 0) {
+                part.delete() // retiré pendant le téléchargement
+            }
         } else {
             if (!part.renameTo(complete)) throw IOException("Fichier impossible à renommer")
-            if (!note(Download.DONE, bytes)) complete.delete()
+            if (!note(Download.DONE, bytes) && dao.countForServer(serverKey, "$serverKey#", id) == 0) {
+                complete.delete()
+            }
         }
     }
 

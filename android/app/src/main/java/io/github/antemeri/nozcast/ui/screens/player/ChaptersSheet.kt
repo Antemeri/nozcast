@@ -28,6 +28,7 @@ fun ChaptersSheet(
     positionSeconds: Int,
     onDismiss: () -> Unit,
     onSeek: (Int) -> Unit,
+    showChapterImages: Boolean = false,
 ) {
     val activeIndex = currentChapterIndex(chapters, positionSeconds)
     NozcastSheet(onDismiss) { close ->
@@ -48,6 +49,7 @@ fun ChaptersSheet(
                     chapter = chapter,
                     enabled = true,
                     active = index == activeIndex,
+                    showImages = showChapterImages,
                     onPlayAt = { secs -> onSeek(secs); close() },
                 )
             }

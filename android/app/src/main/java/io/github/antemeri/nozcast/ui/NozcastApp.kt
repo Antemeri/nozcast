@@ -571,6 +571,7 @@ fun NozcastApp(
                             }
                         } else null,
                         voiceLevel = if (appSettings.livingPlayer) playerViewModel::voiceLevel else null,
+                        showChapterImages = appSettings.chapterImages,
                         hideCover = hideCover,
                         onCoverPositioned = { rect -> morph.fullCoverBounds = rect },
                     )
@@ -617,6 +618,7 @@ fun NozcastApp(
                 positionSeconds = (positionMs() / 1000L).toInt(),
                 onDismiss = { chaptersOpen = false },
                 onSeek = { secs -> playerViewModel.seekTo(secs * 1000L) },
+                showChapterImages = appSettings.chapterImages,
             )
         }
         if (speedOpen) {
@@ -1200,8 +1202,6 @@ private fun MainLayer(
                                 onCheckEvery = podcast::setCheckEvery,
                                 onKeepLast = podcast::setKeepLast,
                                 onDeletePlayedOnly = podcast::setDeletePlayedOnly,
-                                onConfirmDeletion = podcast::confirmDeletion,
-                                onCancelDeletion = podcast::cancelDeletion,
                                 onCheckNow = { podcast.checkNow() },
                                 onDownloadAll = { podcast.downloadAll() },
                                 onUnsubscribe = { podcast.unsubscribe() },
@@ -1260,6 +1260,7 @@ private fun MainLayer(
                             onShowTranscript = episodePage::showTranscript,
                             onAddBookmark = episodePage::addBookmark,
                             onDeleteBookmark = episodePage::deleteBookmark,
+                            showChapterImages = appSettings.chapterImages,
                         )
                     }
                 }

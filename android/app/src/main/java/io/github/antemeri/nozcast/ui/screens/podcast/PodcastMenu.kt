@@ -57,8 +57,6 @@ class PodcastActions(
     val onCheckEvery: (Int) -> Unit,
     val onKeepLast: (Int) -> Unit,
     val onDeletePlayedOnly: (Boolean) -> Unit,
-    val onConfirmDeletion: () -> Unit,
-    val onCancelDeletion: () -> Unit,
     val onCheckNow: () -> Unit,
     val onDownloadAll: () -> Unit,
     val onUnsubscribe: () -> Unit,
@@ -79,7 +77,6 @@ private enum class Page { Menu, Details, Settings, Skip, Folders, Alerts }
 fun PodcastMenu(
     podcast: PodcastUi,
     autoDelete: Boolean,
-    pendingDeletion: PendingDeletion?,
     actions: PodcastActions?,
     onDismiss: () -> Unit,
     onSaveSkip: ((Int, Int) -> Unit)? = null,
@@ -157,35 +154,7 @@ fun PodcastMenu(
             )
             null -> Unit
         }
-        if (pendingDeletion != null && actions != null) {
-            DeletionConfirmDialog(pendingDeletion, actions.onConfirmDeletion, actions.onCancelDeletion)
-        }
     }
-}
-
-@Composable
-internal fun DeletionConfirmDialog(
-    pending: PendingDeletion,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val text = if (pending.count != null && pending.bytes != null) {
-        pluralStringResource(
-            R.plurals.podcast_keep_confirm_text,
-            pending.count,
-            pending.count,
-            sizeText(pending.bytes),
-        )
-    } else {
-        pending.serverMessage.ifBlank { stringResource(R.string.podcast_keep_confirm_fallback) }
-    }
-    ConfirmDialog(
-        title = R.string.podcast_keep_confirm_title,
-        text = text,
-        confirmLabel = R.string.podcast_keep_confirm_button,
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-    )
 }
 
 private enum class Confirm { DownloadAll, Unsubscribe }

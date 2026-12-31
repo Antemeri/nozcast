@@ -41,6 +41,8 @@ data class AppSettings(
     val soundBar: Boolean = true,
     /** Laisser le fond du lecteur bouger à peine avec la voix. */
     val livingPlayer: Boolean = true,
+    /** Charger les images de chapitres depuis le site du podcast (désactivé par défaut pour la vie privée). */
+    val chapterImages: Boolean = false,
     /** Nouveaux épisodes à signaler. */
     val alerts: AlertSettings = AlertSettings(),
     /** La permission « réseau local » a déjà été demandée au premier lancement. */
@@ -72,6 +74,10 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
 
     suspend fun current(): AppSettings = state.filterNotNull().first()
 
+    suspend fun migrateServer(from: String, to: String) {
+        update { it.migrateServer(from, to) }
+    }
+
     suspend fun update(change: (AppSettings) -> AppSettings) {
         store.edit {
             val new = change(read(it))
@@ -87,6 +93,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             it[COVER_TINTS] = new.coverTints
             it[SOUND_BAR] = new.soundBar
             it[LIVING_PLAYER] = new.livingPlayer
+            it[CHAPTER_IMAGES] = new.chapterImages
             it[ALERTS] = writeAlerts(new.alerts)
             it[LOCAL_NETWORK_ASKED] = new.localNetworkAsked
             it[SHOW_INBOX] = new.showInbox
@@ -114,6 +121,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
             coverTints = saved[COVER_TINTS] ?: default.coverTints,
             soundBar = saved[SOUND_BAR] ?: default.soundBar,
             livingPlayer = saved[LIVING_PLAYER] ?: default.livingPlayer,
+            chapterImages = saved[CHAPTER_IMAGES] ?: default.chapterImages,
             alerts = readAlerts(saved[ALERTS]),
             localNetworkAsked = saved[LOCAL_NETWORK_ASKED] ?: default.localNetworkAsked,
             showInbox = saved[SHOW_INBOX] ?: default.showInbox,
@@ -139,6 +147,7 @@ class AppSettingsStore(context: Context, scope: CoroutineScope) {
         val COVER_TINTS = booleanPreferencesKey("cover_tints")
         val SOUND_BAR = booleanPreferencesKey("sound_bar")
         val LIVING_PLAYER = booleanPreferencesKey("living_player")
+        val CHAPTER_IMAGES = booleanPreferencesKey("chapter_images")
         val ALERTS = stringPreferencesKey("alerts")
         val LOCAL_NETWORK_ASKED = booleanPreferencesKey("local_network_asked")
         val SHOW_INBOX = booleanPreferencesKey("show_inbox")

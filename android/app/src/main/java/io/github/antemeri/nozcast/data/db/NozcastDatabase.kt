@@ -195,6 +195,14 @@ interface DownloadDao {
 
     @Query("DELETE FROM download WHERE server = :server AND episodeId = :episodeId")
     suspend fun delete(server: String, episodeId: Long)
+
+    /** Nombre de comptes sur ce serveur qui gardent encore une copie locale de cet épisode. */
+    @Query(
+        "SELECT COUNT(*) FROM download WHERE " +
+            "(server = :serverKey OR substr(server, 1, length(:serverPrefix)) = :serverPrefix) " +
+            "AND episodeId = :episodeId"
+    )
+    suspend fun countForServer(serverKey: String, serverPrefix: String, episodeId: Long): Int
 }
 
 @Dao
@@ -257,6 +265,68 @@ interface SavedPageDao {
     suspend fun trim(server: String, keep: Int)
 }
 
+@Dao
+interface AccountMigrationDao {
+    @Query("UPDATE OR IGNORE progress SET server = :to WHERE server = :from")
+    suspend fun moveProgress(from: String, to: String)
+
+    @Query("DELETE FROM progress WHERE server = :from")
+    suspend fun clearProgress(from: String)
+
+    @Query("UPDATE OR IGNORE last_episode SET server = :to WHERE server = :from")
+    suspend fun moveLastEpisode(from: String, to: String)
+
+    @Query("DELETE FROM last_episode WHERE server = :from")
+    suspend fun clearLastEpisode(from: String)
+
+    @Query("UPDATE OR IGNORE podcast_speed SET server = :to WHERE server = :from")
+    suspend fun movePodcastSpeed(from: String, to: String)
+
+    @Query("DELETE FROM podcast_speed WHERE server = :from")
+    suspend fun clearPodcastSpeed(from: String)
+
+    @Query("UPDATE OR IGNORE saved_page SET server = :to WHERE server = :from")
+    suspend fun moveSavedPage(from: String, to: String)
+
+    @Query("DELETE FROM saved_page WHERE server = :from")
+    suspend fun clearSavedPage(from: String)
+
+    @Query("UPDATE OR IGNORE progress_revision SET server = :to WHERE server = :from")
+    suspend fun moveProgressRevision(from: String, to: String)
+
+    @Query("DELETE FROM progress_revision WHERE server = :from")
+    suspend fun clearProgressRevision(from: String)
+
+    @Query("UPDATE OR IGNORE queue_item SET server = :to WHERE server = :from")
+    suspend fun moveQueueItem(from: String, to: String)
+
+    @Query("DELETE FROM queue_item WHERE server = :from")
+    suspend fun clearQueueItem(from: String)
+
+    @Query("UPDATE queue_change SET server = :to WHERE server = :from")
+    suspend fun moveQueueChange(from: String, to: String)
+
+    @Query("UPDATE OR IGNORE download SET server = :to WHERE server = :from")
+    suspend fun moveDownload(from: String, to: String)
+
+    @Query("DELETE FROM download WHERE server = :from")
+    suspend fun clearDownload(from: String)
+
+    /** Rattache les données rangées par adresse seule (`from`) au compte identifié (`to`). */
+    @Transaction
+    suspend fun migrateServer(from: String, to: String) {
+        if (from == to) return
+        moveProgress(from, to); clearProgress(from)
+        moveLastEpisode(from, to); clearLastEpisode(from)
+        movePodcastSpeed(from, to); clearPodcastSpeed(from)
+        moveSavedPage(from, to); clearSavedPage(from)
+        moveProgressRevision(from, to); clearProgressRevision(from)
+        moveQueueItem(from, to); clearQueueItem(from)
+        moveQueueChange(from, to)
+        moveDownload(from, to); clearDownload(from)
+    }
+}
+
 /**
  * Passage de la version 1 à la 2 : Room ajoute les nouvelles tables et retire l'ancienne vitesse
  * unique, sans toucher aux positions d'écoute.
@@ -283,6 +353,7 @@ abstract class NozcastDatabase : RoomDatabase() {
     abstract fun savedPages(): SavedPageDao
     abstract fun queue(): QueueDao
     abstract fun downloads(): DownloadDao
+    abstract fun migration(): AccountMigrationDao
 
     companion object {
         fun open(context: Context): NozcastDatabase =

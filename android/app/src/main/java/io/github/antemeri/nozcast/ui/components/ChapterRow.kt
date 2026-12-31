@@ -40,6 +40,10 @@ fun currentChapterIndex(chapters: List<Chapter>, positionSeconds: Int): Int {
     return found
 }
 
+/** Adresse de l'image d'un chapitre, seulement si l'utilisateur a autorisé leur chargement. */
+internal fun Chapter.displayedImageUrl(enabled: Boolean): String? =
+    if (enabled) imageUrl?.takeIf(::isWebLink) else null
+
 /**
  * Une ligne de chapitre (utilisée sur la fiche épisode et dans le panneau du lecteur) :
  * miniature optionnelle, horodatage, titre et lien externe optionnel.
@@ -51,11 +55,12 @@ fun ChapterRow(
     onPlayAt: (Int) -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    showImages: Boolean = false,
 ) {
     val start = chapter.startSeconds.toInt().coerceAtLeast(0)
     val browser = LocalUriHandler.current
     val link = chapter.url?.takeIf(::isWebLink)
-    val image = chapter.imageUrl?.takeIf(::isWebLink)
+    val image = chapter.displayedImageUrl(showImages)
 
     Row(
         modifier
