@@ -209,6 +209,20 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Android App
 
+### [Unreleased]
+
+#### Added
+- **Chapter images** in *Settings → Appearance*, off by default: when turned off, the app does not contact the podcast's website to load chapter pictures, while keeping their titles and links.
+
+#### Changed
+- Limiting the copies a podcast keeps no longer asks for a second confirmation, and no longer mentions `NOZCAST_AUTO_DELETE`. It still works with server 0.16.2 as well as the next server.
+
+#### Fixed
+- **Accounts on the same server no longer mix:** progress, queue, pending changes, sync revision, last episode, per-podcast speeds, sound and alert settings, cached pages and new-episode tracking are now stored per server and per account. Existing data is migrated to the connected account without losing pending listens or downloads, and removing a download on one account keeps the audio file for another account that also downloaded it.
+- **App updates stay visible** even when many server releases are published in between: the manual update check reads up to 100 releases per page across pages and reports a failure if no stable `android-v*` release is found instead of saying the app is up to date.
+
+---
+
 ### [android-v0.7.1] — 2026-12-23
 
 #### Changed
