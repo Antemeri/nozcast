@@ -69,9 +69,10 @@ class DownloadRepository(
         onAdded()
     }
 
-    /** Vrai s'il reste des copies à télécharger (en attente ou en cours) sur le serveur actuel. */
+    /** Vrai s'il reste des copies à télécharger (en attente ou en cours) sur le compte actif et connu. */
     suspend fun hasWaiting(): Boolean = try {
-        dao.waiting(server.current().key).isNotEmpty()
+        val current = server.current()
+        current.accountKnown && dao.waiting(current.key).isNotEmpty()
     } catch (_: NotConfiguredException) {
         false
     }
