@@ -32,6 +32,8 @@
   };
   const all = (selector, root = document) => root.querySelectorAll(selector);
   const show = (name, text) => all(`[data-show="${name}"]`, player).forEach((el) => { if (el.textContent !== text) el.textContent = text; });
+  // The errors have their own place: the player is hidden until an episode is chosen.
+  const showError = (text) => { document.getElementById("error").textContent = text; };
   const storage = { // may be refused by the browser
     get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
     set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* not essential */ } },
@@ -81,7 +83,7 @@
     audio.src = `/api/v1/episodes/${e.id}/audio`;
     audio.playbackRate = audio.defaultPlaybackRate = speedFor(e);
     showSpeed();
-    show("error", "");
+    showError("");
     all("[data-seal]", player).forEach((seal) => { seal.hidden = (seal.dataset.seal === "downloaded") !== e.downloaded; });
     show("title", e.title);
     show("podcast", e.podcast);
@@ -122,7 +124,7 @@
   }
 
   function fail() {
-    show("error", episode?.downloaded === false
+    showError(episode?.downloaded === false
       ? say("stream_failed")
       : say("play_failed"));
     refresh();
@@ -131,7 +133,7 @@
   function toggle() {
     if (!episode) return;
     if (!audio.paused) { audio.pause(); return; }
-    show("error", "");
+    showError("");
     if (audio.error) { // try again from the same place
       startAt = savedAt;
       audio.load();
@@ -359,9 +361,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ position_seconds: at, note: note.trim() }),
         });
-        if (!r.ok) show("error", say("bookmark_failed"));
+        if (!r.ok) showError(say("bookmark_failed"));
       } catch {
-        show("error", say("offline"));
+        showError(say("offline"));
       }
     },
     close: (button) => button.closest("dialog").close(),
@@ -551,7 +553,25 @@
     if (document.activeElement === document.body) document.getElementById("page").focus({ preventScroll: true });
   });
   document.addEventListener("htmx:historyRestore", mark);
-  document.addEventListener("htmx:sendError", () => show("error", say("offline")));
+
+  // A page that does not come is told, and the one that is there stays.
+  let pageFailed = false;
+  const failPage = (message) => { pageFailed = true; showError(say(message)); };
+  document.addEventListener("htmx:sendError", () => failPage("offline"));
+  document.addEventListener("htmx:historyCacheMissLoadError", () => failPage("page_failed"));
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    const { target, xhr, serverResponse } = event.detail;
+    // The errors of Nozcast are whole pages. What stands in front of it answers with something else, which would
+    // leave nothing on the screen.
+    const usable = target?.id === "page" ? serverResponse.includes('id="page"') : xhr.status < 400;
+    if (!usable && event.detail.shouldSwap) {
+      event.detail.shouldSwap = false;
+      failPage("page_failed");
+    } else if (pageFailed) {
+      pageFailed = false;
+      showError("");
+    }
+  });
 
   showSpeed();
   if (volumeSettable) {

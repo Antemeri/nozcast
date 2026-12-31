@@ -147,7 +147,6 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 		"downloads_dir", cfg.DownloadsDir,
 		"refresh_interval", cfg.RefreshInterval.String(),
 		"backup_keep", cfg.BackupKeep,
-		"auto_delete", cfg.AutoDelete,
 		"update_check", cfg.UpdateCheck,
 	)
 
@@ -163,7 +162,6 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 		sched.WithClient(feeds.NewClient(userAgent()))
 		downloads.WithLocalClients()
 	}
-	sched.WithAutoDelete(cfg.AutoDelete)
 	if cfg.NotifyURL != "" {
 		sched.WithAlerts(time.Duration(cfg.FeedAlertDays)*24*time.Hour, notify.New(cfg.NotifyURL, userAgent()))
 	}

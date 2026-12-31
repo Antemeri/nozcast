@@ -38,8 +38,6 @@ type Config struct {
 	PodcastIndexKey    string // optional API key for Podcast Index directory search
 	PodcastIndexSecret string // matching secret; never logged or shown in errors
 
-	AutoDelete bool // the rules that limit the copies of a podcast may delete audio files; off by default
-
 	UpdateCheck bool // ask GitHub once a day whether a newer version is out
 
 	TrustedProxies []netip.Prefix // reverse proxies allowed to supply X-Forwarded-For; empty trusts none
@@ -108,9 +106,6 @@ func Load(getenv func(string) string) (Config, error) {
 		check("NOZCAST_PODCASTINDEX_KEY", errors.New("must be set together with NOZCAST_PODCASTINDEX_SECRET"))
 	}
 
-	cfg.AutoDelete, err = parseSwitch(get("NOZCAST_AUTO_DELETE", "false"))
-	check("NOZCAST_AUTO_DELETE", err)
-
 	cfg.UpdateCheck, err = parseSwitch(get("NOZCAST_UPDATE_CHECK", "true"))
 	check("NOZCAST_UPDATE_CHECK", err)
 
@@ -154,7 +149,7 @@ func checkPublicURL(raw string) error {
 }
 
 // parseCount reads a number from 0 to a million, which keeps gigabytes far from overflowing.
-// parseSwitch reads a yes or a no, and nothing else: a typo must not turn a deletion on.
+// parseSwitch reads a yes or a no, and nothing else: a typo must not pass for one of them.
 func parseSwitch(text string) (bool, error) {
 	switch strings.ToLower(strings.TrimSpace(text)) {
 	case "true", "1", "yes", "on":

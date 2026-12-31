@@ -282,7 +282,15 @@ LEFT JOIN user_podcast_prefs upp ON upp.user_id = ` + addArg(uid) + ` AND upp.po
 		}
 		views = append(views, v)
 	}
-	return views, total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if len(views) == 0 && f.Offset > 0 { // past the last one: no row was there to tell how many there are
+		rows.Close()
+		f.Limit, f.Offset = 1, 0
+		_, total, err = s.ListEpisodeViews(ctx, f)
+	}
+	return views, total, err
 }
 
 // SeasonCount is a season of a podcast and the number of its episodes.

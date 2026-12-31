@@ -344,7 +344,6 @@ func (v *visitor) sampleLibrary() []screen {
 		{template: "edit", path: of("/podcasts/%d/modifier?onglet=details", first)},
 		{template: "edit", path: of("/podcasts/%d/modifier?onglet=programmation", first), name: "edit-schedule"},
 		{template: "edit", path: of("/podcasts/%d/modifier?onglet=groupes&analyser=1", first), name: "edit-groups"},
-		{template: "keep", path: of("/podcasts/%d/modifier/conservation?garder=3", podcasts[4])}, // no playlist holds its episodes
 		{template: "error", path: "/nulle-part"},
 	}
 }

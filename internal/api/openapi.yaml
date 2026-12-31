@@ -436,10 +436,8 @@ paths:
         and the podcast stays as it was.
 
         `keep_last` limits the copies kept in the `auto` mode (see `Podcast`). It is cleared when the
-        mode is no longer `auto`, and refused (400) for another mode. A rule that would delete audio
-        files now is answered 409, with how many in `error`, and is only saved when the same request
-        holds `confirm_deletion: true`: the server deletes nothing else, ever. Even then, nothing is
-        deleted unless `auto_delete` of `/status` is true.
+        mode is no longer `auto`, and refused (400) for another mode. The rule is applied within the
+        hour: the oldest audio files are deleted beyond the copies kept.
       requestBody:
         required: true
         content:
@@ -1429,8 +1427,6 @@ components:
       required: [error]
       properties:
         error: { type: string }
-        would_delete_count: { type: integer, description: "Audio files that a `keep_last` rule would delete, when it is refused (409) without `confirm_deletion`" }
-        would_delete_bytes: { type: integer, format: int64, description: "Their size" }
     DirectoryResult:
       type: object
       required: [title, feed_url]
@@ -1472,7 +1468,7 @@ components:
             feed_error_count: { type: integer, description: "Podcasts whose last check failed" }
             free_bytes: { type: integer, format: int64, description: "Free space on the downloads disk" }
             downloads_error: { type: string, description: "Why the downloads folder cannot be used, absent if all is well. The exact reason is for the administrators" }
-            auto_delete: { type: boolean, description: "The server applies the `keep_last` rules of the podcasts (`NOZCAST_AUTO_DELETE`); false by default, then nothing is deleted" }
+            auto_delete: { type: boolean, deprecated: true, description: "Always true: the `keep_last` rules of the podcasts are applied" }
     DownloadMode:
       type: string
       description: |
@@ -1488,8 +1484,8 @@ components:
         max_new_per_check: { type: integer, minimum: 1, maximum: 50 }
         check_every_minutes: { type: integer, enum: [0, 30, 60, 120, 360, 720, 1440] }
         keep_last: { type: integer, enum: [0, 3, 5, 10, 20, 50], description: "Copies kept, the most recent; 0 keeps all of them" }
-        delete_played_only: { type: boolean, description: "Beyond the copies kept, only the episodes that were played are deleted" }
-        confirm_deletion: { type: boolean, description: "Agrees that the rule deletes audio files now, see above; not stored" }
+        delete_played_only: { type: boolean, description: "Beyond the copies kept, only the episodes that were played, or marked as played, are deleted" }
+        confirm_deletion: { type: boolean, deprecated: true, description: "Not needed any more: accepted and ignored" }
     Podcast:
       allOf:
         - $ref: "#/components/schemas/Counts"
@@ -1504,14 +1500,14 @@ components:
             author: { type: string }
             link: { type: string }
             language: { type: string }
-            feed_url: { type: string }
+            feed_url: { type: string, description: "Empty for a member: only an administrator sees the address of a feed, which may hold the key of a paid subscription" }
             cover_url: { type: string, description: "Answers 404 without a cover" }
             subscribed: { type: boolean, description: "Subscribed: the feed is checked and the episodes can be downloaded. Otherwise nothing is checked or downloaded, and what already is stays." }
             paused: { type: boolean, deprecated: true, description: "The opposite of `subscribed`" }
             download_mode: { $ref: "#/components/schemas/DownloadMode" }
             max_new_per_check: { type: integer, minimum: 1, maximum: 50, description: "With the `auto` mode: number of new episodes downloaded per check, the most recent ones; the others wait for a request" }
             check_every_minutes: { type: integer, description: "Minutes between two checks of the feed; 0 for the interval of the server" }
-            keep_last: { type: integer, description: "With the `auto` mode: how many of the most recent copies are kept, the oldest audio files being deleted beyond them; 0 keeps all of them. Only the audio file goes: the episode, its metadata and its cover stay, and it can be downloaded again while its host has it. Never an episode that is queued, in a playlist, in progress for anyone, or downloaded less than a week ago, nor while the feed fails. Applied only if `auto_delete` of `/status` is true." }
+            keep_last: { type: integer, description: "With the `auto` mode: how many of the most recent copies are kept, the oldest audio files being deleted beyond them; 0 keeps all of them. Only the audio file goes: the episode, its metadata and its cover stay, and it can be downloaded again while its host has it. Never an episode that is queued, in a playlist, in progress for anyone, or downloaded less than a day ago. The episodes of a group with another mode are outside the rule." }
             is_favorite: { type: boolean, description: "True when the signed-in account has favorited this podcast" }
             skip_intro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account intro skip in seconds for unplayed episodes of this podcast" }
             skip_outro_seconds: { type: integer, minimum: 0, maximum: 600, description: "Per-account outro skip in seconds before the end of episodes of this podcast" }
@@ -1519,7 +1515,7 @@ components:
               type: array
               description: IDs of personal folders of the signed-in account containing this podcast
               items: { type: integer, format: int64 }
-            delete_played_only: { type: boolean, description: "With `keep_last`: beyond the copies kept, only the episodes that someone played are deleted" }
+            delete_played_only: { type: boolean, description: "With `keep_last`: beyond the copies kept, only the episodes that someone played, or marked as played, are deleted" }
             groups_enabled: { type: boolean, description: "The episodes are sorted into groups, see `/podcasts/{id}/groups`" }
             last_checked_at: { type: string, format: date-time }
             last_error: { type: string, description: "Reason of the failure of the last check" }

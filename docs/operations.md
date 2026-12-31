@@ -85,15 +85,9 @@ A feed that has been failing for `NOZCAST_FEED_ALERT_DAYS` days (3 by default) w
 
 ## Limiting the copies of a podcast
 
-Nozcast keeps every episode unless you ask otherwise. A podcast in automatic mode can keep only its N most recent copies (Settings of the podcast, "Scheduling" tab, "Copies kept"; see `docs/features.md`). The server must allow it too:
+A podcast in automatic mode can keep only its N most recent copies (Settings of the podcast, "Scheduling" tab, "Copies kept"; see `docs/features.md`). There is nothing to set on the server. The rule is applied about once an hour and logs one line per file: `docker compose logs nozcast | grep "audio removed"`.
 
-```
-NOZCAST_AUTO_DELETE=true
-```
-
-in `.env` (false by default), then `docker compose up -d`. Before turning it on, **back up** the downloads if a copy is all you have: a deleted copy cannot be restored, and cannot be downloaded again when its host no longer has the file (a podcast that disappeared). The rule is applied about once an hour and logs one line per file: `docker compose logs nozcast | grep "audio removed"`.
-
-To stop deleting, set the variable back to `false` (or choose "Keep everything" in the podcast): what is already deleted stays deleted, and the episodes can be downloaded again one by one.
+A deleted copy cannot be restored, and cannot be downloaded again when its host no longer has the file. To stop deleting, choose "Keep everything" in the podcast: the episodes already deleted can be downloaded again one by one.
 
 ## Backing up
 
@@ -126,6 +120,8 @@ docker compose run --rm nozcast rebuild
 Then create the account again. The addresses of the local feeds will have changed: subscribe again in your podcast app.
 
 Each podcast comes back the way it was followed: subscribed or not, and with its download mode, which are written in its `podcast.json`. A folder that does not say so (written by a version before 0.13.0 and never seen by a later one) comes back unsubscribed, so that nothing is downloaded by mistake. The other settings of a podcast (check interval, "keep the N most recent" rule, groups) go back to their default.
+
+If the command stops before the end, start again from an empty database folder.
 
 ## Checking the downloads
 

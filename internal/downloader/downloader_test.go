@@ -537,3 +537,56 @@ func TestAFolderThatCannotBeWrittenDoesNotStopTheOtherPodcasts(t *testing.T) {
 		}
 	}
 }
+
+// A host may answer a resume with less than what is left, and say so: the file is not complete yet.
+func TestAResumeShorterThanAskedIsNotComplete(t *testing.T) {
+	f := newFixture(t, 1)
+	f.host.handle("/1.mp3", cutAfter(50_000, `"v1"`))
+	f.runOnce()
+	f.host.handle("/1.mp3", func(w http.ResponseWriter, r *http.Request) {
+		var from int
+		fmt.Sscanf(r.Header.Get("Range"), "bytes=%d-", &from)
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.Header().Set("ETag", `"v1"`)
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", from, from+9_999, len(audio)))
+		w.WriteHeader(http.StatusPartialContent)
+		w.Write(audio[from : from+10_000])
+	})
+	f.now = start.Add(time.Minute)
+	f.runOnce()
+	if d := f.newest(); d.Status != store.DownloadPending || d.LastError == "" {
+		t.Fatalf("after a short resume: %+v, want another try", d)
+	}
+	if got := f.downloaded(".mp3"); len(got) != 0 {
+		t.Fatalf("incomplete audio downloaded: %v", got)
+	}
+
+	f.host.handle("/1.mp3", nil)
+	f.now = start.Add(24 * time.Hour)
+	f.runOnce()
+	f.wantAudio(audio)
+	if got := f.host.seen("/1.mp3")[2].Header.Get("Range"); got != "bytes=60000-" {
+		t.Errorf("Range = %q, want to go on from what was received", got)
+	}
+}
+
+// Without the size of the whole file, nothing tells that a resume reached the end of it.
+func TestAResumeThatDoesNotTellTheWholeSizeStartsOver(t *testing.T) {
+	f := newFixture(t, 1)
+	f.host.handle("/1.mp3", cutAfter(50_000, `"v1"`))
+	f.runOnce()
+	f.host.handle("/1.mp3", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") == "" {
+			serveAudio(w, r, audio, `"v1"`)
+			return
+		}
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.Header().Set("ETag", `"v1"`)
+		w.Header().Set("Content-Range", "bytes 50000-59999/*")
+		w.WriteHeader(http.StatusPartialContent)
+		w.Write(audio[50_000:60_000])
+	})
+	f.now = start.Add(time.Minute)
+	f.runOnce()
+	f.wantAudio(audio)
+}

@@ -18,7 +18,6 @@
   <button class="button primary">{{t "edit.save"}}</button></form></section>
 <section class="panel"><h2>{{t "edit.keep"}}</h2>
 <p class="hint">{{t "edit.keep.help"}}</p>
-{{if not $p.AutoDelete}}<p class="flash flash-error" role="note">{{t "edit.keep.off"}}</p>{{end}}
 {{if ne $p.DownloadMode "auto"}}<p class="hint">{{t "edit.keep.needs_auto"}}</p>{{end}}
 <form method="post" action="/podcasts/{{$p.ID}}/modifier/conservation" hx-disabled-elt="find button">
   <label>{{t "edit.keep.choice"}}<select name="garder"{{if ne $p.DownloadMode "auto"}} disabled{{end}}>{{range keeps}}<option value="{{.}}"{{if eq . $p.KeepLast}} selected{{end}}>{{if eq . 0}}{{t "keep.all"}}{{else}}{{t "keep.n" .}}{{end}}</option>{{end}}</select></label>

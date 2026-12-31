@@ -155,9 +155,9 @@ func (s *Store) SearchMatches(ctx context.Context, query string, episodeIDs []in
 	}
 	q := `
 SELECT f.rowid,
-       snippet(episodes_fts, 0, '[', ']', '…', 16),
-       snippet(episodes_fts, 1, '[', ']', '…', 18),
-       snippet(episodes_fts, 2, '[', ']', '…', 18),
+       snippet(episodes_fts, 0, char(2), char(3), '…', 16),
+       snippet(episodes_fts, 1, char(2), char(3), '…', 18),
+       snippet(episodes_fts, 2, char(2), char(3), '…', 18),
        coalesce(t.body, ''), coalesce(t.type, '')
 FROM episodes_fts f
 LEFT JOIN episode_transcripts t ON t.episode_id = f.rowid
@@ -195,14 +195,13 @@ WHERE episodes_fts MATCH ? AND f.rowid IN (` + strings.Join(placeholders, ",") +
 	return matches, rows.Err()
 }
 
-func hasFTSSnipHit(s string) bool {
-	return strings.Contains(s, "[") && strings.Contains(s, "]")
-}
+// The words found are put between two control characters, which no text holds: a bracket of the text is not a match.
+const matchStart, matchEnd = "\x02", "\x03"
+
+func hasFTSSnipHit(s string) bool { return strings.Contains(s, matchStart) }
 
 func cleanSnippet(s string) string {
-	s = strings.ReplaceAll(s, "[", "")
-	s = strings.ReplaceAll(s, "]", "")
-	return plainIndexText(s)
+	return plainIndexText(strings.NewReplacer(matchStart, "", matchEnd, "").Replace(s))
 }
 
 func foldedSearchTokens(query string) []string {

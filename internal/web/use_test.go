@@ -179,4 +179,29 @@ func TestScreensInUse(t *testing.T) {
 		b.click(`#more button[name="ecoute"]`)
 		b.until(`document.querySelector('#more button[name="ecoute"]').value === "non"`)
 	})
+
+	// What stands in front of the server, or a bug, may answer with something that is not a page of Nozcast.
+	look("an answer that is not a page is told and leaves the page there", func(t *testing.T) {
+		for _, size := range []struct{ width, height int }{{1440, 900}, {412, 915}} {
+			b.screen(size.width, size.height, size.width < 1000)
+			b.open(address + "/file")
+			b.run(`(() => {
+				document.getElementById("player").hidden = true;
+				const a = document.createElement("a");
+				a.id = "broken"; a.href = "/api/v1/nothing"; a.textContent = "x"; a.style.cssText = "display:inline-block;width:80px;height:40px";
+				document.getElementById("page").prepend(a);
+				htmx.process(a);
+			})()`, nil)
+			b.click("#broken")
+			b.until(`Array.from(document.querySelectorAll('[role="alert"]')).some((e) => e.textContent.includes("erreur") && e.checkVisibility() && e.getBoundingClientRect().width > 100)`)
+			var rows int
+			b.run(`document.querySelectorAll("#page [data-episode]").length`, &rows)
+			if rows == 0 {
+				t.Errorf("%d px wide: the page is gone", size.width)
+			}
+			b.click(`#nav [data-section="library"]`)
+			b.until(`location.pathname === "/bibliotheque" && !Array.from(document.querySelectorAll('[role="alert"]')).some((e) => e.textContent && e.checkVisibility())`)
+			b.events = nil // the console tells about the 404 that was wanted
+		}
+	})
 }

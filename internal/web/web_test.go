@@ -810,7 +810,15 @@ func TestUploadingACover(t *testing.T) {
 		v.send(r)
 		return v.get("/podcasts/1/modifier?onglet=couverture", 200)
 	}
-	has(t, upload("c.jpg", []byte("\xff\xd8\xff\xe0"+strings.Repeat("0", 64))), "Pochette changée")
+	jpeg := []byte("\xff\xd8\xff\xe0" + strings.Repeat("0", 64))
+	marker := v.lib.Files.Path(".nozcast-downloads")
+	v.check(os.Rename(marker, marker+"-away"))
+	has(t, upload("c.jpg", jpeg), "dossier des téléchargements")
+	if got, err := v.lib.Files.FindImage("pod/cover"); err == nil && got != "" {
+		t.Errorf("cover = %q, want none written where the disk is not", got)
+	}
+	v.check(os.Rename(marker+"-away", marker))
+	has(t, upload("c.jpg", jpeg), "Pochette changée")
 	if got, err := v.lib.Files.FindImage("pod/cover"); err != nil || got != "pod/cover.jpg" {
 		t.Errorf("cover = %q, %v, want pod/cover.jpg", got, err)
 	}

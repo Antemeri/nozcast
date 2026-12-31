@@ -28,7 +28,7 @@ Nozcast subscribes to the RSS feeds of the podcasts you follow, downloads their 
 - Add a podcast by its RSS address, its Apple Podcasts page or its website, or import and export an OPML file.
 - Episodes download in the background, with a queue, resume and retries. Each podcast can be automatic, manual or streaming only.
 - Your copies are plain files sorted by podcast and year, with a dated snapshot of every feed. The database can be rebuilt from the disk.
-- Nothing is deleted unless you turn on the "keep the N most recent" rule for a podcast. It is off by default and asks for confirmation.
+- Each podcast keeps everything, or only its N most recent episodes: you choose in its settings, and the oldest audio files are deleted as new ones arrive.
 - The web player streams episodes or plays your downloads. It resumes where you stopped and has a sleep timer, a queue and playlists you reorder by dragging.
 - Speed and intro/outro skip are set per podcast, and you choose when an episode counts as played.
 - It also has a listening history, an inbox to sort new episodes, and folders.
@@ -101,7 +101,6 @@ Settings are environment variables. In Docker, the ones listed in [`deploy/docke
 | `NOZCAST_BACKUP_KEEP` | `7` | Daily database backups kept, `0` turns them off |
 | `NOZCAST_EXPLORE_COUNTRIES` | `fr` | Countries of the charts on the Explore page, comma separated |
 | `NOZCAST_FEED_ALERT_DAYS` | `3` | Days a feed must fail before it is reported |
-| `NOZCAST_AUTO_DELETE` | `false` | `true` lets the podcasts that ask for it keep only their N most recent copies (deletes the oldest audio files, never anything else) |
 | `NOZCAST_UPDATE_CHECK` | `true` | Once a day, asks GitHub whether a new version is out, and sends the anonymous statistics. `false` turns both off |
 | `NOZCAST_NOTIFY_URL` | none | Address that receives a plain-text message when a feed is lost (ntfy, for instance). It is a secret |
 | `NOZCAST_PODCASTINDEX_KEY` / `NOZCAST_PODCASTINDEX_SECRET` | none | Optional API credentials to enable Podcast Index alongside Apple Podcasts and fyyd (secrets) |

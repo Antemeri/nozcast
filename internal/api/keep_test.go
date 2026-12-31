@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +39,7 @@ func TestTheRuleThatLimitsCopiesIsASetting(t *testing.T) {
 	if got := f.call("GET", "/podcasts/1", "", 200); got["keep_last"] != 0.0 || got["delete_played_only"] != false {
 		t.Errorf("podcast = %v, want to keep everything by default", got)
 	}
-	// One copy only: nothing is beyond ten, so the rule needs no agreement.
+	// One copy only: nothing is beyond ten, so nothing goes.
 	got := f.call("PATCH", path, `{"keep_last":10,"delete_played_only":true}`, 200)
 	if got["keep_last"] != 10.0 || got["delete_played_only"] != true {
 		t.Errorf("settings = %v", got)
@@ -63,32 +62,23 @@ func TestTheRuleThatLimitsCopiesIsASetting(t *testing.T) {
 	f.call("PATCH", path, `{"keep_last":10}`, 400)
 }
 
-func TestARuleThatWouldDeleteFilesNeedsTheAgreementOfTheCaller(t *testing.T) {
+func TestARuleThatDeletesFilesIsSavedAtOnce(t *testing.T) {
 	f := newFixture(t)
 	moreCopies(f)
 	path := f.path("/podcasts/%d/settings", 1)
-
-	got := f.call("PATCH", path, `{"keep_last":3}`, 409)
-	if msg, _ := got["error"].(string); msg == "" || !strings.Contains(msg, "3 audio files") || !strings.Contains(msg, "confirm_deletion") {
-		t.Errorf("error = %q, want how many files would go and how to agree", msg)
+	if got := f.call("PATCH", path, `{"keep_last":3}`, 200); got["keep_last"] != 3.0 {
+		t.Errorf("settings = %v, want the rule saved", got)
 	}
-	if got["would_delete_count"] != 3.0 || got["would_delete_bytes"] == nil {
-		t.Errorf("refusal = %v, want what would be deleted as numbers too", got)
+	// The apps made for the former servers still send their agreement.
+	if got := f.call("PATCH", path, `{"keep_last":5,"confirm_deletion":true}`, 200); got["keep_last"] != 5.0 {
+		t.Errorf("settings = %v, want the rule saved", got)
 	}
-	if got := f.call("GET", "/podcasts/1", "", 200); got["keep_last"] != 0.0 {
-		t.Errorf("keep_last = %v, want nothing saved without the agreement", got["keep_last"])
-	}
-	if got := f.call("PATCH", path, `{"keep_last":3,"confirm_deletion":true}`, 200); got["keep_last"] != 3.0 {
-		t.Errorf("settings = %v, want the rule saved once the caller agreed", got)
-	}
-	// Lowering what is kept is the same question: the rule that is already there does not excuse it.
-	f.call("PATCH", path, `{"keep_last":0}`, 200)
-	f.call("PATCH", path, `{"keep_last":5}`, 409)
 }
 
-func TestTheStatusTellsWhetherTheServerDeletes(t *testing.T) {
+// The apps made for the former servers say that the rule is not applied when this is false.
+func TestTheStatusSaysThatTheRulesAreApplied(t *testing.T) {
 	f := newFixture(t)
-	if got := f.call("GET", "/status", "", 200); got["auto_delete"] != false {
-		t.Errorf("status = %v, want auto_delete false while the switch is off", got)
+	if got := f.call("GET", "/status", "", 200); got["auto_delete"] != true {
+		t.Errorf("status = %v, want auto_delete true", got)
 	}
 }

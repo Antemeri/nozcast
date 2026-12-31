@@ -66,7 +66,6 @@ func TestPruneRemovesTheOldestCopiesBeyondTheRule(t *testing.T) {
 	f := newFixture(t)
 	podcast, audio := f.copies(5)
 	f.keepLast(podcast, 3)
-	f.WithAutoDelete(true)
 
 	n, err := f.Prune(t.Context())
 	if err != nil || n != 2 {
@@ -92,20 +91,10 @@ func TestPruneRemovesTheOldestCopiesBeyondTheRule(t *testing.T) {
 	}
 }
 
-func TestPruneDoesNothingUnlessTheServerAllowsIt(t *testing.T) {
-	f := newFixture(t)
-	podcast, audio := f.copies(5)
-	f.keepLast(podcast, 3)
-	if n, err := f.Prune(t.Context()); err != nil || n != 0 || len(present(f, audio)) != 0 {
-		t.Errorf("Prune() = %d, %v, files gone %v, want nothing while the switch is off", n, err, present(f, audio))
-	}
-}
-
 func TestPruneNeedsTheDownloadsFolder(t *testing.T) {
 	f := newFixture(t)
 	podcast, audio := f.copies(5)
 	f.keepLast(podcast, 3)
-	f.WithAutoDelete(true)
 	if err := os.Remove(f.files.Path(".nozcast-downloads")); err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +110,6 @@ func TestPruneForgetsAFileThatIsAlreadyGone(t *testing.T) {
 	f := newFixture(t)
 	podcast, audio := f.copies(4)
 	f.keepLast(podcast, 3)
-	f.WithAutoDelete(true)
 	if err := os.Remove(f.files.Path(audio[0])); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +127,6 @@ func TestPruneForgetsAFileThatIsAlreadyGone(t *testing.T) {
 
 func TestPruneIsHourly(t *testing.T) {
 	f := newFixture(t)
-	f.WithAutoDelete(true)
 	if !f.pruneDue(start) {
 		t.Fatal("the first time, it is due")
 	}
@@ -148,5 +135,44 @@ func TestPruneIsHourly(t *testing.T) {
 	}
 	if !f.pruneDue(start.Add(time.Hour)) {
 		t.Error("an hour later, it is")
+	}
+}
+
+// An old episode downloaded on purpose would otherwise be gone within the hour.
+func TestPruneLeavesACopyForADay(t *testing.T) {
+	f := newFixture(t)
+	podcast, audio := f.copies(4)
+	f.keepLast(podcast, 3)
+	f.clock = start.AddDate(0, 0, -30).Add(23 * time.Hour)
+	if n, err := f.Prune(t.Context()); err != nil || n != 0 {
+		t.Fatalf("Prune() after 23 hours = %d, %v, want 0", n, err)
+	}
+	f.clock = f.clock.Add(time.Hour)
+	if n, err := f.Prune(t.Context()); err != nil || n != 1 {
+		t.Errorf("Prune() after a day = %d, %v, want 1", n, err)
+	}
+	if gone := present(f, audio); fmt.Sprint(gone) != "[0]" {
+		t.Errorf("files gone = %v, want the oldest", gone)
+	}
+}
+
+// The disk may go away while the files are being removed: what cannot be seen any more is not forgotten.
+func TestPruneStopsWhenTheDiskGoesAway(t *testing.T) {
+	f := newFixture(t)
+	podcast, audio := f.copies(5)
+	f.keepLast(podcast, 3)
+	root := f.files.Path("")
+	f.now = func() time.Time { // asked for once the disk was checked
+		if err := os.Rename(root, root+"-away"); err == nil {
+			os.Mkdir(root, 0o755)
+		}
+		return f.clock
+	}
+	if n, err := f.Prune(t.Context()); err == nil || n != 0 {
+		t.Errorf("Prune() = %d, %v, want an error and nothing counted", n, err)
+	}
+	list, _, err := f.db.ListEpisodeViews(t.Context(), store.EpisodeFilter{PodcastID: podcast, State: store.StateDownloaded})
+	if err != nil || len(list) != len(audio) {
+		t.Errorf("%d copies known, %v, want all %d", len(list), err, len(audio))
 	}
 }

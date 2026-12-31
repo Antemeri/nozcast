@@ -442,18 +442,29 @@ func (d *dbTime) Scan(value any) error {
 }
 
 // Backup writes a copy of the database to a new file, which is consistent even
-// while the server works.
+// while the server works. It is written under another name and renamed, so that a
+// crash never leaves a half-written file that looks like a backup.
 func (s *Store) Backup(ctx context.Context, path string) error {
-	// Created first, so that nobody else can read what it holds, and never over another file.
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("backup: %s: %w", path, os.ErrExist)
+	}
+	part := path + ".part"
+	if err := os.Remove(part); err != nil && !errors.Is(err, os.ErrNotExist) { // left by an earlier crash
+		return err
+	}
+	// Created first, so that nobody else can read what it holds.
+	f, err := os.OpenFile(part, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
-		return errors.Join(fmt.Errorf("backup: %w", err), os.Remove(path))
+	if _, err := s.db.ExecContext(ctx, "VACUUM INTO ?", part); err != nil {
+		return errors.Join(fmt.Errorf("backup: %w", err), os.Remove(part))
+	}
+	if err := os.Rename(part, path); err != nil {
+		return errors.Join(fmt.Errorf("backup: %w", err), os.Remove(part))
 	}
 	return nil
 }

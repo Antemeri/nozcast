@@ -267,7 +267,7 @@ func (s *Store) SetGroupMode(ctx context.Context, id int64, mode *DownloadMode) 
 	return nil
 }
 
-// DeleteGroup removes a group. Its episodes stay, and so do their files: they are in no group any more.
+// DeleteGroup removes a group. Its episodes stay, in no group any more: they follow their podcast, its rule on copies included.
 func (s *Store) DeleteGroup(ctx context.Context, id int64) error {
 	res, err := s.db.ExecContext(ctx, "DELETE FROM podcast_groups WHERE id = ?", id)
 	if err != nil {
