@@ -70,7 +70,7 @@ func (a *api) getFolder(w http.ResponseWriter, r *http.Request) (any, error) {
 	matched := make([]podcastJSON, 0, len(f.PodcastIDs))
 	for _, p := range podcasts {
 		if inFolder[p.ID] {
-			matched = append(matched, podcastOf(p))
+			matched = append(matched, podcastOf(r.Context(), p))
 		}
 	}
 	return struct {

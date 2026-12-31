@@ -748,3 +748,29 @@ func TestOnlyAnAdministratorSeesWhyTheDownloadsFolderFails(t *testing.T) {
 		t.Errorf("member: %v", s["downloads_error"])
 	}
 }
+
+// The address of a feed may hold the key of a paid subscription.
+func TestOnlyAnAdministratorSeesTheAddressesOfTheFeeds(t *testing.T) {
+	f := newFixture(t)
+	addresses := func() (all []any) {
+		all = append(all, f.call("GET", "/podcasts/1", "", 200)["feed_url"])
+		for _, p := range f.call("GET", "/podcasts", "", 200)["podcasts"].([]any) {
+			all = append(all, p.(map[string]any)["feed_url"])
+		}
+		return all
+	}
+	for _, a := range addresses() {
+		if a != "https://h.example/rss" {
+			t.Errorf("feed_url for the administrator = %v", a)
+		}
+	}
+	f.user = f.member
+	for _, a := range addresses() {
+		if a != "" {
+			t.Errorf("feed_url for a member = %v, want it empty", a)
+		}
+	}
+	if got := f.call("POST", "/podcasts/1/favorite", "", 200); got["feed_url"] != "" {
+		t.Errorf("feed_url after an action of a member = %v, want it empty", got["feed_url"])
+	}
+}

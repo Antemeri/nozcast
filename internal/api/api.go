@@ -374,7 +374,7 @@ func (a *api) listPodcasts(w http.ResponseWriter, r *http.Request) (any, error) 
 	podcasts, err := a.Podcasts(r.Context())
 	list := make([]podcastJSON, len(podcasts))
 	for i, p := range podcasts {
-		list[i] = podcastOf(p)
+		list[i] = podcastOf(r.Context(), p)
 	}
 	return map[string]any{"podcasts": list}, err
 }
@@ -412,7 +412,7 @@ func (a *api) listGroups(w http.ResponseWriter, r *http.Request) (any, error) {
 
 func (a *api) podcast(ctx context.Context, id int64) (any, error) {
 	p, err := a.Podcast(ctx, id)
-	return podcastOf(p), err
+	return podcastOf(ctx, p), err
 }
 
 func (a *api) addFavorite(w http.ResponseWriter, r *http.Request) (any, error) {

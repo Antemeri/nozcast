@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"time"
 
+	"github.com/Antemeri/nozcast/internal/auth"
 	"github.com/Antemeri/nozcast/internal/directory"
 	"github.com/Antemeri/nozcast/internal/extras"
 	"github.com/Antemeri/nozcast/internal/library"
@@ -68,7 +70,12 @@ type podcastJSON struct {
 	FailingSince *time.Time `json:"failing_since,omitempty"`
 }
 
-func podcastOf(p library.Podcast) podcastJSON {
+// podcastOf describes a podcast to who is asking: the address of a feed may hold the key of a paid subscription, so
+// only an administrator sees it.
+func podcastOf(ctx context.Context, p library.Podcast) podcastJSON {
+	if user, _ := auth.UserFrom(ctx); !user.Admin {
+		p.FeedURL = ""
+	}
 	fids := p.FolderIDs
 	if fids == nil {
 		fids = []int64{}

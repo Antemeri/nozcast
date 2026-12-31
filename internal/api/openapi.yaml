@@ -1500,7 +1500,7 @@ components:
             author: { type: string }
             link: { type: string }
             language: { type: string }
-            feed_url: { type: string }
+            feed_url: { type: string, description: "Empty for a member: only an administrator sees the address of a feed, which may hold the key of a paid subscription" }
             cover_url: { type: string, description: "Answers 404 without a cover" }
             subscribed: { type: boolean, description: "Subscribed: the feed is checked and the episodes can be downloaded. Otherwise nothing is checked or downloaded, and what already is stays." }
             paused: { type: boolean, deprecated: true, description: "The opposite of `subscribed`" }
