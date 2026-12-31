@@ -8,6 +8,16 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [server-v0.16.2] — 2026-12-31
+
+#### Before updating
+- Nothing to do: the database does not change, and 0.16.1 can be put back without a backup.
+
+#### Fixed
+- Importing an OPML file keeps the website of each podcast, when it is a web address.
+
+---
+
 ### [server-v0.16.1] — 2026-12-29
 
 #### Before updating
