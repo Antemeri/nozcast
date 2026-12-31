@@ -265,12 +265,39 @@ interface SavedPageDao {
     suspend fun trim(server: String, keep: Int)
 }
 
+/**
+ * SQL de rattachement des données d'une ancienne clé serveur (`from`) à la clé du compte (`to`). En constantes
+ * pour que les tests exécutent exactement ces requêtes sur une vraie base SQLite.
+ * En cas de conflit, la ligne la plus récente (ou la plus avancée) gagne, avec son état « en attente » :
+ * une écoute n'est jamais perdue.
+ */
+object MigrationSql {
+    const val PROGRESS_COPY =
+        "INSERT OR REPLACE INTO progress (server, episodeId, positionMs, durationMs, played, updatedAt, pending, marked) " +
+            "SELECT :to, o.episodeId, o.positionMs, o.durationMs, o.played, o.updatedAt, o.pending, o.marked " +
+            "FROM progress o WHERE o.server = :from AND NOT EXISTS (" +
+            "SELECT 1 FROM progress n WHERE n.server = :to AND n.episodeId = o.episodeId AND (" +
+            "n.updatedAt > o.updatedAt OR (n.updatedAt = o.updatedAt AND (n.pending = 1 OR o.pending = 0))))"
+
+    const val DOWNLOAD_COPY =
+        "INSERT OR REPLACE INTO download (server, episodeId, podcastId, title, podcastTitle, smallImage, largeImage, " +
+            "durationMs, state, bytes, total, etag, addedAt) " +
+            "SELECT :to, o.episodeId, o.podcastId, o.title, o.podcastTitle, o.smallImage, o.largeImage, " +
+            "o.durationMs, o.state, o.bytes, o.total, o.etag, o.addedAt " +
+            "FROM download o WHERE o.server = :from AND NOT EXISTS (" +
+            "SELECT 1 FROM download n WHERE n.server = :to AND n.episodeId = o.episodeId AND NOT (" +
+            "o.state = 'done' AND n.state <> 'done'))"
+
+    const val PROGRESS_DELETE = "DELETE FROM progress WHERE server = :from"
+    const val DOWNLOAD_DELETE = "DELETE FROM download WHERE server = :from"
+}
+
 @Dao
 interface AccountMigrationDao {
-    @Query("UPDATE OR IGNORE progress SET server = :to WHERE server = :from")
-    suspend fun moveProgress(from: String, to: String)
+    @Query(MigrationSql.PROGRESS_COPY)
+    suspend fun copyProgress(from: String, to: String)
 
-    @Query("DELETE FROM progress WHERE server = :from")
+    @Query(MigrationSql.PROGRESS_DELETE)
     suspend fun clearProgress(from: String)
 
     @Query("UPDATE OR IGNORE last_episode SET server = :to WHERE server = :from")
@@ -306,24 +333,24 @@ interface AccountMigrationDao {
     @Query("UPDATE queue_change SET server = :to WHERE server = :from")
     suspend fun moveQueueChange(from: String, to: String)
 
-    @Query("UPDATE OR IGNORE download SET server = :to WHERE server = :from")
-    suspend fun moveDownload(from: String, to: String)
+    @Query(MigrationSql.DOWNLOAD_COPY)
+    suspend fun copyDownload(from: String, to: String)
 
-    @Query("DELETE FROM download WHERE server = :from")
+    @Query(MigrationSql.DOWNLOAD_DELETE)
     suspend fun clearDownload(from: String)
 
     /** Rattache les données rangées par adresse seule (`from`) au compte identifié (`to`). */
     @Transaction
     suspend fun migrateServer(from: String, to: String) {
         if (from == to) return
-        moveProgress(from, to); clearProgress(from)
+        copyProgress(from, to); clearProgress(from)
         moveLastEpisode(from, to); clearLastEpisode(from)
         movePodcastSpeed(from, to); clearPodcastSpeed(from)
         moveSavedPage(from, to); clearSavedPage(from)
         moveProgressRevision(from, to); clearProgressRevision(from)
         moveQueueItem(from, to); clearQueueItem(from)
         moveQueueChange(from, to)
-        moveDownload(from, to); clearDownload(from)
+        copyDownload(from, to); clearDownload(from)
     }
 }
 

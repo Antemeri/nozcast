@@ -124,6 +124,8 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
+    // SQLite réel sur le PC, pour tester les vraies requêtes de migration (tests seulement).
+    testImplementation(libs.androidx.sqlite.bundled.jvm)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

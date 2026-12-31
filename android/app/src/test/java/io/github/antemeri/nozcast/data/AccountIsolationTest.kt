@@ -9,12 +9,14 @@ import io.github.antemeri.nozcast.data.db.LocalProgress
 import io.github.antemeri.nozcast.data.db.ProgressDao
 import io.github.antemeri.nozcast.data.db.ProgressRevision
 import io.github.antemeri.nozcast.data.repository.AccountMigration
+import io.github.antemeri.nozcast.data.repository.AccountSyncCoordinator
 import io.github.antemeri.nozcast.data.repository.AudioFiles
 import io.github.antemeri.nozcast.data.repository.DownloadRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.epochMs
 import io.github.antemeri.nozcast.settings.AlertSettings
 import io.github.antemeri.nozcast.settings.AppSettings
+import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.PodcastAlert
 import io.github.antemeri.nozcast.settings.ServerConnection
 import io.github.antemeri.nozcast.settings.Sound
@@ -24,8 +26,11 @@ import io.github.antemeri.nozcast.settings.parseServerUrl
 import io.github.antemeri.nozcast.settings.soundOf
 import io.github.antemeri.nozcast.settings.with
 import io.github.antemeri.nozcast.settings.withSound
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -329,5 +334,162 @@ class AccountIsolationTest {
         assertNull(current.account)
         assertEquals(legacyConn.serverKey, current.key)
         assertEquals(20_000L, dao.find(legacyConn.serverKey, 12)?.positionMs)
+    }
+
+    @Test
+    fun `idempotence de la migration des donnees apres un crash partiel`() = runBlocking {
+        val dao = MultiAccountProgressDao()
+        val client = ServerClient()
+        val oldConn = ServerConnection(web.url("/"), "noz_alice", account = null, accountKnown = false)
+        var current = oldConn
+        dao.put(LocalProgress(oldConn.serverKey, 9, 15_000, 100_000, false, now, pending = true))
+
+        var simulateCrashInMigrateData = true
+        var migrateDataCalled = 0
+        var claimAccountCalled = 0
+
+        val migration = AccountMigration(
+            client = client,
+            currentConnection = { current },
+            legacyAccountName = { null },
+            migrateData = { from, to ->
+                migrateDataCalled++
+                if (simulateCrashInMigrateData) throw IllegalStateException("Crash in migrateData")
+                dao.migrate(from, to)
+            },
+            claimAccount = { url, token, account ->
+                claimAccountCalled++
+                if (current.url == url && current.token == token && !current.accountKnown) {
+                    current = current.copy(account = account.ifBlank { null }, accountKnown = true)
+                    true
+                } else false
+            },
+        )
+
+        // Essai 1 : Crash dans migrateData
+        web.enqueue(MockResponse(code = 200, body = """{"name":"alice","is_admin":true}"""))
+        migration.runFor(oldConn)
+        assertEquals(1, migrateDataCalled)
+        // Stoppé avant claimAccount si le try/catch l'attrape, mais `runFor` termine silencieusement
+        assertEquals(0, claimAccountCalled)
+        assertFalse(current.accountKnown)
+        assertNotNull(dao.find(oldConn.serverKey, 9))
+
+        // Essai 2 : Succès, et idempotence
+        simulateCrashInMigrateData = false
+        web.enqueue(MockResponse(code = 200, body = """{"name":"alice","is_admin":true}"""))
+        migration.runFor(oldConn)
+        assertEquals(2, migrateDataCalled)
+        assertEquals(1, claimAccountCalled)
+        assertTrue(current.accountKnown)
+        assertEquals("${oldConn.serverKey}#alice", current.key)
+        assertEquals(15_000L, dao.find(current.key, 9)?.positionMs)
+        
+        // Essai 3 : Crash dans claimAccount (simulé, avec current reset)
+        current = oldConn // On simule qu'on n'a pas pu sauvegarder `current.accountKnown = true`
+        dao.migrate("${oldConn.serverKey}#alice", oldConn.serverKey) // Restauration data
+        dao.put(LocalProgress(oldConn.serverKey, 9, 15_000, 100_000, false, now, pending = true))
+        migrateDataCalled = 0
+        claimAccountCalled = 0
+        var simulateCrashInClaimAccount = true
+
+        val migration2 = AccountMigration(
+            client = client,
+            currentConnection = { current },
+            legacyAccountName = { null },
+            migrateData = { from, to ->
+                migrateDataCalled++
+                dao.migrate(from, to)
+            },
+            claimAccount = { url, token, account ->
+                claimAccountCalled++
+                if (simulateCrashInClaimAccount) throw IllegalStateException("Crash in claimAccount")
+                if (current.url == url && current.token == token && !current.accountKnown) {
+                    current = current.copy(account = account.ifBlank { null }, accountKnown = true)
+                    true
+                } else false
+            },
+        )
+        
+        web.enqueue(MockResponse(code = 200, body = """{"name":"alice","is_admin":true}"""))
+        migration2.runFor(oldConn)
+        assertEquals(1, migrateDataCalled)
+        assertEquals(1, claimAccountCalled)
+        assertFalse(current.accountKnown)
+        
+        // La DB a bien migré, mais pas l'Account. Idempotence: au prochain coup on relance `migrateData` sans dégât
+        simulateCrashInClaimAccount = false
+        web.enqueue(MockResponse(code = 200, body = """{"name":"alice","is_admin":true}"""))
+        migration2.runFor(oldConn)
+        assertEquals(2, migrateDataCalled) // Appelé une deuxième fois
+        assertEquals(2, claimAccountCalled) // Succès
+        assertTrue(current.accountKnown)
+        assertEquals("${oldConn.serverKey}#alice", current.key)
+        assertEquals(15_000L, dao.find(current.key, 9)?.positionMs)
+    }
+
+    @Test
+    fun `relance les telechargements et la synchro au demarrage, au rattachement et au retour sur un compte`() = runBlocking {
+        val dao = MultiAccountDownloadDao()
+        val files = AudioFiles(folder.root)
+        val unmigrated = ServerConnection(web.url("/"), "noz_alice", account = null, accountKnown = false)
+        val alice = ServerConnection(web.url("/"), "noz_alice", account = "alice", accountKnown = true)
+        val bob = ServerConnection(web.url("/"), "noz_bob", account = "bob", accountKnown = true)
+        val states = MutableStateFlow<ConnectionState>(ConnectionState.Loading)
+
+        val downloads = DownloadRepository(
+            ServerAccess(ServerClient()) { (states.value as? ConnectionState.Ready)?.connection },
+            dao, files, OkHttpClient(), onAdded = {}, now = { 0 },
+        )
+        val card = EpisodeCard(7, 1, "E", "P", null, null, 60_000)
+        dao.put(Download(unmigrated.serverKey, card, Download.WAITING, addedAt = 0))
+
+        var downloadSchedules = 0
+        var syncSchedules = 0
+        val coordinator = AccountSyncCoordinator(
+            hasWaitingDownloads = downloads::hasWaiting,
+            scheduleDownloads = { downloadSchedules++ },
+            scheduleSync = { syncSchedules++ },
+        )
+        val watching = launch(Dispatchers.Unconfined) { coordinator.observe(states) }
+
+        // Démarrage avec connexion non encore rattachée : rien ne part trop tôt
+        states.value = ConnectionState.Ready(unmigrated)
+        assertFalse(downloads.hasWaiting())
+        assertEquals(0, downloadSchedules)
+        assertEquals(0, syncSchedules)
+
+        // Rattachement vers Alice : synchro et téléchargement en attente repartent aussitôt
+        dao.delete(unmigrated.serverKey, 7)
+        dao.put(Download(alice.key, card, Download.WAITING, addedAt = 0))
+        states.value = ConnectionState.Ready(alice)
+        assertEquals(1, syncSchedules)
+        assertEquals(1, downloadSchedules)
+
+        // Bascule vers Bob (sans téléchargement en attente) : seule la synchro de Bob part
+        states.value = ConnectionState.Ready(bob)
+        assertEquals(2, syncSchedules)
+        assertEquals(1, downloadSchedules)
+
+        // Retour sur Alice (toujours un téléchargement en attente) : les deux repartent
+        states.value = ConnectionState.Ready(alice)
+        assertEquals(3, syncSchedules)
+        assertEquals(2, downloadSchedules)
+        watching.cancel()
+
+        // Démarrage à froid directement sur un compte connu avec un téléchargement en attente
+        val coldStates = MutableStateFlow<ConnectionState>(ConnectionState.Ready(alice))
+        var coldDownloads = 0
+        var coldSyncs = 0
+        val coldWatching = launch(Dispatchers.Unconfined) {
+            AccountSyncCoordinator(
+                hasWaitingDownloads = downloads::hasWaiting,
+                scheduleDownloads = { coldDownloads++ },
+                scheduleSync = { coldSyncs++ },
+            ).observe(coldStates)
+        }
+        assertEquals(1, coldSyncs)
+        assertEquals(1, coldDownloads)
+        coldWatching.cancel()
     }
 }

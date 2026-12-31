@@ -41,6 +41,7 @@ import io.github.antemeri.nozcast.data.repository.NewsRepository
 import io.github.antemeri.nozcast.data.repository.PageCache
 import io.github.antemeri.nozcast.data.repository.AccountMigration
 import io.github.antemeri.nozcast.data.repository.AccountRepository
+import io.github.antemeri.nozcast.data.repository.AccountSyncCoordinator
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.QueueRepository
@@ -138,6 +139,11 @@ class AppContainer(val application: Application) {
         scope.launch { AlertWorker.refresh(this@AppContainer, changed = false) }
     }
 
+    /** Déplace vers [to] d'éventuelles écritures faites juste avant la mise à jour du lecteur. */
+    internal suspend fun sweepServerKey(from: String, to: String) {
+        database.migration().migrateServer(from, to)
+    }
+
     init {
         // Rattache les données d'avant le multi-comptes au compte déjà connecté, dès que possible.
         scope.launch {
@@ -148,7 +154,25 @@ class AppContainer(val application: Application) {
                 .flatMapLatest { conn ->
                     if (conn == null) flowOf(null) else merge(flowOf(conn), network.available.map { conn })
                 }
-                .collect { conn -> if (conn != null) accountMigration.runFor(conn) }
+                .collect { conn -> 
+                    if (conn != null) {
+                        try {
+                            accountMigration.runFor(conn)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Ignorer l'erreur pour ne pas fermer l'appli. Sera re-tenté plus tard.
+                        }
+                    }
+                }
+        }
+        // Dès qu'un compte actif est connu (démarrage, rattachement, bascule ou retour), relance ce qui attend.
+        scope.launch {
+            AccountSyncCoordinator(
+                hasWaitingDownloads = downloads::hasWaiting,
+                scheduleDownloads = { DownloadWorker.schedule(application) },
+                scheduleSync = { SyncWorker.schedule(application) },
+            ).observe(connections.state)
         }
         // « Wi-Fi seulement » change : les téléchargements en attente repartent avec la nouvelle contrainte.
         // La première valeur lue est l'état au démarrage, pas un changement : on l'ignore.
