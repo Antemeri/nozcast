@@ -1,6 +1,8 @@
 package io.github.antemeri.nozcast.data.repository
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -33,14 +35,20 @@ import io.github.antemeri.nozcast.settings.settings
  * Tant que le serveur n'a pas répondu (ou s'il est plus ancien et ne connaît pas `/me`), on
  * suppose un administrateur : le serveur refuse de toute façon ce qui n'est pas permis.
  */
-class AccountRepository(
-    context: Context,
+class AccountRepository internal constructor(
+    private val store: DataStore<Preferences>,
     private val server: ServerAccess,
-    connections: ConnectionStore,
+    connectionStates: Flow<ConnectionState>,
     scope: CoroutineScope,
     networkBack: Flow<Unit>,
 ) {
-    private val store = context.applicationContext.settings
+    constructor(
+        context: Context,
+        server: ServerAccess,
+        connections: ConnectionStore,
+        scope: CoroutineScope,
+        networkBack: Flow<Unit>,
+    ) : this(context.applicationContext.settings, server, connections.state, scope, networkBack)
 
     private val _me = MutableStateFlow<Me?>(null)
     val me: StateFlow<Me?> = _me.asStateFlow()
@@ -68,7 +76,7 @@ class AccountRepository(
             var seenInitial = false
             var lastConnection: ServerConnection? = null
             @OptIn(ExperimentalCoroutinesApi::class)
-            connections.state
+            connectionStates
                 .filterNot { it == ConnectionState.Loading }
                 .map { (it as? ConnectionState.Ready)?.connection }
                 .distinctUntilChanged()
@@ -81,8 +89,13 @@ class AccountRepository(
                         seenInitial = true
                         flowOf(null)
                     } else {
-                        if (seenInitial && conn != lastConnection) {
-                            // Nouveau serveur ou nouveau jeton : ne pas garder l'ancien compte ni son rôle.
+                        val last = lastConnection
+                        val sameCredentials = last != null &&
+                            last.url == conn.url &&
+                            last.token == conn.token &&
+                            (last.account == null || conn.account == null || last.account == conn.account)
+                        if (seenInitial && !sameCredentials) {
+                            // Nouveau serveur ou autre compte : ne pas garder l'ancien compte ni son rôle.
                             _me.value = null
                             _admin.value = true
                             store.edit { it.remove(NAME); it.remove(AUTO_COMPLETE) }

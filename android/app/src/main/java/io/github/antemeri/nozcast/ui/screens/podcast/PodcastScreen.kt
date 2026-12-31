@@ -252,7 +252,6 @@ fun PodcastScreen(
         PodcastMenu(
             podcast = podcast,
             autoDelete = state.autoDelete,
-            pendingDeletion = state.pendingDeletion,
             actions = actions,
             onDismiss = { menuOpen = false },
             onSaveSkip = onSaveSkip,
@@ -262,8 +261,6 @@ fun PodcastScreen(
             alert = alert,
             onAlert = onAlert,
         )
-    } else if (state.pendingDeletion != null && actions != null) {
-        DeletionConfirmDialog(state.pendingDeletion, actions.onConfirmDeletion, actions.onCancelDeletion)
     }
 }
 

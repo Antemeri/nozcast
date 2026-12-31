@@ -46,13 +46,17 @@ class NewsRepository(
     /** Un passage. Le premier retient l'état sans rien annoncer. Si le serveur échoue, rien ne change. */
     suspend fun check(alerts: AlertSettings) = turn.withLock {
         server.use { server, api ->
+            if (!server.accountKnown) return@use
             // L'une après l'autre, dans cet ordre : un épisode qui arrive entre deux demandes n'est pas perdu.
             val followed = api.podcasts().podcasts.filter { it.isSubscribed }
             // La boîte de réception seule ne suffit pas : un épisode retiré de la file y reviendrait en nouveauté.
             val recent = api.episodes(subscribed = true, sinceDays = DAYS, order = ApiValues.NEWEST, limit = 50).episodes
             val inbox = api.episodes(inbox = true, sinceDays = DAYS, order = ApiValues.NEWEST, limit = 200).episodes
 
-            val before = current()
+            // Un changement de compte pendant les requêtes annule l'écriture pour ne pas mélanger les deux.
+            if (loading(onError = {}) { this.server.current() }?.key != server.key) return@use
+
+            val before = read()?.takeIf { it.server == server.key }
             val shown = if (before != null && isShown()) before.episodes else emptyList()
             val shownIds = shown.map { it.episodeId }
             val waited = followed.filter { alerts.waitsFor(server.key, it.id, it.isFavorite) }.map { it.id }
@@ -69,10 +73,15 @@ class NewsRepository(
 
     /** Ce qui est retenu pour le serveur choisi, ou null avant son premier passage. */
     suspend fun current(): News? {
-        val saved = withContext(Dispatchers.IO) {
-            runCatching { Json.decodeFromString<News>(file.readText()) }.getOrNull() // absent, ou coupé en pleine écriture
-        }
+        val saved = read()
         return saved?.takeIf { it.server == loading(onError = {}) { server.current() }?.key }
+    }
+
+    /** Rattache l'état mémorisé d'une ancienne clé serveur à la clé du compte. */
+    suspend fun migrateServer(from: String, to: String) = turn.withLock {
+        if (from == to) return@withLock
+        val saved = read() ?: return@withLock
+        if (saved.server == from) write(saved.copy(server = to))
     }
 
     /** Repart de zéro : la notification disparaît, et le prochain passage n'annoncera rien. */
@@ -80,6 +89,10 @@ class NewsRepository(
         show(emptyList())
         withContext(Dispatchers.IO) { file.delete() }
         Unit
+    }
+
+    private suspend fun read(): News? = withContext(Dispatchers.IO) {
+        runCatching { Json.decodeFromString<News>(file.readText()) }.getOrNull() // absent, ou coupé en pleine écriture
     }
 
     private suspend fun write(news: News) = withContext(Dispatchers.IO) { file.writeText(Json.encodeToString(news)) }

@@ -46,7 +46,7 @@ class ConnectionStore(
     context: Context,
     scope: CoroutineScope,
     private val cipher: TokenCipher = TokenCipher(),
-) {
+) : LeftoverStore {
     private val store = context.applicationContext.settings
 
     val state: StateFlow<ConnectionState> = store.data
@@ -73,6 +73,47 @@ class ConnectionStore(
             store.edit {
                 it[URL] = connection.url.toString()
                 it[TOKEN] = token
+                it[ACCOUNT] = connection.account?.trim().orEmpty()
+            }
+        }
+    }
+
+    /**
+     * Rattache une ancienne connexion (sans clé `server_account`) au compte identifié par son jeton.
+     * Ne fait rien si la connexion a changé entre-temps (ex. bascule vers un autre compte).
+     */
+    suspend fun claimAccount(expectedUrl: okhttp3.HttpUrl, expectedToken: String, account: String): Boolean =
+        withContext(Dispatchers.IO) {
+            var claimed = false
+            store.edit {
+                val savedUrl = it[URL]
+                val savedToken = it[TOKEN]?.let(cipher::decrypt)
+                if (savedUrl == expectedUrl.toString() && savedToken == expectedToken && it[ACCOUNT] == null) {
+                    it[ACCOUNT] = account.trim()
+                    claimed = true
+                }
+            }
+            claimed
+        }
+
+    /** Prénom déjà mémorisé par AccountRepository avant la mise à jour, s'il existe. */
+    suspend fun legacyAccountName(): String? = withContext(Dispatchers.IO) {
+        store.data.first()[LEGACY_ACCOUNT_NAME]?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    override suspend fun leftover(): Leftover? = withContext(Dispatchers.IO) {
+        val saved = store.data.first()
+        Leftover(saved[LEFTOVER_URL] ?: return@withContext null, saved[LEFTOVER_TOKEN_HASH] ?: return@withContext null)
+    }
+
+    override suspend fun setLeftover(leftover: Leftover?) {
+        store.edit {
+            if (leftover == null) {
+                it.remove(LEFTOVER_URL)
+                it.remove(LEFTOVER_TOKEN_HASH)
+            } else {
+                it[LEFTOVER_URL] = leftover.serverKey
+                it[LEFTOVER_TOKEN_HASH] = leftover.tokenHash
             }
         }
     }
@@ -85,11 +126,22 @@ class ConnectionStore(
         } else {
             BuildConfig.DEBUG_SERVER_TOKEN // vide hors du build debug
         }
-        return if (token.isNullOrBlank()) null else ServerConnection(url, token)
+        if (token.isNullOrBlank()) return null
+        if (savedUrl == null) return ServerConnection(url, token)
+        val savedAccount = settings[ACCOUNT]
+        return if (savedAccount != null) {
+            ServerConnection(url, token, account = savedAccount.ifBlank { null }, accountKnown = true)
+        } else {
+            ServerConnection(url, token, account = null, accountKnown = false)
+        }
     }
 
     private companion object {
         val URL = stringPreferencesKey("server_url")
         val TOKEN = stringPreferencesKey("server_token")
+        val ACCOUNT = stringPreferencesKey("server_account")
+        val LEGACY_ACCOUNT_NAME = stringPreferencesKey("account_name")
+        val LEFTOVER_URL = stringPreferencesKey("leftover_url")
+        val LEFTOVER_TOKEN_HASH = stringPreferencesKey("leftover_token_hash")
     }
 }

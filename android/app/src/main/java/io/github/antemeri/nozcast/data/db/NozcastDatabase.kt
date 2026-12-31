@@ -195,6 +195,14 @@ interface DownloadDao {
 
     @Query("DELETE FROM download WHERE server = :server AND episodeId = :episodeId")
     suspend fun delete(server: String, episodeId: Long)
+
+    /** Nombre de comptes sur ce serveur qui gardent encore une copie locale de cet épisode. */
+    @Query(
+        "SELECT COUNT(*) FROM download WHERE " +
+            "(server = :serverKey OR substr(server, 1, length(:serverPrefix)) = :serverPrefix) " +
+            "AND episodeId = :episodeId"
+    )
+    suspend fun countForServer(serverKey: String, serverPrefix: String, episodeId: Long): Int
 }
 
 @Dao
@@ -258,6 +266,95 @@ interface SavedPageDao {
 }
 
 /**
+ * SQL de rattachement des données d'une ancienne clé serveur (`from`) à la clé du compte (`to`). En constantes
+ * pour que les tests exécutent exactement ces requêtes sur une vraie base SQLite.
+ * En cas de conflit, la ligne la plus récente (ou la plus avancée) gagne, avec son état « en attente » :
+ * une écoute n'est jamais perdue.
+ */
+object MigrationSql {
+    const val PROGRESS_COPY =
+        "INSERT OR REPLACE INTO progress (server, episodeId, positionMs, durationMs, played, updatedAt, pending, marked) " +
+            "SELECT :to, o.episodeId, o.positionMs, o.durationMs, o.played, o.updatedAt, o.pending, o.marked " +
+            "FROM progress o WHERE o.server = :from AND NOT EXISTS (" +
+            "SELECT 1 FROM progress n WHERE n.server = :to AND n.episodeId = o.episodeId AND (" +
+            "n.updatedAt > o.updatedAt OR (n.updatedAt = o.updatedAt AND (n.pending = 1 OR o.pending = 0))))"
+
+    const val DOWNLOAD_COPY =
+        "INSERT OR REPLACE INTO download (server, episodeId, podcastId, title, podcastTitle, smallImage, largeImage, " +
+            "durationMs, state, bytes, total, etag, addedAt) " +
+            "SELECT :to, o.episodeId, o.podcastId, o.title, o.podcastTitle, o.smallImage, o.largeImage, " +
+            "o.durationMs, o.state, o.bytes, o.total, o.etag, o.addedAt " +
+            "FROM download o WHERE o.server = :from AND NOT EXISTS (" +
+            "SELECT 1 FROM download n WHERE n.server = :to AND n.episodeId = o.episodeId AND NOT (" +
+            "o.state = 'done' AND n.state <> 'done'))"
+
+    const val PROGRESS_DELETE = "DELETE FROM progress WHERE server = :from"
+    const val DOWNLOAD_DELETE = "DELETE FROM download WHERE server = :from"
+}
+
+@Dao
+interface AccountMigrationDao {
+    @Query(MigrationSql.PROGRESS_COPY)
+    suspend fun copyProgress(from: String, to: String)
+
+    @Query(MigrationSql.PROGRESS_DELETE)
+    suspend fun clearProgress(from: String)
+
+    @Query("UPDATE OR IGNORE last_episode SET server = :to WHERE server = :from")
+    suspend fun moveLastEpisode(from: String, to: String)
+
+    @Query("DELETE FROM last_episode WHERE server = :from")
+    suspend fun clearLastEpisode(from: String)
+
+    @Query("UPDATE OR IGNORE podcast_speed SET server = :to WHERE server = :from")
+    suspend fun movePodcastSpeed(from: String, to: String)
+
+    @Query("DELETE FROM podcast_speed WHERE server = :from")
+    suspend fun clearPodcastSpeed(from: String)
+
+    @Query("UPDATE OR IGNORE saved_page SET server = :to WHERE server = :from")
+    suspend fun moveSavedPage(from: String, to: String)
+
+    @Query("DELETE FROM saved_page WHERE server = :from")
+    suspend fun clearSavedPage(from: String)
+
+    @Query("UPDATE OR IGNORE progress_revision SET server = :to WHERE server = :from")
+    suspend fun moveProgressRevision(from: String, to: String)
+
+    @Query("DELETE FROM progress_revision WHERE server = :from")
+    suspend fun clearProgressRevision(from: String)
+
+    @Query("UPDATE OR IGNORE queue_item SET server = :to WHERE server = :from")
+    suspend fun moveQueueItem(from: String, to: String)
+
+    @Query("DELETE FROM queue_item WHERE server = :from")
+    suspend fun clearQueueItem(from: String)
+
+    @Query("UPDATE queue_change SET server = :to WHERE server = :from")
+    suspend fun moveQueueChange(from: String, to: String)
+
+    @Query(MigrationSql.DOWNLOAD_COPY)
+    suspend fun copyDownload(from: String, to: String)
+
+    @Query(MigrationSql.DOWNLOAD_DELETE)
+    suspend fun clearDownload(from: String)
+
+    /** Rattache les données rangées par adresse seule (`from`) au compte identifié (`to`). */
+    @Transaction
+    suspend fun migrateServer(from: String, to: String) {
+        if (from == to) return
+        copyProgress(from, to); clearProgress(from)
+        moveLastEpisode(from, to); clearLastEpisode(from)
+        movePodcastSpeed(from, to); clearPodcastSpeed(from)
+        moveSavedPage(from, to); clearSavedPage(from)
+        moveProgressRevision(from, to); clearProgressRevision(from)
+        moveQueueItem(from, to); clearQueueItem(from)
+        moveQueueChange(from, to)
+        copyDownload(from, to); clearDownload(from)
+    }
+}
+
+/**
  * Passage de la version 1 à la 2 : Room ajoute les nouvelles tables et retire l'ancienne vitesse
  * unique, sans toucher aux positions d'écoute.
  */
@@ -283,6 +380,7 @@ abstract class NozcastDatabase : RoomDatabase() {
     abstract fun savedPages(): SavedPageDao
     abstract fun queue(): QueueDao
     abstract fun downloads(): DownloadDao
+    abstract fun migration(): AccountMigrationDao
 
     companion object {
         fun open(context: Context): NozcastDatabase =

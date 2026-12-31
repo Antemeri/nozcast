@@ -44,6 +44,11 @@ private class MemoryDownloads : DownloadDao {
         onUpdate()
         return 1
     }
+
+    override suspend fun countForServer(serverKey: String, serverPrefix: String, episodeId: Long): Int =
+        rows.values.count {
+            it.episode.episodeId == episodeId && (it.server == serverKey || it.server.startsWith(serverPrefix))
+        }
 }
 
 class DownloadRepositoryTest {

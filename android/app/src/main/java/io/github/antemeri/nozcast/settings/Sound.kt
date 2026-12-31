@@ -23,6 +23,29 @@ fun AppSettings.withSound(server: String, podcastId: Long, sound: Sound): AppSet
 /** Le même numéro désigne un autre podcast sur un autre serveur. */
 private fun soundKey(server: String?, podcastId: Long) = "$podcastId@$server"
 
+/** Rattache les réglages son et alertes par podcast d'une ancienne clé serveur à la clé du compte. */
+fun AppSettings.migrateServer(from: String, to: String): AppSettings {
+    if (from == to) return this
+    val suffix = "@$from"
+    fun <V> Map<String, V>.rekey(): Map<String, V> {
+        if (keys.none { it.endsWith(suffix) }) return this
+        val out = toMutableMap()
+        keys.filter { it.endsWith(suffix) }.forEach { oldKey ->
+            val value = out.remove(oldKey) ?: return@forEach
+            val newKey = oldKey.removeSuffix(suffix) + "@$to"
+            out.putIfAbsent(newKey, value)
+        }
+        return out
+    }
+    val newSounds = podcastSounds.rekey()
+    val newAlerts = alerts.podcasts.rekey()
+    return if (newSounds === podcastSounds && newAlerts === alerts.podcasts) {
+        this
+    } else {
+        copy(podcastSounds = newSounds, alerts = alerts.copy(podcasts = newAlerts))
+    }
+}
+
 private val SoundJson = Json { ignoreUnknownKeys = true }
 
 internal fun writeSounds(sounds: Map<String, Sound>): String = SoundJson.encodeToString(sounds)

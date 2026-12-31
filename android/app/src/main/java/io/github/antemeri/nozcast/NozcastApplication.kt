@@ -11,6 +11,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -18,7 +19,10 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import io.github.antemeri.nozcast.alerts.AlertWorker
 import io.github.antemeri.nozcast.alerts.isNewsShown
@@ -35,7 +39,9 @@ import io.github.antemeri.nozcast.data.repository.AudioFiles
 import io.github.antemeri.nozcast.data.repository.DownloadRepository
 import io.github.antemeri.nozcast.data.repository.NewsRepository
 import io.github.antemeri.nozcast.data.repository.PageCache
+import io.github.antemeri.nozcast.data.repository.AccountMigration
 import io.github.antemeri.nozcast.data.repository.AccountRepository
+import io.github.antemeri.nozcast.data.repository.AccountSyncCoordinator
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.data.repository.QueueRepository
@@ -116,12 +122,59 @@ class AppContainer(val application: Application) {
         server, File(application.noBackupFilesDir, "news.json"), application::isNewsShown, application::showNews,
     )
 
+    internal val accountMigration = AccountMigration(
+        client = client,
+        currentConnection = connections::current,
+        legacyAccountName = connections::legacyAccountName,
+        migrateData = { from, to ->
+            database.migration().migrateServer(from, to)
+            appSettings.migrateServer(from, to)
+            news.migrateServer(from, to)
+        },
+        claimAccount = connections::claimAccount,
+        leftovers = connections,
+    )
+
     /** À appeler quand Android a pu permettre ou couper les notifications. */
     fun refreshAlerts() {
         scope.launch { AlertWorker.refresh(this@AppContainer, changed = false) }
     }
 
+    /** Déplace vers [to] d'éventuelles écritures faites juste avant la mise à jour du lecteur. */
+    internal suspend fun sweepServerKey(from: String, to: String) {
+        database.migration().migrateServer(from, to)
+    }
+
     init {
+        // Rattache les données d'avant le multi-comptes à leur compte, dès que possible.
+        scope.launch {
+            @OptIn(ExperimentalCoroutinesApi::class)
+            connections.state
+                .map { (it as? ConnectionState.Ready)?.connection }
+                .distinctUntilChanged()
+                .flatMapLatest { conn ->
+                    if (conn == null) flowOf(null) else merge(flowOf(conn), network.available.map { conn })
+                }
+                .collect { conn ->
+                    if (conn != null) {
+                        try {
+                            accountMigration.runFor(conn)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Ignorer l'erreur pour ne pas fermer l'appli. Sera re-tenté plus tard.
+                        }
+                    }
+                }
+        }
+        // Dès qu'un compte actif est connu (démarrage, rattachement, bascule ou retour), relance ce qui attend.
+        scope.launch {
+            AccountSyncCoordinator(
+                hasWaitingDownloads = downloads::hasWaiting,
+                scheduleDownloads = { DownloadWorker.schedule(application) },
+                scheduleSync = { SyncWorker.schedule(application) },
+            ).observe(connections.state)
+        }
         // « Wi-Fi seulement » change : les téléchargements en attente repartent avec la nouvelle contrainte.
         // La première valeur lue est l'état au démarrage, pas un changement : on l'ignore.
         scope.launch {

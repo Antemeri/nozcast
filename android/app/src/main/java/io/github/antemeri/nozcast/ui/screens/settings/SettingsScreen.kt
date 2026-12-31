@@ -636,6 +636,9 @@ private fun AppearanceSection(app: AppSettings, actions: SettingsActions, onChoo
         OptionRow(R.string.settings_living_player, R.string.settings_living_player_hint, app.livingPlayer) {
             actions.onChangeApp { it.copy(livingPlayer = !it.livingPlayer) }
         }
+        OptionRow(R.string.settings_chapter_images, R.string.settings_chapter_images_hint, app.chapterImages) {
+            actions.onChangeApp { it.copy(chapterImages = !it.chapterImages) }
+        }
         // Android 13+ seulement : en dessous, l'appli suit la langue du téléphone.
         if (AppLanguage.isSupported) {
             val context = LocalContext.current

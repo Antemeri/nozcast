@@ -39,6 +39,8 @@ class ProgressRecorder(
     private val autoCompletePercent: () -> Int = { AccountRepository.DEFAULT_AUTO_COMPLETE },
     private val rewindOnResume: () -> Boolean = { true },
     private val now: () -> Long = SystemClock::elapsedRealtime,
+    private val serverOf: (MediaItem) -> String? = MediaItem::server,
+    private val withServer: (MediaItem, String) -> MediaItem = { item, key -> item.withExtras { putString(KEY_SERVER, key) } },
 ) : Player.Listener {
     private var ticking: Job? = null
 
@@ -67,7 +69,7 @@ class ProgressRecorder(
      */
     suspend fun follow(): Nothing = progress.received.collect { row ->
         val item = player.currentMediaItem ?: return@collect
-        if (item.server != row.server || item.mediaId != row.episodeId.toString()) return@collect
+        if (serverOf(item) != row.server || item.mediaId != row.episodeId.toString()) return@collect
         // Jamais de saut au milieu d'une écoute : seulement en pause, ou juste après la reprise.
         val justResumed = now() - resumedAt < FOLLOW_WITHIN_MS
         if (player.playWhenReady && !justResumed) return@collect
@@ -90,6 +92,12 @@ class ProgressRecorder(
         ticking?.cancel()
         ticking = null
         leave()
+    }
+
+    /** Met à jour la clé serveur mémorisée si un rattachement se produit pendant la fin d'un épisode. */
+    internal fun retagServer(from: String, to: String) {
+        val held = leaving ?: return
+        if (serverOf(held) == from) leaving = withServer(held, to)
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -163,7 +171,7 @@ class ProgressRecorder(
     private fun leave() {
         val item = leaving ?: return
         leaving = null
-        val server = item.server ?: return
+        val server = serverOf(item) ?: return
         val id = item.mediaId.toLongOrNull() ?: return
         scope.launch { onLeft(server, id) }
     }
@@ -172,7 +180,7 @@ class ProgressRecorder(
         end.reached(item.mediaId)
         leaving = item
         save(item, positionMs, durationMs, played = true)
-        val server = item.server ?: return
+        val server = serverOf(item) ?: return
         val id = item.mediaId.toLongOrNull() ?: return
         scope.launch {
             if (!progress.tryPush()) onUnsent()
@@ -233,7 +241,7 @@ class ProgressRecorder(
     }
 
     private fun save(item: MediaItem, positionMs: Long, durationMs: Long, played: Boolean) {
-        val server = item.server ?: return
+        val server = serverOf(item) ?: return
         val id = item.mediaId.toLongOrNull() ?: return
         scope.launch { progress.save(server, id, positionMs, durationMs, played) }
     }

@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
 import io.github.antemeri.nozcast.R
 import io.github.antemeri.nozcast.data.LoadError
 import io.github.antemeri.nozcast.data.NetworkMonitor
@@ -26,7 +25,6 @@ import io.github.antemeri.nozcast.data.api.ApiValues
 import io.github.antemeri.nozcast.data.api.Group
 import io.github.antemeri.nozcast.data.api.PodcastSettings
 import io.github.antemeri.nozcast.data.loading
-import io.github.antemeri.nozcast.data.serverError
 import io.github.antemeri.nozcast.data.repository.PodcastPage
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.settings.AppSettingsStore
@@ -53,15 +51,6 @@ enum class EpisodeFilter(@StringRes val label: Int, val state: String?, val list
 /** Court message après une action : un texte, ou un texte au pluriel si [count] est donné (d'où l'identifiant sans type imposé). */
 data class PodcastNotice(val text: Int, val count: Int? = null)
 
-/** Demande de confirmation renvoyée en HTTP 409 par le serveur lorsqu'une règle `keep_last` supprimerait des fichiers. */
-@Immutable
-data class PendingDeletion(
-    val settings: PodcastSettings,
-    val count: Int?,
-    val bytes: Long?,
-    val serverMessage: String,
-)
-
 @Immutable
 data class PodcastUiState(
     /** Groupes du podcast (vide s'il n'en a pas). */
@@ -78,10 +67,8 @@ data class PodcastUiState(
     val podcast: PodcastUi? = null,
     /** Épisode de « Lire la suite ». */
     val next: EpisodeUi? = null,
-    /** Vrai si le serveur applique réellement les règles `keep_last` (`NOZCAST_AUTO_DELETE`). */
+    /** Vrai si le serveur applique les règles `keep_last` (vrai par défaut à partir du prochain serveur). */
     val autoDelete: Boolean = false,
-    /** Règle en attente d'accord après un HTTP 409 du serveur. */
-    val pendingDeletion: PendingDeletion? = null,
     val filter: EpisodeFilter = EpisodeFilter.All,
     val episodes: List<EpisodeUi> = emptyList(),
     val hasMore: Boolean = false,
@@ -219,19 +206,6 @@ class PodcastViewModel(
     fun setDeletePlayedOnly(only: Boolean) =
         change(PodcastSettings(deletePlayedOnly = only)) { it.copy(deletePlayedOnly = only) }
 
-    fun confirmDeletion() {
-        val pendingConfirm = _state.value.pendingDeletion ?: return
-        _state.update { it.copy(pendingDeletion = null) }
-        (writeScope ?: viewModelScope).launch {
-            sendSettings(pendingConfirm.settings.copy(confirmDeletion = true))
-        }
-    }
-
-    fun cancelDeletion() {
-        _state.update { it.copy(pendingDeletion = null) }
-        loadHeader()
-    }
-
     /** Montre le choix tout de suite, puis l'envoie au serveur et relit ce qu'il a retenu. */
     private fun change(settings: PodcastSettings, optimistic: (PodcastUi) -> PodcastUi) {
         _state.update { it.copy(podcast = it.podcast?.let(optimistic)) }
@@ -252,23 +226,8 @@ class PodcastViewModel(
     }
 
     private suspend fun sendSettings(toSend: PodcastSettings) {
-        try {
-            repository.updateSettings(podcastId, toSend)
-        } catch (e: HttpException) {
-            if (e.code() == 409) {
-                val refusal = e.serverError()
-                val msg = refusal?.error.orEmpty()
-                if (refusal?.wouldDeleteCount != null || msg.contains("confirm_deletion", ignoreCase = true)) {
-                    val asked = parsePendingDeletion(toSend, msg, refusal?.wouldDeleteCount, refusal?.wouldDeleteBytes)
-                    _state.update { it.copy(pendingDeletion = asked) }
-                } else {
-                    _notices.tryEmit(PodcastNotice(LoadError.Conflict.title))
-                }
-            } else {
-                loading(onError = { _notices.tryEmit(PodcastNotice(it.title)) }) { throw e }
-            }
-        } catch (e: Exception) {
-            loading(onError = { _notices.tryEmit(PodcastNotice(it.title)) }) { throw e }
+        loading(onError = { _notices.tryEmit(PodcastNotice(it.title)) }) {
+            repository.updateSettings(podcastId, toSend.withRetentionConfirmation())
         }
         // Au retour, la page se recale sur le serveur : un choix refusé ne reste pas affiché.
         loadHeader()
@@ -444,18 +403,6 @@ class PodcastViewModel(
         private const val SETTINGS_PAUSE = 400L
         private const val SEARCH_PAUSE = 300L
 
-        // Un serveur plus ancien ne donne ces nombres que dans sa phrase.
-        private val DeletionPattern = Regex("""delete (\d+) audio files? \((\d+) bytes\)""")
-
-        internal fun parsePendingDeletion(
-            settings: PodcastSettings, message: String, wouldDeleteCount: Int? = null, wouldDeleteBytes: Long? = null,
-        ): PendingDeletion {
-            val m = DeletionPattern.find(message)
-            val count = wouldDeleteCount ?: m?.groupValues?.getOrNull(1)?.toIntOrNull()
-            val bytes = wouldDeleteBytes ?: m?.groupValues?.getOrNull(2)?.toLongOrNull()
-            return PendingDeletion(settings, count, bytes, message)
-        }
-
         internal fun mergeSeasons(known: List<Int>, episodes: List<EpisodeUi>): List<Int> {
             val all = buildSet {
                 addAll(known)
@@ -472,3 +419,10 @@ class PodcastViewModel(
         }
     }
 }
+
+/**
+ * Pour le serveur 0.16.2, qui attend encore `confirm_deletion: true` lors d'un changement de règle
+ * de conservation. Le serveur suivant ignore ce champ.
+ */
+internal fun PodcastSettings.withRetentionConfirmation(): PodcastSettings =
+    if (keepLast != null || deletePlayedOnly != null) copy(confirmDeletion = true) else this

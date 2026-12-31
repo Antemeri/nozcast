@@ -37,13 +37,13 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -258,18 +258,13 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun lastEpisode() = container.lastEpisodes.find(container.server.current().key)
 
-    /** Les numéros d'épisode n'ont plus de sens sur un autre serveur. */
-    private suspend fun stopWhenServerChanges() {
-        container.connections.state
-            .filterIsInstance<ConnectionState.Ready>()
-            .map { it.connection.key }
-            .distinctUntilChanged()
-            .drop(1)
-            .collect {
-                player.stop()
-                player.clearMediaItems()
-            }
-    }
+    /** Les numéros d'épisode n'ont plus de sens sur un autre serveur ou un autre compte. */
+    private suspend fun stopWhenServerChanges() = followPlayerAccount(
+        states = container.connections.state,
+        player = player,
+        recorder = recorder,
+        onRetagged = container::sweepServerKey,
+    )
 
     /** Complète un épisode demandé par son seul numéro. */
     private suspend fun prepare(
@@ -618,4 +613,49 @@ private fun <T : Any> CoroutineScope.future(block: suspend () -> T): ListenableF
         }
     }
     return future
+}
+
+/**
+ * Suit le compte actif du lecteur. Un simple rattachement (même adresse, même jeton, le compte vient d'être
+ * identifié) change la clé `url` en `url#compte` : la lecture continue et les épisodes chargés prennent la
+ * nouvelle clé, pour que plus aucune position ne s'écrive sous l'ancienne. Tout autre changement de serveur ou
+ * de compte arrête la lecture : les numéros d'épisode n'ont plus de sens.
+ */
+internal suspend fun followPlayerAccount(
+    states: kotlinx.coroutines.flow.Flow<ConnectionState>,
+    player: Player,
+    recorder: ProgressRecorder? = null,
+    serverOf: (MediaItem) -> String? = MediaItem::server,
+    withServer: (MediaItem, String) -> MediaItem = { item, key -> item.withExtras { putString(KEY_SERVER, key) } },
+    onRetagged: suspend (from: String, to: String) -> Unit = { _, _ -> },
+) {
+    var previous: ServerConnection? = null
+    states
+        .filterIsInstance<ConnectionState.Ready>()
+        .map { it.connection }
+        .distinctUntilChanged()
+        .collect { conn ->
+            val before = previous
+            previous = conn
+            if (before == null || before.key == conn.key) return@collect
+            val claim = !before.accountKnown && conn.accountKnown &&
+                before.url == conn.url && before.token == conn.token
+            if (!claim) {
+                player.stop()
+                player.clearMediaItems()
+                return@collect
+            }
+            for (index in 0 until player.mediaItemCount) {
+                val item = player.getMediaItemAt(index)
+                if (serverOf(item) == before.key) player.replaceMediaItem(index, withServer(item, conn.key))
+            }
+            recorder?.retagServer(before.key, conn.key)
+            try {
+                onRetagged(before.key, conn.key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Disque plein, par exemple : au pire quelques secondes d'écoute perdues, jamais le lecteur.
+            }
+        }
 }

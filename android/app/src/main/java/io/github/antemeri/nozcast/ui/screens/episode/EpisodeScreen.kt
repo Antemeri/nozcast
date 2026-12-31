@@ -95,6 +95,7 @@ fun EpisodeScreen(
     onShowTranscript: () -> Unit,
     onAddBookmark: ((Double, String) -> Unit)? = null,
     onDeleteBookmark: ((Long) -> Unit)? = null,
+    showChapterImages: Boolean = false,
 ) {
     val episode = state.episode
     val scroll = rememberScrollState()
@@ -133,7 +134,7 @@ fun EpisodeScreen(
                 error != null -> ErrorBanner(error, onRetry, modifier)
             }
             if (episode != null && state.chapters.isNotEmpty()) {
-                Chapters(state.chapters, enabled = episode.playable) { onPlayAt(episode, it) }
+                Chapters(state.chapters, enabled = episode.playable, showImages = showChapterImages) { onPlayAt(episode, it) }
             }
             if (episode != null && (state.bookmarks.isNotEmpty() || onAddBookmark != null)) {
                 BookmarksSection(
@@ -357,14 +358,14 @@ private fun BookmarksSection(
 }
 
 @Composable
-private fun Chapters(chapters: List<Chapter>, enabled: Boolean, onPlayAt: (Int) -> Unit) {
+private fun Chapters(chapters: List<Chapter>, enabled: Boolean, showImages: Boolean, onPlayAt: (Int) -> Unit) {
     Text(
         stringResource(R.string.episode_chapters),
         Modifier.padding(top = 26.dp, bottom = 4.dp).semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
     )
     chapters.forEach { chapter ->
-        ChapterRow(chapter = chapter, enabled = enabled, onPlayAt = onPlayAt)
+        ChapterRow(chapter = chapter, enabled = enabled, onPlayAt = onPlayAt, showImages = showImages)
     }
 }
 

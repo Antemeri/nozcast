@@ -108,6 +108,7 @@ import io.github.antemeri.nozcast.ui.components.OrganicBlob
 import io.github.antemeri.nozcast.ui.components.PlaybackProgressBar
 import io.github.antemeri.nozcast.ui.components.StatusBarScrim
 import io.github.antemeri.nozcast.ui.components.currentChapterIndex
+import io.github.antemeri.nozcast.ui.components.displayedImageUrl
 import io.github.antemeri.nozcast.ui.components.deepTint
 import io.github.antemeri.nozcast.ui.components.message
 import io.github.antemeri.nozcast.ui.components.organicBackground
@@ -152,6 +153,7 @@ fun PlayerScreen(
     onShare: (() -> Unit)? = null,
     onAddBookmark: (() -> Unit)? = null,
     voiceLevel: (() -> Float)? = null,
+    showChapterImages: Boolean = false,
     hideCover: Boolean = false,
     onCoverPositioned: ((Rect) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -170,6 +172,7 @@ fun PlayerScreen(
                     chapters = chapters,
                     positionMs = positionMs,
                     color = tint.deepTint(),
+                    showImages = showChapterImages,
                     onOpenChapters = onOpenChapters,
                     modifier = Modifier.padding(top = 10.dp),
                 )
@@ -857,12 +860,13 @@ private fun CurrentChapterBanner(
     chapters: List<Chapter>,
     positionMs: () -> Long,
     color: Color,
+    showImages: Boolean,
     onOpenChapters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val index = currentChapterIndex(chapters, (positionMs() / 1000L).toInt())
     val current = chapters.getOrNull(index)
-    val image = current?.imageUrl?.takeIf(::isWebLink)
+    val image = current?.displayedImageUrl(showImages)
     val link = current?.url?.takeIf(::isWebLink)
     val browser = LocalUriHandler.current
     NozcastCard(
