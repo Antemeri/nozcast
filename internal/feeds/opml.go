@@ -52,7 +52,7 @@ func ParseOPML(data []byte) ([]Subscription, error) {
 				subs = append(subs, Subscription{
 					Title:       unescapeXML.Replace(firstNonEmpty(o.Title, o.Text)),
 					FeedURL:     feedURL,
-					Link:        strings.TrimSpace(unescapeXML.Replace(o.Link)),
+					Link:        webAddress(unescapeXML.Replace(o.Link)),
 					Description: unescapeXML.Replace(strings.TrimSpace(o.Description)),
 				})
 			}

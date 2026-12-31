@@ -46,6 +46,18 @@ func TestParseOPMLRejectsOtherDocuments(t *testing.T) {
 	}
 }
 
+func TestParseOPMLKeepsOnlyWebAddressesAsWebsite(t *testing.T) {
+	for _, htmlURL := range []string{"javascript:alert(1)", "data:text/html,hello", "ftp://example.com/", "/about", "example.com", "no website"} {
+		got, err := ParseOPML([]byte(`<opml version="2.0"><body><outline type="rss" text="Pod" xmlUrl="https://example.com/rss" htmlUrl="` + htmlURL + `"/></body></opml>`))
+		if err != nil {
+			t.Fatalf("%s: ParseOPML() error = %v", htmlURL, err)
+		}
+		if len(got) != 1 || got[0].Link != "" {
+			t.Errorf("%s: ParseOPML() = %+v, want the podcast without a website", htmlURL, got)
+		}
+	}
+}
+
 func TestWriteOPMLRoundTrip(t *testing.T) {
 	in := []Subscription{
 		{Title: "L'Heure du Phare", FeedURL: "https://example.com/phare.xml", Link: "https://example.com", Description: "Chroniques & récits"},
