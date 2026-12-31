@@ -226,3 +226,12 @@ func TestAnEpisodeMarkedAsPlayedByHandGoes(t *testing.T) {
 		t.Errorf("removable = %v, want %v", got, want)
 	}
 }
+
+// A page past the last one is empty, but there are still as many episodes.
+func TestThePagePastTheLastOneTellsHowManyThereAre(t *testing.T) {
+	s, ctx, podcast, _, _ := keeping(t)
+	views, total, err := s.ListEpisodeViews(ctx, EpisodeFilter{PodcastID: podcast, Limit: 5, Offset: 100})
+	if err != nil || len(views) != 0 || total != 6 {
+		t.Errorf("ListEpisodeViews() = %d episodes, total %d, %v, want none and 6", len(views), total, err)
+	}
+}

@@ -69,3 +69,22 @@ func TestEpisodesAddedFromElsewhereAreFoundByTheSearch(t *testing.T) {
 		t.Errorf("found %d episodes (%v), want 1", total, err)
 	}
 }
+
+// The brackets of a text are not those of a match, and stay in what is shown.
+func TestTheBracketsOfADescriptionAreNotAMatch(t *testing.T) {
+	s := openTemp(t)
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	res := save(t, s, Podcast{FeedURL: "https://example.org/b.xml", Title: "Pod"}, now,
+		Episode{Identity: "1", Title: "Le phare", Description: "Avec [Anna] au micro.", PublishedAt: now, EnclosureURL: "u1"})
+	id := res.AddedIDs[0]
+	got, err := s.SearchMatches(t.Context(), "phare", []int64{id})
+	check(t, err)
+	if m, found := got[id]; found {
+		t.Errorf("match = %+v, want none: only the title has the word", m)
+	}
+	got, err = s.SearchMatches(t.Context(), "micro", []int64{id})
+	check(t, err)
+	if got[id].Excerpt != "Avec [Anna] au micro." {
+		t.Errorf("excerpt = %q, want the text as it is", got[id].Excerpt)
+	}
+}
