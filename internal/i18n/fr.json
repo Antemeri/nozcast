@@ -262,6 +262,7 @@
   "js.mute": "Couper le son",
   "js.muted": "Son coupé",
   "js.offline": "Le serveur ne répond pas.",
+  "js.page_failed": "Le serveur a répondu par une erreur. Réessaie dans un instant.",
   "js.pause": "Pause",
   "js.pause_label": "Mettre en pause",
   "js.percent": "%s %",

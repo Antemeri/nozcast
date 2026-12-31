@@ -262,6 +262,7 @@
   "js.mute": "Mute",
   "js.muted": "Muted",
   "js.offline": "The server is not answering.",
+  "js.page_failed": "The server answered with an error. Try again in a moment.",
   "js.pause": "Pause",
   "js.pause_label": "Pause",
   "js.percent": "%s%",
