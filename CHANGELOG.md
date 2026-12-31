@@ -219,7 +219,7 @@ The server and the Android app are versioned independently in this repository (`
 
 #### Fixed
 - **Accounts on the same server no longer mix:** progress, queue, pending changes, sync revision, last episode, per-podcast speeds, sound and alert settings, cached pages and new-episode tracking are now stored per server and per account. Existing data is migrated to the connected account without losing pending listens or downloads, and removing a download on one account keeps the audio file for another account that also downloaded it.
-- **Account migration is crash-resistant:** if the app is interrupted during the data migration to the new account isolation structure, it will safely resume and complete the migration upon the next launch without losing or duplicating data (idempotency). Old unlinked data stays on the device until its rightful owner signs in again.
+- **Moving existing data to its account survives interruptions:** if the app is closed or the disk is full during the move, it starts again at the next launch, without losing or duplicating anything. If you switch accounts before the move is done, the old account's data stays on the phone and comes back when you reconnect with the same token. It is never given to another account.
 - **App updates stay visible** even when many server releases are published in between: the manual update check reads up to 100 releases per page across pages and reports a failure if no stable `android-v*` release is found instead of saying the app is up to date.
 
 ---

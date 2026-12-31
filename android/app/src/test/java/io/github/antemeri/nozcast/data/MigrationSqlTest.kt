@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
-/** Les vraies requ\u00eates de rattachement, sur une vraie base SQLite (et non sur un faux DAO). */
+/** Les vraies requêtes de rattachement, sur une vraie base SQLite (et non sur un faux DAO). */
 class MigrationSqlTest {
     private lateinit var db: SQLiteConnection
     private val from = "https://nozcast.example.com/"
@@ -34,7 +34,7 @@ class MigrationSqlTest {
     @After
     fun close() = db.close()
 
-    /** Lie `:from` et `:to` comme Room : le num\u00e9ro suit la premi\u00e8re apparition du nom. */
+    /** Lie `:from` et `:to` comme Room : le numéro suit la première apparition du nom. */
     private fun run(sql: String) {
         val names = Regex(":(\\w+)").findAll(sql).map { it.groupValues[1] }.distinct().toList()
         db.prepare(sql).use { statement ->

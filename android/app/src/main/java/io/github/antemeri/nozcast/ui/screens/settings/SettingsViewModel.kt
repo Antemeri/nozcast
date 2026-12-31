@@ -22,6 +22,7 @@ import io.github.antemeri.nozcast.data.LoadFailure
 import io.github.antemeri.nozcast.data.api.ServerStatus
 import io.github.antemeri.nozcast.data.loadingDetailed
 import io.github.antemeri.nozcast.data.loading
+import io.github.antemeri.nozcast.data.repository.AccountMigration
 import io.github.antemeri.nozcast.data.repository.AccountRepository
 import io.github.antemeri.nozcast.data.repository.PodcastRepository
 import io.github.antemeri.nozcast.settings.AppSettings
@@ -111,6 +112,7 @@ class SettingsViewModel(
     private val repository: PodcastRepository,
     private val appSettings: AppSettingsStore,
     private val account: AccountRepository,
+    private val migration: AccountMigration,
 ) : ViewModel() {
     /** Jeton en cours de saisie, gardé seulement en mémoire. Celui enregistré n'est jamais réaffiché. */
     val token = TextFieldState()
@@ -255,37 +257,15 @@ class SettingsViewModel(
             ?: return TestResult.Failure(failure.error, failure.detail)
         var meFailed = false
         val me = loadingDetailed(onError = { failure = it; meFailed = true }) { repository.me(probe) }
-        val accountName = me?.name?.trim()?.takeIf { it.isNotEmpty() }
-        
-        // Avant d'enregistrer la nouvelle connexion, on tente le rattachement de l'ancienne.
-        // Si ça échoue (hors ligne, /me KO), on garde les données sous l'ancienne clé et on ne les rattachera
-        // plus tard que si le propriétaire est identifié avec certitude (jeton et url identiques).
-        val oldConn = connections.current()
-        if (oldConn != null && !oldConn.accountKnown) {
-            try {
-                if (oldConn.url == url && oldConn.token == sent) {
-                    if (accountName != null) {
-                        connections.claimAccount(oldConn.url, oldConn.token, accountName)
-                    } else {
-                        // Vieux serveur sans accountName ou requete en erreur: on essaie quand meme
-                        connections.claimAccount(oldConn.url, oldConn.token, "")
-                    }
-                }
-            } catch (_: Exception) {
-                // Ignore failure to claim, we will try again later
-            }
-        }
-        
         if (meFailed) return TestResult.Failure(failure.error, failure.detail)
-        
         val connection = ServerConnection(
             url = url,
             token = sent,
-            account = accountName,
+            account = me?.name?.trim()?.takeIf { it.isNotEmpty() },
             accountKnown = true,
         )
         try {
-            connections.save(connection)
+            migration.switchTo(connection, connections::save)
         } catch (e: TokenEncryptionException) {
             return TestResult.Failure(LoadError.Keystore, e.cause?.message ?: e.message)
         }
@@ -304,7 +284,7 @@ class SettingsViewModel(
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { container().run { SettingsViewModel(connections, podcasts, appSettings, account) } }
+            initializer { container().run { SettingsViewModel(connections, podcasts, appSettings, account, accountMigration) } }
         }
     }
 }

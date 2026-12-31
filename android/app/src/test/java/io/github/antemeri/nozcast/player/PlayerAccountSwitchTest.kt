@@ -12,6 +12,7 @@ import io.github.antemeri.nozcast.data.repository.ProgressRepository
 import io.github.antemeri.nozcast.settings.ConnectionState
 import io.github.antemeri.nozcast.settings.ServerConnection
 import io.github.antemeri.nozcast.settings.parseServerUrl
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.lang.reflect.Proxy
 
 private class TestProgressDao : ProgressDao {
@@ -198,6 +200,37 @@ class PlayerAccountSwitchTest {
 
             recorder.stop()
             following.cancel()
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `un disque plein pendant le rattachement n'arrete pas le suivi du compte`() = runBlocking {
+        val url = parseServerUrl("http://127.0.0.1:1")!!
+        val unmigrated = ServerConnection(url, "noz_alice", account = null, accountKnown = false)
+        val states = MutableStateFlow<ConnectionState>(ConnectionState.Ready(unmigrated))
+        var stopped = 0
+        val player = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
+            when (method.name) {
+                "getMediaItemCount" -> 0
+                "stop" -> { stopped++; null }
+                "clearMediaItems" -> null
+                else -> error("Appel inattendu : ${method.name}")
+            }
+        } as Player
+        var crash: Throwable? = null
+        val scope = CoroutineScope(
+            SupervisorJob() + Dispatchers.Unconfined + CoroutineExceptionHandler { _, e -> crash = e },
+        )
+        try {
+            scope.launch {
+                followPlayerAccount(states, player, onRetagged = { _, _ -> throw IOException("disque plein") })
+            }
+            states.value = ConnectionState.Ready(ServerConnection(url, "noz_alice", account = "alice"))
+            assertNull(crash)
+            states.value = ConnectionState.Ready(ServerConnection(url, "noz_bob", account = "bob"))
+            assertEquals("Un vrai changement de compte arrête toujours la lecture", 1, stopped)
         } finally {
             scope.cancel()
         }

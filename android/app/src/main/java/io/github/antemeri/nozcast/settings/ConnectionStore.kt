@@ -46,7 +46,7 @@ class ConnectionStore(
     context: Context,
     scope: CoroutineScope,
     private val cipher: TokenCipher = TokenCipher(),
-) {
+) : LeftoverStore {
     private val store = context.applicationContext.settings
 
     val state: StateFlow<ConnectionState> = store.data
@@ -101,6 +101,23 @@ class ConnectionStore(
         store.data.first()[LEGACY_ACCOUNT_NAME]?.trim()?.takeIf { it.isNotEmpty() }
     }
 
+    override suspend fun leftover(): Leftover? = withContext(Dispatchers.IO) {
+        val saved = store.data.first()
+        Leftover(saved[LEFTOVER_URL] ?: return@withContext null, saved[LEFTOVER_TOKEN_HASH] ?: return@withContext null)
+    }
+
+    override suspend fun setLeftover(leftover: Leftover?) {
+        store.edit {
+            if (leftover == null) {
+                it.remove(LEFTOVER_URL)
+                it.remove(LEFTOVER_TOKEN_HASH)
+            } else {
+                it[LEFTOVER_URL] = leftover.serverKey
+                it[LEFTOVER_TOKEN_HASH] = leftover.tokenHash
+            }
+        }
+    }
+
     private fun read(settings: Preferences): ServerConnection? {
         val savedUrl = settings[URL]
         val url = parseServerUrl(savedUrl ?: BuildConfig.DEBUG_SERVER_URL) ?: return null
@@ -124,5 +141,7 @@ class ConnectionStore(
         val TOKEN = stringPreferencesKey("server_token")
         val ACCOUNT = stringPreferencesKey("server_account")
         val LEGACY_ACCOUNT_NAME = stringPreferencesKey("account_name")
+        val LEFTOVER_URL = stringPreferencesKey("leftover_url")
+        val LEFTOVER_TOKEN_HASH = stringPreferencesKey("leftover_token_hash")
     }
 }

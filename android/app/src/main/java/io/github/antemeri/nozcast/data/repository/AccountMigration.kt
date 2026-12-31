@@ -3,13 +3,17 @@ package io.github.antemeri.nozcast.data.repository
 import io.github.antemeri.nozcast.data.api.ServerClient
 import io.github.antemeri.nozcast.data.loading
 import io.github.antemeri.nozcast.settings.ConnectionState
+import io.github.antemeri.nozcast.settings.Leftover
+import io.github.antemeri.nozcast.settings.LeftoverStore
 import io.github.antemeri.nozcast.settings.ServerConnection
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import retrofit2.HttpException
 
@@ -51,11 +55,39 @@ class AccountMigration(
     private val legacyAccountName: suspend () -> String?,
     private val migrateData: suspend (from: String, to: String) -> Unit,
     private val claimAccount: suspend (expectedUrl: HttpUrl, expectedToken: String, account: String) -> Boolean,
+    private val leftovers: LeftoverStore,
+    private val attemptMs: Long = 5_000,
 ) {
     private val running = Mutex()
 
+    /**
+     * Enregistre avec [save] une connexion choisie dans les réglages, sans perdre les données pas encore
+     * rattachées de la précédente. Un autre compte arrive : on tente d'abord de rattacher l'ancien, avec son
+     * propre jeton. Si ça échoue, on retient à qui sont ces données, et elles reviennent avec lui.
+     */
+    suspend fun switchTo(connection: ServerConnection, save: suspend (ServerConnection) -> Unit) {
+        val old = currentConnection()
+        if (old != null && !old.accountKnown) {
+            val same = old.url == connection.url && old.token == connection.token
+            // L'écran attend : un ancien serveur qui ne répond pas ne doit pas le bloquer longtemps.
+            if (!same) withTimeoutOrNull(attemptMs) { runFor(old) }
+            if (currentConnection()?.accountKnown == false) leftovers.setLeftover(Leftover(old))
+        }
+        // Avant l'enregistrement : la nouvelle connexion trouve ses données déjà en place.
+        if (leftovers.leftover()?.belongsTo(connection) == true) running.withLock { reclaim(connection) }
+        save(connection)
+    }
+
+    /**
+     * Rattache [connection] si ce n'est pas fait. Si elle l'est déjà, reprend ses données laissées de côté par
+     * un changement de compte. Sans effet quand il n'y a rien à faire : peut être rappelé à volonté.
+     */
+
     suspend fun runFor(connection: ServerConnection) = running.withLock {
-        if (connection.accountKnown) return@withLock
+        if (connection.accountKnown) {
+            reclaim(connection)
+            return@withLock
+        }
         if (!matches(connection)) return@withLock
 
         val knownName = legacyAccountName()?.trim()?.takeIf { it.isNotEmpty() }
@@ -87,9 +119,21 @@ class AccountMigration(
         applyIfUnchanged(connection, name)
     }
 
+    private suspend fun reclaim(connection: ServerConnection) {
+        if (connection.key == connection.serverKey) return // vieux serveur, sans compte : rien à déplacer
+        try {
+            if (leftovers.leftover()?.belongsTo(connection) != true) return
+            migrateData(connection.serverKey, connection.key)
+            leftovers.setLeftover(null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Toujours retenu : nouvel essai au retour du réseau ou au prochain démarrage.
+        }
+    }
+
     private suspend fun applyIfUnchanged(connection: ServerConnection, account: String) {
         if (!matches(connection)) return
-        
         try {
             if (account.isNotEmpty()) {
                 val from = connection.serverKey
@@ -97,10 +141,10 @@ class AccountMigration(
                 migrateData(from, to)
             }
             claimAccount(connection.url, connection.token, account)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Log silently and retry later (idempotent step)
+            // Rien n'est marqué comme fait : nouvel essai au retour du réseau ou au prochain démarrage.
         }
     }
 

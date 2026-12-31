@@ -202,6 +202,7 @@ class AccountIsolationTest {
         var claimed: String? = null
         val migration = AccountMigration(
             client = client,
+            leftovers = MemoryLeftovers(),
             currentConnection = { current },
             legacyAccountName = { null },
             migrateData = { from, to ->
@@ -226,7 +227,7 @@ class AccountIsolationTest {
         assertNull(dao.find(bob.key, 7))
         assertNotNull(dao.find(oldConn.serverKey, 7))
 
-        // Cas 2 : reconnexion avec l'ancien état non migré -> /me identifie Alice et rattache les données
+        // Cas 2 : Alice n'a jamais changé de compte (retour sur Alice après Bob : voir AccountSwitchTest)
         current = oldConn
         web.enqueue(MockResponse(code = 200, body = """{"name":"alice","is_admin":true}"""))
         migration.runFor(oldConn)
@@ -296,6 +297,7 @@ class AccountIsolationTest {
         // Cas 1 : nom déjà connu dans AccountRepository -> migration sans aucune requête réseau
         val offlineMigration = AccountMigration(
             client = client,
+            leftovers = MemoryLeftovers(),
             currentConnection = { current },
             legacyAccountName = { "alice" },
             migrateData = { from, to -> dao.migrate(from, to) },
@@ -318,6 +320,7 @@ class AccountIsolationTest {
         dao.put(LocalProgress(legacyConn.serverKey, 12, 20_000, 100_000, false, now, pending = true))
         val legacyMigration = AccountMigration(
             client = client,
+            leftovers = MemoryLeftovers(),
             currentConnection = { current },
             legacyAccountName = { null },
             migrateData = { from, to -> dao.migrate(from, to) },
@@ -350,6 +353,7 @@ class AccountIsolationTest {
 
         val migration = AccountMigration(
             client = client,
+            leftovers = MemoryLeftovers(),
             currentConnection = { current },
             legacyAccountName = { null },
             migrateData = { from, to ->
@@ -395,6 +399,7 @@ class AccountIsolationTest {
 
         val migration2 = AccountMigration(
             client = client,
+            leftovers = MemoryLeftovers(),
             currentConnection = { current },
             legacyAccountName = { null },
             migrateData = { from, to ->

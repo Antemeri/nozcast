@@ -37,6 +37,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -649,6 +650,12 @@ internal suspend fun followPlayerAccount(
                 if (serverOf(item) == before.key) player.replaceMediaItem(index, withServer(item, conn.key))
             }
             recorder?.retagServer(before.key, conn.key)
-            onRetagged(before.key, conn.key)
+            try {
+                onRetagged(before.key, conn.key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Disque plein, par exemple : au pire quelques secondes d'écoute perdues, jamais le lecteur.
+            }
         }
 }

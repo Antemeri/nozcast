@@ -122,7 +122,7 @@ class AppContainer(val application: Application) {
         server, File(application.noBackupFilesDir, "news.json"), application::isNewsShown, application::showNews,
     )
 
-    private val accountMigration = AccountMigration(
+    internal val accountMigration = AccountMigration(
         client = client,
         currentConnection = connections::current,
         legacyAccountName = connections::legacyAccountName,
@@ -132,6 +132,7 @@ class AppContainer(val application: Application) {
             news.migrateServer(from, to)
         },
         claimAccount = connections::claimAccount,
+        leftovers = connections,
     )
 
     /** À appeler quand Android a pu permettre ou couper les notifications. */
@@ -145,16 +146,16 @@ class AppContainer(val application: Application) {
     }
 
     init {
-        // Rattache les données d'avant le multi-comptes au compte déjà connecté, dès que possible.
+        // Rattache les données d'avant le multi-comptes à leur compte, dès que possible.
         scope.launch {
             @OptIn(ExperimentalCoroutinesApi::class)
             connections.state
-                .map { (it as? ConnectionState.Ready)?.connection?.takeIf { conn -> !conn.accountKnown } }
+                .map { (it as? ConnectionState.Ready)?.connection }
                 .distinctUntilChanged()
                 .flatMapLatest { conn ->
                     if (conn == null) flowOf(null) else merge(flowOf(conn), network.available.map { conn })
                 }
-                .collect { conn -> 
+                .collect { conn ->
                     if (conn != null) {
                         try {
                             accountMigration.runFor(conn)
