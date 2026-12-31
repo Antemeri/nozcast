@@ -8,11 +8,12 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
-### [Unreleased]
+### [server-v0.17.0] — 2026-12-31
 
 #### Before updating
 - **The "Copies kept" rules now apply without `NOZCAST_AUTO_DELETE`.** If you chose such a rule for a podcast while this variable was off, its oldest audio files are deleted once the server is updated. To keep them, choose "Keep everything" in the settings of the podcast first.
 - `NOZCAST_AUTO_DELETE` no longer exists: remove it from your `.env`.
+- The database does not change, and 0.16.2 can be put back without a backup. Audio files deleted in the meantime do not come back.
 
 #### Changed
 - Limiting the copies of a podcast only takes its setting: no variable on the server, no page to confirm. The oldest audio files go within a day instead of a week, also when the feed no longer answers.
@@ -235,18 +236,18 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Android App
 
-### [Unreleased]
+### [android-v0.8.0] — 2026-12-31
 
 #### Added
-- **Chapter images** in *Settings → Appearance*, off by default: when turned off, the app does not contact the podcast's website to load chapter pictures, while keeping their titles and links.
+- **Chapter images** can be switched on in *Settings → Appearance*. They are now off by default, because loading them contacts the website of the podcast. The titles and the links of the chapters stay.
 
 #### Changed
-- Limiting the copies a podcast keeps no longer asks for a second confirmation, and no longer mentions `NOZCAST_AUTO_DELETE`. It still works with server 0.16.2 as well as the next server.
+- Limiting the copies a podcast keeps no longer asks for a second confirmation. It works with server 0.16.2 and with 0.17.0.
 
 #### Fixed
-- **Accounts on the same server no longer mix:** progress, queue, pending changes, sync revision, last episode, per-podcast speeds, sound and alert settings, cached pages and new-episode tracking are now stored per server and per account. Existing data is migrated to the connected account without losing pending listens or downloads, and removing a download on one account keeps the audio file for another account that also downloaded it.
-- **Moving existing data to its account survives interruptions:** if the app is closed or the disk is full during the move, it starts again at the next launch, without losing or duplicating anything. If you switch accounts before the move is done, the old account's data stays on the phone and comes back when you reconnect with the same token. It is never given to another account.
-- **App updates stay visible** even when many server releases are published in between: the manual update check reads up to 100 releases per page across pages and reports a failure if no stable `android-v*` release is found instead of saying the app is up to date.
+- **Two accounts on the same server no longer mix:** listens, queue, downloads and the settings of each podcast are kept apart. What is already on the phone goes to the connected account at the first launch, even offline. An audio file downloaded by both accounts stays until neither needs it.
+- If you change accounts before that is done, the data of the old account stays on the phone and comes back when you reconnect with the same token. It is never given to another account.
+- **New versions of the app are found again** when many versions of the server came out in between. When the check finds nothing, it says that it failed instead of saying that the app is up to date.
 
 ---
 

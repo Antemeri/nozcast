@@ -1,0 +1,4 @@
+- Two accounts on the same server no longer mix their listens, queue and downloads.
+- Chapter images are off by default. You can switch them on in Settings, Appearance.
+- Limiting the copies of a podcast no longer asks for a confirmation.
+- New versions of the app are found again.
