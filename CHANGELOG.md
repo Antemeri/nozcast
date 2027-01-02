@@ -8,6 +8,13 @@ The server and the Android app are versioned independently in this repository (`
 
 ## Server
 
+### [Unreleased]
+
+#### Fixed
+- On the page of an episode, the fields to add a bookmark no longer overlap.
+
+---
+
 ### [server-v0.17.0] — 2026-12-31
 
 #### Before updating

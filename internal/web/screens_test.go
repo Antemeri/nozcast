@@ -164,6 +164,19 @@ const inspect = `async (width, height) => {
     if (r.width && r.width < 5 * letter && r.height > 4 * letter && e.innerText.trim().length > 8) problems.push("no room for the text of " + named(e));
   }
 
+  // Nothing touches a field: its outline takes 6 px around it when it has the focus.
+  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && e.checkVisibility(); };
+  const others = Array.from(document.querySelectorAll("#page :is(a, button, label, input, select, textarea)")).filter(shown);
+  for (const e of document.querySelectorAll("#page :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea)")) {
+    if (!shown(e)) continue;
+    const r = e.getBoundingClientRect();
+    for (const other of others) {
+      const o = other.getBoundingClientRect();
+      if (other.contains(e) || e.contains(other)) continue;
+      if (o.left < r.right + 6 && o.right > r.left - 6 && o.top < r.bottom + 6 && o.bottom > r.top - 6) problems.push(named(other) + " touches the field " + named(e) + (e.name && " " + e.name));
+    }
+  }
+
   // The current tab does not look like the others.
   const look = (e) => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.fontWeight].join(); };
   for (const tabs of document.querySelectorAll("#page nav, #nav, #menu nav")) {
@@ -321,6 +334,7 @@ func (v *visitor) sampleLibrary() []screen {
 		{template: "podcast", path: of("/podcasts/%d", podcasts[7]), name: "podcast-long"},
 		{template: "episode", path: of("/episodes/%d", newest)},
 		{template: "episode", path: of("/episodes/%d", newest), name: "episode-more", then: `document.querySelector('[popovertarget="more"]').click()`},
+		{template: "episode", path: of("/episodes/%d", newest), name: "episode-bookmark", then: `{ const note = document.querySelector('[name="note"]'); note.scrollIntoView({ block: "center" }); note.focus(); }`},
 		{template: "episode", path: of("/episodes/%d", episodes[first][2]), name: "episode-failed"},
 		{template: "episode", path: of("/episodes/%d", episodes[first][5]), name: "episode-long"},
 		{template: "inbox", path: "/boite"},
