@@ -54,3 +54,7 @@ keystore.properties
 *.swp
 .DS_Store
 Thumbs.db
+
+# Collector (Cloudflare Worker)
+node_modules/
+.wrangler/

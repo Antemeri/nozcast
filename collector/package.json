@@ -1,0 +1,15 @@
+{
+  "name": "nozcast-collector",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "deploy": "wrangler d1 migrations apply nozcast --remote && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

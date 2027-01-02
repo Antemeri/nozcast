@@ -1,0 +1,11 @@
+// The service that Nozcast servers ask for the latest version, and that counts them. See README.md.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "nozcast-collector",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-01",
+	// Cloudflare keeps no log: a log holds the address of whoever sent the request.
+	"observability": { "enabled": false },
+	"d1_databases": [{ "binding": "DB", "database_name": "nozcast", "migrations_dir": "migrations" }],
+	"vars": { "LATEST_URL": "https://github.com/Antemeri/nozcast/releases/download/server-latest/version.txt" }
+}

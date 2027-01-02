@@ -17,3 +17,6 @@ updates:
   - package-ecosystem: gradle
     directory: /android
     schedule: {interval: monthly}
+  - package-ecosystem: npm
+    directory: /collector
+    schedule: {interval: monthly}
