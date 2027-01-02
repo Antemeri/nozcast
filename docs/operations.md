@@ -139,13 +139,38 @@ docker compose exec -T nozcast /nozcast check
 
 To go back: put the old version back **and** the backup made before the update.
 
-Once a day, Nozcast reads a small public file on GitHub that holds the number of the latest version. When there is a newer one, the administrator sees it in Settings; nothing is installed.
+When there is a newer version, the administrators see it at the bottom of the menu and in Settings; nothing is installed.
 
-### Anonymous statistics
+### Version check and anonymous statistics
 
-Once a day too, the server downloads `usage-server.txt` from the release of its own version on GitHub, and `usage-web.txt`, `usage-pwa.txt` or `usage-android.txt` if it was used that way since the day before. These files are only there to be counted: GitHub shows how many times each one was downloaded, and that is all I can see. The requests carry the name and the version of Nozcast, like all the others. As with any download, GitHub sees the address of the server.
+Once a day, the server sends one message to the service of Nozcast, which answers with the number of the latest version. The same message counts the servers. This is a whole message:
 
-The first count comes a day after the update. To turn it off, uncheck **Settings > Anonymous statistics**: the check for new versions goes on. `NOZCAST_UPDATE_CHECK=false` turns both off. The choice is kept in `update-check.json`, in the data folder, next to the database.
+```json
+{
+  "version": "0.18.0",
+  "used": ["web", "android"],
+  "first_ever": false,
+  "first_of_week": true,
+  "first_of_month": false,
+  "install_week": "2027-W01"
+}
+```
+
+| Field | What it says |
+| --- | --- |
+| `version` | the version of the server |
+| `used` | how it was used since the last message: in a browser (`web`), as an installed web app (`pwa`), with the Android app (`android`) |
+| `first_ever` | this is the first message of a new server |
+| `first_of_week`, `first_of_month` | this is its first message of the week, of the month: each server counts once |
+| `install_week` | the week it was installed, in the first message of each week and for 12 weeks only |
+
+There is no identifier, and nothing about your podcasts, your accounts or your listening. What the service keeps cannot be traced back to a server: each message only adds one to the numbers of the day. It runs on Cloudflare, which sees the address of your server like any site you open; the service itself neither reads it nor stores it, and its logs are off. Its code is in [`collector/`](../collector/).
+
+If the service does not answer, the server reads the number of the latest version in a small public file on GitHub instead.
+
+To turn it off, untick the box when you create the first account, or later in **Settings > Updates and anonymous statistics**. Nothing is sent to anybody any more, and Nozcast no longer tells you about new versions. `NOZCAST_UPDATE_CHECK=false` does the same and removes the box. Settings also shows the next message as it will be sent.
+
+A new server sends its first message once the first account is created with the box ticked. A server that was just updated, or whose account was created with `nozcast password`, waits until the next day, which leaves time to turn it off. The choice is kept in `update-check.json`, in the data folder, next to the database.
 
 ## Importing Audiobookshelf
 

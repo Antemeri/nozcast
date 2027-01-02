@@ -35,8 +35,8 @@
 <section class="panel"><h2>{{t "settings.opml"}}</h2><p>{{t "settings.opml.help"}}</p><p class="actions"><a class="button" href="/reglages/opml" hx-boost="false">{{t "settings.opml.original"}}</a><a class="button" href="/reglages/opml?type=local" hx-boost="false">{{t "settings.opml.local"}}</a></p></section>
 <section class="panel"><h2>{{t "system.title"}}</h2><p>{{t "system.settings.help"}}</p><a class="button" href="/systeme">{{t "system.settings.link"}}</a></section>
 <section class="panel"><h2>{{t "settings.people"}}</h2><p>{{t "settings.people.help"}}</p><a class="button" href="/utilisateurs">{{t "settings.people.link"}}</a></section>
-{{if .Data.HasStats}}<section class="panel"><h2>{{t "settings.stats"}}</h2>
-<form method="post" action="/reglages/statistiques" hx-swap="outerHTML show:none">
-  <label class="choice"><input type="checkbox" name="actif" value="oui"{{if .Data.Stats}} checked{{end}}><span><strong>{{t "settings.stats.option"}}</strong><span class="hint">{{t "settings.stats.help"}}</span></span></label>
+{{with .Data.Stats}}<section class="panel"><h2>{{t "settings.stats"}}</h2>
+<form method="post" action="/reglages/statistiques" hx-swap="outerHTML show:none" hx-select-oob="#update,#menu-update">
+  {{template "stats" .}}
   <button class="button">{{t "settings.stats.save"}}</button></form></section>{{end}}{{end}}
 <p class="hint">{{t "settings.version" .Version}}</p>{{end}}

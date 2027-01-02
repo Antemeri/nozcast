@@ -10,6 +10,18 @@ The server and the Android app are versioned independently in this repository (`
 
 ### [Unreleased]
 
+#### Before updating
+- **The version check and the anonymous statistics are now one box**, on by default, in Settings > Updates and anonymous statistics. If you had turned the statistics off, all of it stays off: nothing is sent, and you no longer hear about new versions until you tick the box again.
+
+#### Added
+- The page that creates the first account has this box too.
+- "See what is sent", under the box, shows the next message exactly as it goes out. [What each part says](docs/operations.md#version-check-and-anonymous-statistics).
+- A small notice at the bottom of the menu when a new version is out, for the administrators. On a phone, the Menu button gets a dot. The cross hides it until the next version.
+
+#### Changed
+- The daily message goes to a small service whose code is in `collector/`, instead of downloads on GitHub. It carries the version and how the server is used, as before, and now whether it is the first message of the server, of the week or of the month, and for 12 weeks the week of the installation. It has no identifier.
+- The message goes out once per calendar day, after a restart too. It was every 25 hours, so a day was missed now and then.
+
 #### Fixed
 - On the page of an episode, the fields to add a bookmark no longer overlap.
 

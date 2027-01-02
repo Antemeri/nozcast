@@ -1,42 +1,48 @@
 package updates
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
-// site stands for the releases on GitHub.
+// site stands for the service of Nozcast and for the releases on GitHub.
 type site struct {
 	*httptest.Server
-	answer string
-	status int
-	asked  int      // requests for the latest version
-	read   []string // files read to be counted
+	status         int
+	answer, github string
+	said           []string // messages that the service got
+	asked          int      // times GitHub was asked for the latest version
+	got            chan string
 }
 
-func newSite(t *testing.T, answer string) *site {
-	s := &site{answer: answer, status: http.StatusOK}
+func newSite(t *testing.T) *site {
+	s := &site{status: http.StatusOK, answer: `{"latest":"0.19.0"}`, github: "0.19.0\n", got: make(chan string, 100)}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.UserAgent() != "Nozcast/0.15.2" || r.URL.RawQuery != "" || r.Header.Get("Cookie") != "" || r.ContentLength != 0 {
+		if r.UserAgent() != "Nozcast/0.18.0" || r.URL.RawQuery != "" || r.Header.Get("Cookie") != "" {
 			t.Errorf("the request says more than the version: %v %v", r.URL, r.Header)
 		}
-		if file, ok := strings.CutPrefix(r.URL.Path, "/download/server-v0.15.2/"); ok {
-			s.read = append(s.read, file)
-			return
+		body, _ := io.ReadAll(r.Body)
+		switch r.Method + " " + r.URL.Path {
+		case "POST /service/v1/check":
+			s.said = append(s.said, string(body))
+			w.WriteHeader(s.status)
+			_, _ = io.WriteString(w, s.answer)
+			s.got <- string(body)
+		case "GET /releases/download/server-latest/version.txt":
+			s.asked++
+			_, _ = io.WriteString(w, s.github)
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
 		}
-		if r.URL.Path != "/download/server-latest/version.txt" {
-			t.Errorf("unexpected request: %s", r.URL)
-		}
-		s.asked++
-		w.WriteHeader(s.status)
-		_, _ = io.WriteString(w, s.answer)
 	}))
 	t.Cleanup(s.Close)
 	return s
@@ -44,147 +50,305 @@ func newSite(t *testing.T, answer string) *site {
 
 // start is what a start of the server does with the files of dir.
 func start(s *site, dir string, now *time.Time) *Checker {
-	c := New("0.15.2", "Nozcast/0.15.2", dir, slog.New(slog.DiscardHandler))
-	c.base, c.now = s.URL, func() time.Time { return *now }
+	c := New("0.18.0", "Nozcast/0.18.0", dir, slog.New(slog.DiscardHandler))
+	c.service, c.releases, c.now = s.URL+"/service", s.URL+"/releases", func() time.Time { return *now }
 	return c
 }
 
-func noon() time.Time { return time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC) }
-
-func TestAsksOnceADayEvenAfterARestart(t *testing.T) {
-	s, dir, now := newSite(t, "0.16.0\n"), t.TempDir(), noon()
-	for range 3 {
-		c := start(s, dir, &now)
-		if err := c.check(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		if got := c.Newer(); got == nil || got.Version != "0.16.0" || got.URL != "https://github.com/Antemeri/nozcast/releases/tag/server-v0.16.0" {
-			t.Fatalf("Newer = %+v", got)
-		}
-	}
-	if s.asked != 1 {
-		t.Fatalf("asked %d times in a day, want 1", s.asked)
-	}
-	now = now.Add(every)
-	if err := start(s, dir, &now).check(t.Context()); err != nil || s.asked != 2 {
-		t.Fatalf("the next day: asked %d times, error %v", s.asked, err)
-	}
-}
-
-func TestAFailureKeepsTheLastAnswerAndWaitsForTomorrow(t *testing.T) {
-	s, now := newSite(t, "0.16.0"), noon()
-	c := start(s, t.TempDir(), &now)
-	if err := c.check(t.Context()); err != nil {
+// look fails the test when there is an error, and returns what was said to the service.
+func look(t *testing.T, s *site, c *Checker) []string {
+	t.Helper()
+	s.said = nil
+	if err := c.look(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []struct {
-		status int
-		answer string
-	}{{http.StatusNotFound, "0.17.0"}, {http.StatusOK, "<html>0.17.0</html>"}, {http.StatusOK, ""}} {
-		s.status, s.answer = bad.status, bad.answer
-		now = now.Add(every)
-		before := s.asked
-		if err := c.check(t.Context()); err == nil {
-			t.Errorf("%+v: no error", bad)
+	return s.said
+}
+
+// monday is in the first week of 2027, and the last day of no month.
+func monday() time.Time { return time.Date(2027, 1, 4, 12, 0, 0, 0, time.UTC) }
+
+func TestOneMessageForEachDayOfTheCalendar(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
+	if err := start(s, dir, &now).Welcome(true); err != nil {
+		t.Fatal(err)
+	}
+	for day := range 10 {
+		// Each look is a start of the server. The hour moves, and the day may end before 24 hours have passed.
+		sent := 0
+		for _, hour := range []int{1, 13 - day, 22} {
+			now = time.Date(2027, 1, 4+day, hour, 0, 0, 0, time.UTC)
+			c := start(s, dir, &now)
+			sent += len(look(t, s, c))
+			if got := c.Newer(); got == nil || got.Version != "0.19.0" || got.URL != "https://github.com/Antemeri/nozcast/releases/tag/server-v0.19.0" {
+				t.Fatalf("Newer = %+v", got)
+			}
 		}
-		_ = c.check(t.Context())
-		if s.asked != before+1 {
-			t.Errorf("%+v: asked %d times, want 1", bad, s.asked-before)
+		if sent != 1 {
+			t.Errorf("day %d: %d messages, want 1", day, sent)
 		}
-		if got := c.Newer(); got == nil || got.Version != "0.16.0" {
-			t.Errorf("%+v: Newer = %+v, want the last good answer", bad, got)
-		}
+	}
+	if s.asked != 0 {
+		t.Errorf("GitHub was asked %d times although the service answered", s.asked)
 	}
 }
 
-func TestCountsOnceADayWhatTheServerWasUsedWith(t *testing.T) {
-	s, dir, now := newSite(t, ""), t.TempDir(), noon()
-	// count is a start of the server, then a look at whether a day has passed.
-	count := func(want ...string) {
+func TestAnUpdatedServerLeavesADayToTurnItOff(t *testing.T) {
+	for name, kept := range map[string]string{
+		"without a file":               "",
+		"that counted through GitHub":  `{"asked_at":"2027-01-03T10:00:00Z","latest":"0.18.0","counted_at":"2027-01-03T10:00:00Z","used":["web"]}`,
+		"that only asked for versions": `{"asked_at":"2027-01-03T10:00:00Z","counted_at":"0001-01-01T00:00:00Z"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, dir, now := newSite(t), t.TempDir(), monday()
+			if kept != "" {
+				if err := os.WriteFile(filepath.Join(dir, "update-check.json"), []byte(kept), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if said := look(t, s, start(s, dir, &now)); len(said) != 0 || s.asked != 0 {
+				t.Fatalf("said %q at once", said)
+			}
+			now = now.AddDate(0, 0, 1)
+			said := look(t, s, start(s, dir, &now))
+			if len(said) != 1 || strings.Contains(said[0], `"first_ever":true`) || strings.Contains(said[0], "install_week") {
+				t.Fatalf("said %q, want one message that is not the one of a new server", said)
+			}
+		})
+	}
+}
+
+func TestWhatTheMessagesSay(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
+	c := start(s, dir, &now)
+	if err := c.Welcome(true); err != nil {
+		t.Fatal(err)
+	}
+	says := func(day time.Time, want string) {
 		t.Helper()
-		s.read = nil
-		if err := start(s, dir, &now).count(t.Context()); err != nil {
-			t.Fatal(err)
+		now = day
+		next := strings.NewReplacer("\n", "", " ", "").Replace(c.Message(false))
+		if said := look(t, s, c); !slices.Equal(said, []string{want}) {
+			t.Errorf("%s: said %q, want %q", day.Format(time.DateOnly), said, want)
 		}
-		if !slices.Equal(s.read, want) {
-			t.Errorf("read %q, want %q", s.read, want)
+		if next != want {
+			t.Errorf("%s: the settings showed %s", day.Format(time.DateOnly), next)
 		}
 	}
-	c := start(s, dir, &now)
-	c.Saw(Web)
-	count() // the day of the update: time to turn it off
-	now = now.Add(every - time.Minute)
-	count()
-	c = start(s, dir, &now)
-	for _, kind := range []string{Android, PWA, Android, "../../x"} {
+	day := monday()
+	says(day, `{"version":"0.18.0","used":[],"first_ever":true,"first_of_week":true,"first_of_month":true,"install_week":"2027-W01"}`)
+	for _, kind := range []string{Android, Web, Android, "../../x"} {
 		c.Saw(kind)
 	}
-	now = now.Add(time.Minute)
-	count("usage-server.txt", "usage-android.txt", "usage-pwa.txt")
-	count()
-	now = now.Add(every)
-	count("usage-server.txt") // nobody listened that day
+	says(day.AddDate(0, 0, 1), `{"version":"0.18.0","used":["android","web"],"first_ever":false,"first_of_week":false,"first_of_month":false}`)
+	says(day.AddDate(0, 0, 7), `{"version":"0.18.0","used":[],"first_ever":false,"first_of_week":true,"first_of_month":false,"install_week":"2027-W01"}`)
+	says(day.AddDate(0, 0, 28), `{"version":"0.18.0","used":[],"first_ever":false,"first_of_week":true,"first_of_month":true,"install_week":"2027-W01"}`)
+	says(day.AddDate(0, 0, 12*7), `{"version":"0.18.0","used":[],"first_ever":false,"first_of_week":true,"first_of_month":true,"install_week":"2027-W01"}`)
+	says(day.AddDate(0, 0, 13*7), `{"version":"0.18.0","used":[],"first_ever":false,"first_of_week":true,"first_of_month":true}`)
+	// A year later, in the week and the month of the same number.
+	says(day.AddDate(0, 0, 52*7), `{"version":"0.18.0","used":[],"first_ever":false,"first_of_week":true,"first_of_month":true}`)
 }
 
-func TestStatisticsTurnedOffStayOff(t *testing.T) {
-	s, dir, now := newSite(t, "0.16.0"), t.TempDir(), noon()
+func TestTheNewServerSeesItsFirstMessageBeforeTheAccount(t *testing.T) {
+	s, now := newSite(t), monday()
+	if got := start(s, t.TempDir(), &now).Message(true); !strings.Contains(got, `"first_ever": true`) || !strings.Contains(got, `"install_week": "2027-W01"`) {
+		t.Errorf("Message = %s", got)
+	}
+}
+
+func TestTurnedOffNothingIsSentToAnybody(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
 	c := start(s, dir, &now)
-	if !c.StatsOn() {
+	if !c.On() {
 		t.Fatal("off by default")
 	}
-	if err := c.count(t.Context()); err != nil {
+	if err := c.Welcome(true); err != nil {
 		t.Fatal(err)
 	}
+	look(t, s, c)
 	c.Saw(Web)
-	if err := c.SetStats(false); err != nil {
+	if err := c.SetOn(false); err != nil {
 		t.Fatal(err)
 	}
 	for range 3 {
-		now = now.Add(every)
+		now = now.AddDate(0, 0, 1)
 		c = start(s, dir, &now)
 		c.Saw(Android)
-		if err := c.count(t.Context()); err != nil || c.StatsOn() || len(c.state.Used) != 0 {
-			t.Fatalf("on = %v, noted %q, error %v", c.StatsOn(), c.state.Used, err)
-		}
-		if err := c.check(t.Context()); err != nil { // goes on without them
-			t.Fatal(err)
+		if said := look(t, s, c); len(said) != 0 || s.asked != 0 || c.On() || len(c.state.Used) != 0 || c.Newer() != nil {
+			t.Fatalf("said %q, asked %d times, on = %v, noted %q, newer %+v", said, s.asked, c.On(), c.state.Used, c.Newer())
 		}
 	}
-	if len(s.read) != 0 || s.asked != 3 {
-		t.Errorf("read %q and asked %d times, want nothing and 3", s.read, s.asked)
-	}
-	// On again: a new day starts.
-	if err := c.SetStats(true); err != nil {
+	// On again: it is not a new server.
+	if err := c.SetOn(true); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.count(t.Context()); err != nil || len(s.read) != 0 {
-		t.Errorf("read %q at once, error %v", s.read, err)
-	}
-	now = now.Add(every)
-	if err := c.count(t.Context()); err != nil || !slices.Equal(s.read, []string{"usage-server.txt"}) {
-		t.Errorf("read %q, error %v", s.read, err)
+	if said := look(t, s, c); len(said) != 1 || !strings.Contains(said[0], `"first_ever":false`) {
+		t.Errorf("said %q", said)
 	}
 }
 
-func TestADamagedFileCountsNothing(t *testing.T) {
-	s, dir, now := newSite(t, "0.16.0"), t.TempDir(), noon()
+func TestStatisticsTurnedOffBeforeTheUpdateStayOff(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
+	if err := os.WriteFile(filepath.Join(dir, "update-check.json"), []byte(`{"asked_at":"2027-01-03T10:00:00Z","latest":"0.19.0","stats_off":true,"counted_at":"2027-01-02T10:00:00Z"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		c := start(s, dir, &now)
+		if said := look(t, s, c); len(said) != 0 || s.asked != 0 || c.On() || c.Newer() != nil {
+			t.Fatalf("said %q, asked %d times, on = %v, newer %+v", said, s.asked, c.On(), c.Newer())
+		}
+		now = now.AddDate(0, 0, 1)
+	}
+}
+
+func TestAnAccountCreatedWithTheBoxUntickedSendsNothing(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
+	if err := start(s, dir, &now).Welcome(false); err != nil {
+		t.Fatal(err)
+	}
+	now = now.AddDate(0, 0, 3)
 	c := start(s, dir, &now)
-	if err := os.WriteFile(c.file, []byte(`{"stats_off":true,"latest":"9.9.9","asked_at":`), 0o600); err != nil {
+	if said := look(t, s, c); len(said) != 0 || s.asked != 0 || c.On() {
+		t.Errorf("said %q, asked %d times, on = %v", said, s.asked, c.On())
+	}
+}
+
+func TestWithoutTheServiceGitHubGivesTheVersionAndTheMessageIsSaidAgain(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
+	s.status, s.github = http.StatusInternalServerError, "0.20.0"
+	c := start(s, dir, &now)
+	if err := c.Welcome(true); err != nil {
+		t.Fatal(err)
+	}
+	c.Saw(Web)
+	if err := c.look(t.Context()); err == nil {
+		t.Error("no error")
+	}
+	if got := c.Newer(); got == nil || got.Version != "0.20.0" || s.asked != 1 {
+		t.Errorf("Newer = %+v, GitHub asked %d times", got, s.asked)
+	}
+	first := s.said[0]
+	if again := look(t, s, c); len(again) != 0 {
+		t.Errorf("said %q the same day", again)
+	}
+	s.status, now = http.StatusOK, now.AddDate(0, 0, 1)
+	if said := look(t, s, c); !slices.Equal(said, []string{first}) {
+		t.Errorf("said %q the next day, want %q", said, first)
+	}
+	if got := c.Newer(); got == nil || got.Version != "0.19.0" || s.asked != 1 {
+		t.Errorf("Newer = %+v, GitHub asked %d times", got, s.asked)
+	}
+}
+
+func TestAnAnswerWithoutAVersionCountsAndGitHubIsAsked(t *testing.T) {
+	for _, answer := range []string{`{"latest":""}`, `{"latest":"<b>9.9.9</b>"}`, `<html>`, ``} {
+		s, now := newSite(t), monday()
+		s.answer = answer
+		c := start(s, t.TempDir(), &now)
+		if err := c.Welcome(true); err != nil {
+			t.Fatal(err)
+		}
+		look(t, s, c)
+		if got := c.Newer(); got == nil || got.Version != "0.19.0" || s.asked != 1 {
+			t.Errorf("%q: Newer = %+v, GitHub asked %d times", answer, got, s.asked)
+		}
+		now = now.AddDate(0, 0, 1)
+		if said := look(t, s, c); len(said) != 1 || !strings.Contains(said[0], `"first_ever":false`) {
+			t.Errorf("%q: said %q the next day", answer, said)
+		}
+	}
+}
+
+func TestWhenNobodyAnswersTheLastVersionStays(t *testing.T) {
+	s, now := newSite(t), monday()
+	c := start(s, t.TempDir(), &now)
+	if err := c.Welcome(true); err != nil {
+		t.Fatal(err)
+	}
+	look(t, s, c)
+	s.status, s.github, now = http.StatusBadGateway, "<html>0.21.0</html>", now.AddDate(0, 0, 1)
+	if err := c.look(t.Context()); err == nil {
+		t.Error("no error")
+	}
+	if got := c.Newer(); got == nil || got.Version != "0.19.0" {
+		t.Errorf("Newer = %+v, want the last good answer", got)
+	}
+}
+
+func TestANoticeIsHiddenUntilTheNextVersion(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
+	c := start(s, dir, &now)
+	if err := c.Welcome(true); err != nil {
+		t.Fatal(err)
+	}
+	look(t, s, c)
+	if got := c.Notice(); got == nil || got.Version != "0.19.0" {
+		t.Fatalf("Notice = %+v", got)
+	}
+	if err := c.Hide(); err != nil {
 		t.Fatal(err)
 	}
 	c = start(s, dir, &now)
-	if c.Newer() != nil || c.StatsOn() {
-		t.Errorf("Newer = %+v, statistics on = %v", c.Newer(), c.StatsOn())
+	if c.Notice() != nil || c.Newer() == nil {
+		t.Errorf("Notice = %+v, Newer = %+v, want only the second", c.Notice(), c.Newer())
 	}
-	if err := c.check(t.Context()); err != nil || s.asked != 1 {
-		t.Errorf("asked %d times, error %v", s.asked, err)
+	s.answer, now = `{"latest":"0.19.1"}`, now.AddDate(0, 0, 1)
+	look(t, s, c)
+	if got := c.Notice(); got == nil || got.Version != "0.19.1" {
+		t.Errorf("Notice = %+v after the next version", got)
+	}
+}
+
+func TestNothingIsSentBeforeTheFirstAccountThenAtOnce(t *testing.T) {
+	s, now := newSite(t), monday()
+	c := start(s, t.TempDir(), &now)
+	accounts := make(chan bool, 1)
+	accounts <- false
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		c.Run(ctx, func(context.Context) (bool, error) {
+			ready := <-accounts
+			return ready, nil
+		})
+	}()
+	select {
+	case said := <-s.got:
+		t.Fatalf("said %q before the account", said)
+	case <-time.After(50 * time.Millisecond):
+	}
+	accounts <- true
+	if err := c.Welcome(true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case said := <-s.got:
+		if !strings.Contains(said, `"first_ever":true`) {
+			t.Errorf("said %q", said)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("said nothing once the account was there")
+	}
+	stop()
+	<-done
+}
+
+func TestADamagedFileSendsNothing(t *testing.T) {
+	s, dir, now := newSite(t), t.TempDir(), monday()
+	if err := os.WriteFile(filepath.Join(dir, "update-check.json"), []byte(`{"stats_off":true,"latest":"9.9.9","looked_at":`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := start(s, dir, &now)
+	if said := look(t, s, c); len(said) != 0 || s.asked != 0 || c.On() || c.Newer() != nil {
+		t.Errorf("said %q, asked %d times, on = %v, newer %+v", said, s.asked, c.On(), c.Newer())
 	}
 }
 
 func TestWithoutACheckerNothingHappens(t *testing.T) {
 	var c *Checker
 	c.Saw(Web)
-	if c.Newer() != nil || c.StatsOn() || c.SetStats(true) != nil {
+	if c.Newer() != nil || c.Notice() != nil || c.On() || c.Message(true) != "" || c.SetOn(true) != nil || c.Welcome(true) != nil || c.Hide() != nil {
 		t.Error("a nil Checker does something")
 	}
 	if Published("dev") || Published("1.0.0-rc1") || !Published("0.15.2") {

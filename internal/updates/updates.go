@@ -1,14 +1,18 @@
-// Package updates asks once a day whether a newer version of the server is out,
-// and counts the servers without knowing any of them.
+// Package updates says one short message a day to the service of Nozcast, which answers with the
+// latest version of the server and counts the servers without knowing any of them.
 //
-// Both read small public files attached to the releases on GitHub. The number of
-// the latest version is in one of them. The others only exist to be downloaded:
-// GitHub counts the downloads, one file for each thing to count. The requests
-// carry nothing but the name and the version of Nozcast, like all the others, and
-// nothing is ever installed from here.
+// The message holds no number or name that stands for this server. What it takes to count each
+// server once, such as the day of the last message, stays here: the message only says "the first of
+// this week". The whole of it is in the type message, and the Settings show it. The code of the
+// service is in collector/.
+//
+// One switch turns everything off, and then nothing is sent to anybody. Nothing is ever installed
+// from here.
 package updates
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,14 +31,15 @@ import (
 )
 
 const (
-	releases = "https://github.com/Antemeri/nozcast/releases"
+	// TODO before the release: the address of the service. Until then only GitHub answers.
+	service  = "https://nozcast.invalid"
+	releases = "https://github.com/Antemeri/nozcast/releases" // asked when the service does not answer
 
-	every  = 24 * time.Hour // between two requests, restarts included
-	lookAt = time.Hour      // between two looks at whether a day has passed
+	lookAt   = time.Hour               // between two looks at whether the day has changed
+	followed = 12 * 7 * 24 * time.Hour // a server says the week of its installation for this long: few share it
 )
 
-// What the server is used with. Each one has its file in every release, usage-web.txt for
-// instance, next to usage-server.txt that every server reads: see release-image.yml.
+// What the server is used with.
 const (
 	Web     = "web"     // a browser
 	PWA     = "pwa"     // the web interface installed as an app
@@ -43,7 +48,7 @@ const (
 
 var kinds = []string{Web, PWA, Android}
 
-var number = regexp.MustCompile(`^\d{1,5}\.\d{1,5}\.\d{1,5}$`)
+var number = regexp.MustCompile(`^\d{1,3}\.\d{1,3}\.\d{1,3}$`)
 
 // Published tells whether version is one that was released, unlike "dev". The others
 // have nothing to compare and nothing to count.
@@ -52,22 +57,56 @@ func Published(version string) bool { return number.MatchString(version) }
 // Release is a version of the server and the page that tells what it brings.
 type Release struct{ Version, URL string }
 
-// state is kept on the disk, so that a restart does not ask or count again.
-type state struct {
-	AskedAt   time.Time `json:"asked_at"`
-	Latest    string    `json:"latest,omitempty"`
-	StatsOff  bool      `json:"stats_off,omitempty"`
-	CountedAt time.Time `json:"counted_at"`
-	Used      []string  `json:"used,omitempty"` // what the server was used with since CountedAt
+// message is all that the service gets.
+type message struct {
+	Version      string   `json:"version"`
+	Used         []string `json:"used"` // what the server was used with since the last message
+	FirstEver    bool     `json:"first_ever"`
+	FirstOfWeek  bool     `json:"first_of_week"`
+	FirstOfMonth bool     `json:"first_of_month"`
+	InstallWeek  string   `json:"install_week,omitempty"` // in the first message of a week, while the server is young
 }
 
-// Checker remembers the latest version that GitHub gave, and what the server is used with
-// until the next count. A nil Checker does nothing: the owner turned everything off.
+// state is kept on the disk, so that a restart does not ask or count again.
+type state struct {
+	LookedAt    time.Time `json:"looked_at,omitzero"` // the day of the last try, good or not
+	Latest      string    `json:"latest,omitempty"`
+	Hidden      string    `json:"hidden,omitempty"`    // the version whose notice was closed
+	Off         bool      `json:"stats_off,omitempty"` // the name dates from when it only turned the statistics off
+	Used        []string  `json:"used,omitempty"`      // what the next message says
+	InstalledAt time.Time `json:"installed_at,omitzero"`
+	SaidAt      time.Time `json:"said_at,omitzero"` // the last message that arrived
+}
+
+// next returns the message of now.
+func (s state) next(version string, now time.Time) message {
+	m := message{Version: version, Used: append([]string{}, s.Used...), FirstEver: s.SaidAt.IsZero() && !s.InstalledAt.IsZero()}
+	m.FirstOfWeek = s.SaidAt.IsZero() || week(s.SaidAt) != week(now)
+	m.FirstOfMonth = s.SaidAt.IsZero() || s.SaidAt.UTC().Format("2006-01") != now.UTC().Format("2006-01")
+	if m.FirstOfWeek && !s.InstalledAt.IsZero() && now.Sub(s.InstalledAt) <= followed {
+		m.InstallWeek = week(s.InstalledAt)
+	}
+	return m
+}
+
+// week returns the week of t, such as 2027-W01.
+func week(t time.Time) string {
+	year, n := t.UTC().ISOWeek()
+	return fmt.Sprintf("%d-W%02d", year, n)
+}
+
+func sameDay(a, b time.Time) bool {
+	return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
+}
+
+// Checker remembers the latest version and what the next message says. A nil Checker does
+// nothing: NOZCAST_UPDATE_CHECK is false.
 type Checker struct {
-	current, userAgent, file, base string
-	client                         *http.Client
-	log                            *slog.Logger
-	now                            func() time.Time // replaced by the tests
+	current, userAgent, file, service, releases string
+	client                                      *http.Client
+	log                                         *slog.Logger
+	now                                         func() time.Time // replaced by the tests
+	wake                                        chan struct{}    // to look without waiting for the hour
 
 	mu    sync.Mutex
 	state state
@@ -76,70 +115,127 @@ type Checker struct {
 // New returns a Checker for the running version, which keeps what it knows in dataDir.
 func New(current, userAgent, dataDir string, log *slog.Logger) *Checker {
 	c := &Checker{
-		current: current, userAgent: userAgent, file: filepath.Join(dataDir, "update-check.json"), base: releases,
-		client: &http.Client{Timeout: 15 * time.Second}, log: log, now: time.Now,
+		current: current, userAgent: userAgent, file: filepath.Join(dataDir, "update-check.json"), service: service, releases: releases,
+		client: &http.Client{Timeout: 15 * time.Second}, log: log, now: time.Now, wake: make(chan struct{}, 1),
 	}
 	raw, err := os.ReadFile(c.file)
 	if err == nil {
 		err = json.Unmarshal(raw, &c.state)
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		// The file may have said that the statistics are off: they stay off until someone says otherwise.
-		log.Warn("the file of the version check is unreadable, anonymous statistics are off", "error", err)
-		c.state = state{StatsOff: true}
+		// The file may have said that it is off: it stays off until someone says otherwise.
+		log.Warn("the file of the version check is unreadable: the version check and the anonymous statistics are off", "error", err)
+		c.state = state{Off: true}
 	}
 	return c
 }
 
-// Run asks and counts once a day until ctx is cancelled.
-func (c *Checker) Run(ctx context.Context) {
+// Run says the message of each day until ctx is cancelled, once the server has an account.
+func (c *Checker) Run(ctx context.Context, hasAccount func(context.Context) (bool, error)) {
 	ticker := time.NewTicker(lookAt)
 	defer ticker.Stop()
 	for {
-		if err := c.check(ctx); err != nil && ctx.Err() == nil {
-			c.log.Info("could not check for a new version", "error", err)
+		ready, err := hasAccount(ctx)
+		if err == nil && ready {
+			err = c.look(ctx)
 		}
-		if err := c.count(ctx); err != nil && ctx.Err() == nil {
-			c.log.Info("could not send the anonymous statistics", "error", err)
+		if err != nil && ctx.Err() == nil {
+			c.log.Info("could not check for a new version", "error", err)
 		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+		case <-c.wake:
 		}
 	}
 }
 
-// Newer returns the latest version if it is newer than the running one, or nil.
-func (c *Checker) Newer() *Release {
+// Welcome is for the first account of a new server, whose owner chose whether this is on.
+func (c *Checker) Welcome(on bool) error {
 	if c == nil {
 		return nil
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !newer(c.state.Latest, c.current) {
-		return nil
+	if !on {
+		return c.SetOn(false)
 	}
-	return &Release{c.state.Latest, releases + "/tag/server-v" + c.state.Latest}
+	now := c.now()
+	err := c.change(func(s *state) { *s = state{InstalledAt: now, LookedAt: now.AddDate(0, 0, -1)} }) // the message of today is due
+	select {
+	case c.wake <- struct{}{}:
+	default: // about to look
+	}
+	return err
 }
 
-// StatsOn tells whether the anonymous statistics are on.
-func (c *Checker) StatsOn() bool {
+// Newer returns the latest version if it is newer than the running one, or nil.
+func (c *Checker) Newer() *Release {
+	release, _ := c.latest()
+	return release
+}
+
+// Notice returns what Newer does, until Hide is called for this version.
+func (c *Checker) Notice() *Release {
+	release, hidden := c.latest()
+	if hidden {
+		return nil
+	}
+	return release
+}
+
+func (c *Checker) latest() (release *Release, hidden bool) {
+	if c == nil {
+		return nil, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.state.Off || !newer(c.state.Latest, c.current) {
+		return nil, false
+	}
+	return &Release{c.state.Latest, releases + "/tag/server-v" + c.state.Latest}, c.state.Hidden == c.state.Latest
+}
+
+// Hide closes the notice until the next version.
+func (c *Checker) Hide() error {
+	if c == nil {
+		return nil
+	}
+	return c.change(func(s *state) { s.Hidden = s.Latest })
+}
+
+// On tells whether the version check and the anonymous statistics are on.
+func (c *Checker) On() bool {
 	if c == nil {
 		return false
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return !c.state.StatsOff
+	return !c.state.Off
 }
 
-// SetStats turns the anonymous statistics on or off. Off forgets what was noted, and
-// on starts a new day.
-func (c *Checker) SetStats(on bool) error {
-	if c == nil || on == c.StatsOn() {
+// SetOn turns both on or off. Off forgets what the next message would have said.
+func (c *Checker) SetOn(on bool) error {
+	if c == nil || on == c.On() {
 		return nil
 	}
-	return c.change(func(s *state) { s.StatsOff, s.CountedAt, s.Used = !on, c.now(), nil })
+	return c.change(func(s *state) { s.Off, s.Used, s.Latest = !on, nil, "" })
+}
+
+// Message returns the message that would be sent now, to show it. installing is for a server that has no account yet.
+func (c *Checker) Message(installing bool) string {
+	if c == nil {
+		return ""
+	}
+	now := c.now()
+	c.mu.Lock()
+	s := c.state
+	if installing {
+		s = state{InstalledAt: now}
+	}
+	m := s.next(c.current, now)
+	c.mu.Unlock()
+	raw, _ := json.MarshalIndent(m, "", "  ") // texts and booleans: it cannot fail
+	return string(raw)
 }
 
 // Saw notes that the server is used with one of Web, PWA and Android. Neither who nor
@@ -149,13 +245,13 @@ func (c *Checker) Saw(kind string) {
 		return
 	}
 	c.mu.Lock()
-	known := c.state.StatsOff || slices.Contains(c.state.Used, kind)
+	known := c.state.Off || slices.Contains(c.state.Used, kind)
 	c.mu.Unlock()
 	if known {
 		return
 	}
 	err := c.change(func(s *state) {
-		if !s.StatsOff && !slices.Contains(s.Used, kind) {
+		if !s.Off && !slices.Contains(s.Used, kind) {
 			s.Used = append(s.Used, kind)
 		}
 	})
@@ -164,53 +260,40 @@ func (c *Checker) Saw(kind string) {
 	}
 }
 
-// check asks for the latest version unless it did in the last day. A failure counts too:
-// the next try is tomorrow.
-func (c *Checker) check(ctx context.Context) error {
+// look says the message of the day, unless it was done. A failure counts too: the next try is tomorrow.
+func (c *Checker) look(ctx context.Context) error {
+	now := c.now()
 	c.mu.Lock()
-	last := c.state.AskedAt
+	last, off, m := c.state.LookedAt, c.state.Off, c.state.next(c.current, now)
 	c.mu.Unlock()
-	if !c.dayPassed(last) {
-		return nil
-	}
-	latest, err := c.ask(ctx)
-	return errors.Join(err, c.change(func(s *state) {
-		s.AskedAt = c.now()
-		if err == nil {
-			s.Latest = latest
-		}
-	}))
-}
-
-// count reads the files that stand for this server and for what it was used with, once a
-// day. The first count comes a day after the update, which leaves time to turn it off.
-func (c *Checker) count(ctx context.Context) error {
-	c.mu.Lock()
-	off, last, used := c.state.StatsOff, c.state.CountedAt, slices.Clone(c.state.Used)
-	c.mu.Unlock()
-	if off || !c.dayPassed(last) {
+	if off || sameDay(last, now) {
 		return nil
 	}
 	// Noted before the requests: a server that stops halfway must not count twice.
-	err := c.change(func(s *state) { s.CountedAt, s.Used = c.now(), nil })
+	err := c.change(func(s *state) { s.LookedAt = now })
+	if err == nil && last.IsZero() { // a server that was just updated, or whose account was not created in a browser
+		c.log.Info("the version check and the anonymous statistics start tomorrow: the Settings show them and turn them off")
+	}
 	if err != nil || last.IsZero() {
 		return err
 	}
-	for _, name := range append([]string{"server"}, used...) {
-		if !c.StatsOn() { // turned off in the meantime
-			return nil
-		}
-		if _, err := c.get(ctx, "/download/server-v"+c.current+"/usage-"+name+".txt"); err != nil {
-			return err
-		}
+	latest, err := c.say(ctx, m)
+	said := err == nil
+	if !Published(latest) {
+		var failed error
+		latest, failed = c.ask(ctx)
+		err = errors.Join(err, failed)
 	}
-	return nil
-}
-
-// dayPassed is also true when the clock went back, or nothing was ever done.
-func (c *Checker) dayPassed(last time.Time) bool {
-	since := c.now().Sub(last)
-	return since < 0 || since >= every
+	return errors.Join(err, c.change(func(s *state) {
+		if s.Off { // turned off in the meantime
+			return
+		}
+		if said {
+			s.SaidAt = now
+			s.Used = slices.DeleteFunc(s.Used, func(kind string) bool { return slices.Contains(m.Used, kind) })
+		}
+		s.Latest = cmp.Or(latest, s.Latest)
+	}))
 }
 
 // change applies fn to the state and saves it. What fn does holds even if the disk refuses it.
@@ -229,35 +312,55 @@ func (c *Checker) change(fn func(*state)) error {
 	return os.Rename(part, c.file)
 }
 
-func (c *Checker) ask(ctx context.Context) (string, error) {
-	body, err := c.get(ctx, "/download/server-latest/version.txt")
+// say sends m to the service. Without an error m is counted, even if the service does not know the latest version.
+func (c *Checker) say(ctx context.Context, m message) (latest string, err error) {
+	raw, err := json.Marshal(m)
 	if err != nil {
 		return "", err
 	}
-	v := strings.TrimSpace(body)
+	body, err := c.request(ctx, http.MethodPost, c.service+"/v1/check", raw)
+	if err != nil {
+		return "", err
+	}
+	var answer struct {
+		Latest string `json:"latest"`
+	}
+	_ = json.Unmarshal(body, &answer) // no version then
+	return answer.Latest, nil
+}
+
+// ask reads the latest version in a file of the releases on GitHub.
+func (c *Checker) ask(ctx context.Context) (string, error) {
+	body, err := c.request(ctx, http.MethodGet, c.releases+"/download/server-latest/version.txt", nil)
+	if err != nil {
+		return "", err
+	}
+	v := strings.TrimSpace(string(body))
 	if !Published(v) {
-		return "", errors.New("the answer is not a version number")
+		return "", errors.New("the answer of GitHub is not a version number")
 	}
 	return v, nil
 }
 
-// get returns the start of a file of the releases.
-func (c *Checker) get(ctx context.Context, path string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
+// request returns the start of the answer.
+func (c *Checker) request(ctx context.Context, method, address string, body []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	req.Header.Set("User-Agent", c.userAgent)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	res, err := c.client.Do(req)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GitHub answered %s", res.Status)
+		return nil, fmt.Errorf("%s answered %s", req.URL.Host, res.Status)
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, 64))
-	return string(body), err
+	return io.ReadAll(io.LimitReader(res.Body, 1000))
 }
 
 // newer compares two numbers such as 0.9.2 and 0.16.0. Anything else is not newer.

@@ -7,6 +7,7 @@
   <label>{{t "login.password"}}<input type="password" name="mot_de_passe" autocomplete="new-password" minlength="10" required aria-describedby="rule"></label>
   <p class="hint" id="rule">{{t "setup.rule"}}</p>
   <label>{{t "setup.confirm"}}<input type="password" name="confirmation" autocomplete="new-password" minlength="10" required></label>
+  {{with .Data.Stats}}{{template "stats" .}}{{end}}
   <button class="button primary">{{t "setup.submit"}}</button>
 </form>
 {{else}}<p>{{h "setup.locked"}}</p>{{end}}

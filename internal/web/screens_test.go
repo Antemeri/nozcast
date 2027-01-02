@@ -92,7 +92,9 @@ func TestScreens(t *testing.T) {
 		}
 		b.t = t
 	}
-	look(screen{template: "setup", path: "/bienvenue"}) // before the first account
+	v.withUpdates(`{}`)
+	look(screen{template: "setup", path: "/bienvenue"}, // before the first account
+		screen{template: "setup", path: "/bienvenue", name: "setup-message", then: `document.querySelector("details").open = true`})
 	v.signUp()
 	screens := v.sampleLibrary()
 	look(screen{template: "login", path: "/connexion"})
@@ -214,7 +216,7 @@ func (v *visitor) serve() (address string) {
 // screens to look at with it.
 func (v *visitor) sampleLibrary() []screen {
 	v.t.Helper()
-	v.withUpdates(`{"latest":"9.8.7"}`) // for the settings
+	v.withUpdates(`{"latest":"9.8.7"}`) // for the settings and the notice
 	ctx, db, now := v.asFirst(), v.lib.DB, time.Now().UTC()
 
 	names := []string{"L'Heure du Phare", "Les Nuits de Radio Phare", "Phare", "Carnets d'un gardien de phare qui n'en finit pas de raconter la mer",
@@ -352,6 +354,7 @@ func (v *visitor) sampleLibrary() []screen {
 		{template: "downloads", path: "/telechargements"},
 		{template: "system", path: "/systeme"},
 		{template: "settings", path: "/reglages"},
+		{template: "settings", path: "/reglages", name: "settings-message", then: `const sent = document.querySelector("details"); sent.open = true; sent.scrollIntoView({ block: "center" })`},
 		{template: "users", path: "/utilisateurs"},
 		{template: "add", path: "/podcasts/ajouter"},
 		{template: "confirm", path: "/podcasts/2/confirmer"},

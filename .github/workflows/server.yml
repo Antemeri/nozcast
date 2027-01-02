@@ -1,5 +1,5 @@
-# Server: formatting, go vet and tests (make check), and a look at every page in a browser (make screens),
-# on every change outside android/.
+# Server: formatting, go vet and tests (make check), a look at every page in a browser (make screens), and the
+# tests of the service that counts the servers (collector/), on every change outside android/.
 name: server
 
 on:
@@ -26,6 +26,19 @@ jobs:
           go-version-file: go.mod
       - run: make check
       - run: go test -race -count=1 ./...
+
+  collector:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: collector
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
 
   screens:
     runs-on: ubuntu-latest # Chrome is installed there

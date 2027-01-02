@@ -190,6 +190,8 @@ a.card-title:hover{text-decoration:underline}
 .about[open] summary::after{margin-top:4px;transform:rotate(225deg)}
 .about[open]{padding-bottom:18px}
 .about>*+*{margin-top:12px}
+:is(.panel,.door) .about{background:var(--ground)}
+.about pre{margin-bottom:0;white-space:pre-wrap}
 .about summary+*{margin-top:0}
 .notes{max-width:68ch;color:var(--text-2);overflow-wrap:anywhere;line-height:1.6}
 .notes h2,.notes h3{color:var(--text)}
@@ -301,6 +303,15 @@ tbody th a:hover{text-decoration:underline}
 #nav .nav-group{display:contents}
 #nav .brand,#nav .wide-only{display:none}
 .brand-mark{display:block;flex:none;width:40px;height:40px}
+/* A new version, in a corner: at the bottom of the side of a computer, and in the sheet of a phone, whose button gets the same dot. */
+.notice{display:flex;align-items:center;gap:4px}
+.notice:not(:has(a)),#nav .notice{display:none}
+:is(#nav,#menu) .notice a{flex:1;gap:8px;min-height:40px;padding:0 8px;color:var(--text-2);font-size:.8125rem;font-weight:600}
+:is(#nav,#menu) .notice a:hover{color:var(--text)}
+:is(#nav,#menu) .notice a::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+#menu .notice{padding-top:14px;border-top:1px solid var(--line-strong)}
+#nav:has(.notice a) [data-do=menu]>span{position:relative}
+#nav:has(.notice a) [data-do=menu]>span::after{content:"";position:absolute;top:2px;right:10px;width:9px;height:9px;border:2px solid var(--ground);box-sizing:content-box;border-radius:50%;background:var(--accent)}
 /* Everything the bar has no room for, in a sheet. */
 #menu{width:min(560px,100%);max-width:none;margin:auto auto 0;padding:0;background:var(--surface);border-radius:48px 32px 0 0 / 40px 28px 0 0}
 #menu nav{display:flex;flex-direction:column;gap:14px}
@@ -463,6 +474,8 @@ body:not(.outside){overflow-x:clip}
   #nav .narrow-only{display:none}
   #nav .nav-group{display:flex;flex:none;flex-direction:column;gap:2px}
   #nav .nav-group+.nav-group{margin-top:10px;padding-top:10px;border-top:1px solid var(--line-strong)}
+  #nav .notice:has(a){display:flex;margin:auto -10px 0 0;padding-top:14px}
+  #nav .notice button{flex:none;width:32px;height:32px}
   #player{left:0;right:0;bottom:0;z-index:21}
   .bar{display:grid;grid-template-columns:minmax(200px,1fr) auto minmax(240px,2fr) auto;gap:24px;height:88px;padding:0 24px;border-radius:0}
   .now .cover{width:56px}

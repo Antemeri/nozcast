@@ -204,4 +204,34 @@ func TestScreensInUse(t *testing.T) {
 			b.events = nil // the console tells about the 404 that was wanted
 		}
 	})
+
+	// The player would stop if the page was opened again, and what is being typed would be lost.
+	look("the notice of a new version goes away and nothing else moves", func(t *testing.T) {
+		for _, size := range []struct{ width, height int }{{1440, 900}, {412, 915}} {
+			v.withUpdates(`{"latest":"9.8.7"}`)
+			phone, notice := size.width < 1000, "#update"
+			b.screen(size.width, size.height, phone)
+			b.open(address + "/chercher")
+			b.run(`document.querySelector("#page input[type=search]").value = "half a wo"; window.kept = history.length`, nil)
+			if phone {
+				notice = "#menu-update"
+				b.click(`#nav [data-do="menu"]`)
+			}
+			b.until(fmt.Sprintf(`document.querySelector("%s a").checkVisibility()`, notice))
+			b.click(notice + " button")
+			b.until(`!document.querySelector("#update a, #menu-update a")`)
+			b.settled()
+			b.until(`document.querySelector("#page input[type=search]").value === "half a wo" && window.kept === history.length`)
+		}
+	})
+	look("the notice of a new version goes away with the version check", func(t *testing.T) {
+		v.withUpdates(`{"latest":"9.8.7"}`)
+		b.screen(1440, 900, false)
+		b.open(address + "/reglages")
+		b.run(`window.kept = true`, nil)
+		b.until(`document.querySelector("#update a").checkVisibility()`)
+		b.click(`input[name="actif"]`)
+		b.click(`[action="/reglages/statistiques"] button`)
+		b.until(`!document.querySelector("#update a, #menu-update a") && !document.querySelector('input[name="actif"]').checked && window.kept`)
+	})
 }

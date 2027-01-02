@@ -77,16 +77,31 @@ func (w *web) setupPage(rw http.ResponseWriter, r *http.Request) (page, error) {
 		http.Redirect(rw, r, "/connexion", http.StatusSeeOther)
 		return page{}, nil
 	}
-	return page{template: "setup", Title: translator(r).T("setup.title"), Data: setupForm{Allowed: maySetup(r)}}, nil
+	return page{template: "setup", Title: translator(r).T("setup.title"), Data: setupForm{Allowed: maySetup(r), Stats: w.statsBox(true, true)}}, nil
 }
 
 type setupForm struct {
 	form
 	Allowed bool
+	Stats   *statsBox
+}
+
+// statsBox turns the version check and the anonymous statistics on or off, and shows what is sent.
+type statsBox struct {
+	On      bool
+	Message string
+}
+
+// statsBox returns nil when NOZCAST_UPDATE_CHECK is false: there is nothing to choose.
+func (w *web) statsBox(on, installing bool) *statsBox {
+	if w.Updates == nil {
+		return nil
+	}
+	return &statsBox{on, w.Updates.Message(installing)}
 }
 
 func (w *web) setup(rw http.ResponseWriter, r *http.Request) {
-	name, password := r.PostFormValue("nom"), r.PostFormValue("mot_de_passe")
+	name, password, stats := r.PostFormValue("nom"), r.PostFormValue("mot_de_passe"), r.PostFormValue("actif") != ""
 	var err error
 	switch {
 	case !maySetup(r):
@@ -102,10 +117,13 @@ func (w *web) setup(rw http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		status, text := w.explain(r, err)
-		w.render(rw, r, status, page{template: "setup", Title: translator(r).T("setup.title"), Data: setupForm{form{name, text}, maySetup(r)}})
+		w.render(rw, r, status, page{template: "setup", Title: translator(r).T("setup.title"), Data: setupForm{form{name, text}, maySetup(r), w.statsBox(stats, true)}})
 		return
 	}
 	w.log.Info("account created", "client", w.auth.ClientIP(r))
+	if err := w.Updates.Welcome(stats); err != nil {
+		w.log.Warn("could not keep the choice about the version check and the anonymous statistics", "error", err)
+	}
 	w.login(rw, r)
 }
 
@@ -131,8 +149,7 @@ func (w *web) changePassword(r *http.Request) (string, error) {
 
 type settings struct {
 	Update       *updates.Release // for the administrator: the version to update to
-	HasStats     bool             // for the administrator: whether there are anonymous statistics to turn on or off
-	Stats        bool             // whether they are on
+	Stats        *statsBox        // for the administrator
 	Language     string           // the language this person chose, empty to follow their browser
 	Languages    []i18n.Language
 	AutoComplete int // 0 = off, else 90/95/98 (capped to last 2 minutes)
@@ -154,7 +171,7 @@ func (w *web) settings(r *http.Request, data settings) (p page, err error) {
 	data.Language, data.Languages = user.Language, i18n.Languages()
 	data.AutoComplete = user.AutoCompletePercent
 	if err == nil && user.Admin {
-		data.Update, data.HasStats, data.Stats = w.Updates.Newer(), w.Updates != nil, w.Updates.StatsOn()
+		data.Update, data.Stats = w.Updates.Newer(), w.statsBox(w.Updates.On(), false)
 		data.Previews, err = w.AbandonedPreviews(r.Context())
 	}
 	return page{template: "settings", Title: translator(r).T("nav.settings"), Section: "settings", Data: data}, err
@@ -229,10 +246,10 @@ func (w *web) setPlayback(r *http.Request) (string, error) {
 	return translator(r).T("msg.playback_saved"), nil
 }
 
-// setStats turns the anonymous statistics on or off.
+// setStats turns the version check and the anonymous statistics on or off.
 func (w *web) setStats(r *http.Request) (string, error) {
 	on := r.PostFormValue("actif") != ""
-	if err := w.Updates.SetStats(on); err != nil {
+	if err := w.Updates.SetOn(on); err != nil {
 		return "", err
 	}
 	if on {
@@ -240,6 +257,9 @@ func (w *web) setStats(r *http.Request) (string, error) {
 	}
 	return translator(r).T("msg.stats_off"), nil
 }
+
+// hideUpdate closes the notice of a new version, until the next one.
+func (w *web) hideUpdate(*http.Request) (string, error) { return "", w.Updates.Hide() }
 
 // noteUsage is what a page says when it opens: in a browser, or installed as an app.
 func (w *web) noteUsage(rw http.ResponseWriter, r *http.Request) {

@@ -152,11 +152,13 @@ The personal words to block (domain, first name, paths…) are not in the reposi
 | `internal/waveform` | the shape of the sound of an MP3, read from the headers of its frames |
 | `internal/relay` | streaming: relays the audio of an episode not yet downloaded |
 | `internal/localrss` | local RSS feeds |
+| `internal/updates` | the daily message: the version check and the anonymous statistics |
 | `internal/server` | HTTP router, CSRF protection, `/healthz` and graceful shutdown |
 | `internal/api` | REST API, described in `openapi.yaml` |
 | `internal/web` | web interface: listening, statistics, system health, QR login and management |
 | `internal/i18n` | the messages of the interface in French and English (`fr.json`, `en.json`) |
 | `internal/auth` | accounts, sessions, API tokens |
 | `internal/absimport` | Audiobookshelf import |
+| `collector` | the service that answers that message: a Cloudflare Worker, with its own README |
 
 Going to production, backup and restore: [operations.md](operations.md).

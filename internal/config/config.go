@@ -38,7 +38,7 @@ type Config struct {
 	PodcastIndexKey    string // optional API key for Podcast Index directory search
 	PodcastIndexSecret string // matching secret; never logged or shown in errors
 
-	UpdateCheck bool // ask GitHub once a day whether a newer version is out
+	UpdateCheck bool // once a day, ask whether a newer version is out and send the anonymous statistics
 
 	TrustedProxies []netip.Prefix // reverse proxies allowed to supply X-Forwarded-For; empty trusts none
 }

@@ -171,15 +171,15 @@ func serve(ctx context.Context, cfg config.Config, db *store.Store, logger *slog
 		saves := daily.New(db, filepath.Join(cfg.DataDir, "backups"), cfg.BackupKeep, logger)
 		background.Go(func() { saves.Run(ctx) })
 	}
+	accounts := auth.New(db).WithTrustedProxies(cfg.TrustedProxies)
 	var news *updates.Checker // nil: nothing is asked and nothing is counted
 	if cfg.UpdateCheck && updates.Published(version) {
 		news = updates.New(version, userAgent(), cfg.DataDir, logger)
-		background.Go(func() { news.Run(ctx) })
+		background.Go(func() { news.Run(ctx, accounts.HasAccount) })
 	}
 	defer background.Wait()
 	defer stop() // runs before Wait: deferred calls go from last to first
 
-	accounts := auth.New(db).WithTrustedProxies(cfg.TrustedProxies)
 	lib := library.New(db, files, sched, library.Options{
 		PublicURL: cfg.PublicURL, DataDir: cfg.DataDir, FeedAlertAfter: time.Duration(cfg.FeedAlertDays) * 24 * time.Hour,
 		MinFreeBytes: cfg.MinFreeBytes, StartedAt: time.Now(), ThumbDir: filepath.Join(cfg.DataDir, "thumbs"), WaveformDir: filepath.Join(cfg.DataDir, "waveforms"),

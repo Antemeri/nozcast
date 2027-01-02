@@ -25,6 +25,7 @@
     <a href="{{.Path}}" data-section="{{.Section}}"{{if not .Bar}} class="wide-only"{{end}}><span>{{icon .Icon}}</span>{{.Label}}</a>{{end}}
   </div>{{end}}
   <button type="button" class="narrow-only" data-do="menu" aria-haspopup="dialog"><span>{{icon "menu"}}</span>{{t "nav.menu"}}</button>
+  <div class="notice" id="update">{{template "notice" .Notice}}</div>
 </nav>
 <dialog id="menu" aria-labelledby="menu-title">
   <div class="sheet">
@@ -32,6 +33,7 @@
     <nav aria-label="{{t "nav.menu"}}">{{range menu .Admin}}<div class="nav-group">{{range .}}
       <a href="{{.Path}}" data-section="{{.Section}}" data-do="leave">{{icon .Icon}}{{.Label}}</a>{{end}}
     </div>{{end}}</nav>
+    <div class="notice" id="menu-update">{{template "notice" .Notice}}</div>
   </div>
 </dialog>
 <main id="page" tabindex="-1" hx-history-elt>
@@ -51,6 +53,14 @@
 {{end}}
 
 {{define "flash"}}{{if .Text}}<p class="flash{{if .Error}} flash-error{{end}}" role="{{if .Error}}alert{{else}}status{{end}}">{{.Text}}</p>{{end}}{{end}}
+
+{{/* The answer only replaces the notices: the page and what is being typed there stay. */}}
+{{define "notice"}}{{with .}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" title="{{t "update.notes"}}">{{t "update.notice" .Version}}</a>
+<form method="post" action="/nouvelle-version/masquer" hx-swap="none" hx-push-url="false" hx-select-oob="#update,#menu-update"><button class="quiet" aria-label="{{t "update.hide"}}" title="{{t "update.hide"}}">{{icon "close"}}</button></form>{{end}}{{end}}
+
+{{/* One box for the version check and the anonymous statistics, with the message itself under it. */}}
+{{define "stats"}}<label class="choice"><input type="checkbox" name="actif" value="oui"{{if .On}} checked{{end}}><span><strong>{{t "settings.stats.option"}}</strong><span class="hint">{{t "settings.stats.help"}}</span></span></label>
+  <details class="about"><summary>{{t "settings.stats.show"}}</summary><pre><code>{{.Message}}</code></pre><p class="hint">{{t "settings.stats.show.help"}}</p></details>{{end}}
 
 {{define "halo"}}<svg class="halo" aria-hidden="true" viewBox="0 0 600 420" preserveAspectRatio="none"><path d="M90 50C200-10 440 0 540 90c76 68 40 180-30 230-74 52-180 40-270 80C150 440 40 410 14 320-14 220-10 106 90 50Z"/></svg>{{end}}
 

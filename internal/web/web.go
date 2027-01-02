@@ -26,6 +26,7 @@ import (
 	"github.com/Antemeri/nozcast/internal/library"
 	"github.com/Antemeri/nozcast/internal/scheduler"
 	"github.com/Antemeri/nozcast/internal/store"
+	"github.com/Antemeri/nozcast/internal/updates"
 )
 
 //go:embed static
@@ -66,7 +67,8 @@ type page struct {
 	User    string
 	Admin   bool // the user manages the library and the accounts
 	Version string
-	Usage   bool // the page tells whether it is in a browser or installed, for the anonymous statistics
+	Usage   bool             // the page tells whether it is in a browser or installed, for the anonymous statistics
+	Notice  *updates.Release // for the administrators: a new version
 	Flash   flash
 	Current *store.EpisodeView // what the player offers to resume
 }
@@ -176,6 +178,7 @@ func NewHandler(lib *library.Library, accounts *auth.Service, find *directory.Cl
 		"POST /telechargements/reessayer":            w.retryAll,
 		"POST /reglages/apercus/nettoyer":            w.cleanPreviews,
 		"POST /reglages/statistiques":                w.setStats,
+		"POST /nouvelle-version/masquer":             w.hideUpdate,
 		"POST /systeme/sauvegarder":                  w.systemBackup,
 		"POST /systeme/verifier":                     w.systemCheck,
 	} {
@@ -439,7 +442,10 @@ func (w *web) render(rw http.ResponseWriter, r *http.Request, status int, p page
 			}
 		}
 		if allowed {
-			p.User, p.Admin, p.Usage = user.Name, user.Admin, w.Updates.StatsOn()
+			p.User, p.Admin, p.Usage = user.Name, user.Admin, w.Updates.On()
+			if user.Admin {
+				p.Notice = w.Updates.Notice()
+			}
 			if user.Language != "" {
 				r = r.WithContext(withLanguage(r.Context(), user.Language))
 			}
