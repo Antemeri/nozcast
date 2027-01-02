@@ -51,13 +51,13 @@ func TestAnAddressIsConfirmedBeforeSubscribing(t *testing.T) {
 	page := v.get(to, 200)
 	has(t, page, "L'Heure du Phare", "Radio Phare", "Des histoires de nuit.", "3 épisodes", feeds.URL+"/feed",
 		"Troisième", "Deuxième", "Premier", "C'est bien ce podcast ?", "Oui, s'abonner", `href="/podcasts/ajouter"`)
-	hasNot(t, page, "Tu es abonné")
+	hasNot(t, page, "Vous êtes abonné")
 	if i, j := strings.Index(page, "Troisième"), strings.Index(page, "Premier"); i > j {
 		t.Error("the latest episode must come first")
 	}
 
 	// The button of the page subscribes.
-	has(t, v.do("/podcasts/ajouter", url.Values{"adresse": {feeds.URL + "/feed"}}, "/podcasts/3"), "Tu es abonné", "3 épisodes dans le flux")
+	has(t, v.do("/podcasts/ajouter", url.Values{"adresse": {feeds.URL + "/feed"}}, "/podcasts/3"), "Vous êtes abonné", "3 épisodes dans le flux")
 	if p, _ := v.lib.Podcast(t.Context(), 3); !p.Subscribed {
 		t.Error("the podcast is not subscribed after the confirmation")
 	}
@@ -102,7 +102,7 @@ func TestAPageThatPeopleShareLeadsToTheFeed(t *testing.T) {
 	if status, to := v.post("/podcasts/ajouter/apercu", url.Values{"adresse": {feeds.URL + "/site"}}, "/podcasts/ajouter"); status != http.StatusSeeOther || to != "/podcasts/3" {
 		t.Errorf("the page of a followed podcast = %d %s, want the podcast", status, to)
 	}
-	has(t, v.get("/podcasts/3", 200), "Tu es déjà abonné")
+	has(t, v.get("/podcasts/3", 200), "Vous êtes déjà abonné")
 }
 
 func TestAPageWithoutAFeedSaysWhy(t *testing.T) {
@@ -125,7 +125,7 @@ func TestAPodcastYouFollowAlreadyGoesToItsPage(t *testing.T) {
 	if status != http.StatusSeeOther || to != "/podcasts/3" {
 		t.Fatalf("a followed feed = %d %s, want its page", status, to)
 	}
-	has(t, v.get(to, 200), "Tu es déjà abonné")
+	has(t, v.get(to, 200), "Vous êtes déjà abonné")
 	// Its confirmation page is of no use any more.
 	if w := v.send(httptest.NewRequest("GET", "/podcasts/3/confirmer", nil)); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/podcasts/3" {
 		t.Errorf("confirmation of a followed podcast = %d %s", w.Code, w.Header().Get("Location"))

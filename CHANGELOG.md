@@ -19,6 +19,7 @@ The server and the Android app are versioned independently in this repository (`
 - A small notice at the bottom of the menu when a new version is out, for the administrators. On a phone, the Menu button gets a dot. The cross hides it until the next version.
 
 #### Changed
+- In French, the interface says "vous" instead of "tu".
 - The daily message goes to a small service whose code is in `collector/`, instead of downloads on GitHub. It carries the version and how the server is used, as before, and now whether it is the first message of the server, of the week or of the month, and for 12 weeks the week of the installation. It has no identifier.
 - The message goes out once per calendar day, after a restart too. It was every 25 hours, so a day was missed now and then.
 
@@ -254,6 +255,13 @@ The server and the Android app are versioned independently in this repository (`
 ---
 
 ## Android App
+
+### [Unreleased]
+
+#### Changed
+- In French, the app says "vous" instead of "tu".
+
+---
 
 ### [android-v0.8.0] — 2026-12-31
 

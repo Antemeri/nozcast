@@ -1,1 +1,1 @@
-Écoute les podcasts de ton serveur Nozcast, avec un minuteur de sommeil
+Écoutez les podcasts de votre serveur Nozcast, avec un minuteur de sommeil

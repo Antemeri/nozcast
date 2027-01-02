@@ -1,7 +1,7 @@
-Nozcast est l'appli Android de ton serveur de podcasts Nozcast, que tu héberges toi-même.
+Nozcast est l'appli Android de votre serveur de podcasts Nozcast, que vous hébergez vous-même.
 
-- Tu reprends là où tu t'étais arrêté, sur le téléphone comme sur le web
-- Minuteur de sommeil : il peut démarrer seul à certaines heures, baisse le son avant l'arrêt et se prolonge quand tu secoues le téléphone. La reprise recule de 30 s
+- Vous reprenez là où vous vous étiez arrêté, sur le téléphone comme sur le web
+- Minuteur de sommeil : il peut démarrer seul à certaines heures, baisse le son avant l'arrêt et se prolonge quand vous secouez le téléphone. La reprise recule de 30 s
 - Téléchargements hors ligne, file d'attente partagée et playlists
 - Chapitres (Podcasting 2.0 et embarqués), transcriptions et horodatages cliquables
 - Android Auto avec la voix et la recherche, widget, tuile des réglages rapides et raccourcis de l'icône

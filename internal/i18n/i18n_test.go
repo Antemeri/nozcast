@@ -194,3 +194,13 @@ func TestPluralFormsComeInPairs(t *testing.T) {
 		}
 	}
 }
+
+// See "Tone and words" in docs/translating.md.
+func TestFrenchSaysVous(t *testing.T) {
+	familiar := regexp.MustCompile(`(?i)(^|[^\pL])(tu|toi|ton|ta|tes|t')([^\pL]|$)|(?i)[^\pL]t'\pL`)
+	for _, k := range Keys("fr") {
+		if text := raw("fr", k); familiar.MatchString(text) {
+			t.Errorf("%s: %s", k, text)
+		}
+	}
+}

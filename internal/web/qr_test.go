@@ -44,5 +44,5 @@ func TestQRCodeEncodingAndSettingsDisplay(t *testing.T) {
 	v := newVisitor(t)
 	v.signUp()
 	_, page := v.post("/reglages/jetons", url.Values{"nom": {"Pixel"}}, "/reglages")
-	has(t, page, `class="token-qr"`, "Scanne ce QR code")
+	has(t, page, `class="token-qr"`, "Scannez ce QR code")
 }

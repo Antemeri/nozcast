@@ -433,7 +433,7 @@ private fun EpisodeTitle(episode: EpisodeUi, onOpen: () -> Unit, modifier: Modif
             )
         }
         if (episode.downloaded) {
-            // Sans description : « Téléchargé sur ton serveur » est écrit plus bas.
+            // Sans description : « Téléchargé sur votre serveur » est écrit plus bas.
             Box(
                 Modifier.size(34.dp).background(NozcastColors.Sage, Pebbles.A),
                 contentAlignment = Alignment.Center,

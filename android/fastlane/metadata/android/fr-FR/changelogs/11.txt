@@ -1,4 +1,4 @@
 - Deux comptes sur le même serveur ne mélangent plus leurs écoutes, leur file et leurs téléchargements.
-- Les images des chapitres sont désactivées par défaut. Tu peux les activer dans Réglages, Apparence.
+- Les images des chapitres sont désactivées par défaut. Vous pouvez les activer dans Réglages, Apparence.
 - Limiter les copies d'un podcast ne demande plus de confirmation.
 - Les nouvelles versions de l'appli sont de nouveau trouvées.

@@ -90,7 +90,7 @@ func TestSearchOffersTheDirectoryOnceTheLibraryHasAnswered(t *testing.T) {
 	v.check(err)
 
 	page := v.get("/chercher?q=pod", 200)
-	has(t, page, "Dans ta bibliothèque", "Pod &lt;b&gt;", `id="directory"`, `hx-trigger="load"`, "q=pod&amp;annuaire=1", "Recherche dans l'annuaire")
+	has(t, page, "Dans votre bibliothèque", "Pod &lt;b&gt;", `id="directory"`, `hx-trigger="load"`, "q=pod&amp;annuaire=1", "Recherche dans l'annuaire")
 	hasNot(t, page, "Nouveau Podcast")
 	if v.dir.hits.Load() != 0 {
 		t.Fatalf("directory searches = %d: the page must not wait for the directory", v.dir.hits.Load())
@@ -115,7 +115,7 @@ func TestSearchDoesNotAskTheDirectoryForTooLittle(t *testing.T) {
 	if v.dir.hits.Load() != 0 {
 		t.Errorf("directory searches = %d, want 0", v.dir.hits.Load())
 	}
-	has(t, v.get("/chercher", 200), "Trouve de nouveaux podcasts", `href="/podcasts/ajouter"`)
+	has(t, v.get("/chercher", 200), "Trouvez de nouveaux podcasts", `href="/podcasts/ajouter"`)
 }
 
 func TestSearchSaysWhatTheDirectoryCouldNotDo(t *testing.T) {
@@ -238,7 +238,7 @@ func TestPreviewOpensThePodcastWithoutSubscribing(t *testing.T) {
 		t.Fatalf("preview = %d %s, want the page of the new podcast", status, to)
 	}
 	page := v.get("/podcasts/3", 200)
-	has(t, page, "Podcast à voir", "Aperçu", "Un épisode à écouter", `data-downloaded="false"`, "S'abonner", "n'est pas dans ta bibliothèque")
+	has(t, page, "Podcast à voir", "Aperçu", "Un épisode à écouter", `data-downloaded="false"`, "S'abonner", "n'est pas dans votre bibliothèque")
 	hasNot(t, page, "Pas abonné", "Télécharger")
 
 	// It stays out of the library, the home page and the search.
@@ -248,7 +248,7 @@ func TestPreviewOpensThePodcastWithoutSubscribing(t *testing.T) {
 	// Subscribing brings it in.
 	v.do("/podcasts/3/abonner", url.Values{}, "/podcasts/3")
 	has(t, v.get("/bibliotheque", 200), "Podcast à voir")
-	hasNot(t, v.get("/podcasts/3", 200), "n'est pas dans ta bibliothèque")
+	hasNot(t, v.get("/podcasts/3", 200), "n'est pas dans votre bibliothèque")
 }
 
 func TestAnEpisodeStartedInAPreviewCanBeResumed(t *testing.T) {

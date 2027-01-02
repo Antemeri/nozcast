@@ -7,21 +7,21 @@
 
     <!-- Recherche -->
     <string name="search_field">Podcast ou épisode</string>
-    <string name="search_hint">Cherche dans tes podcasts et leurs épisodes, ou trouve de nouveaux podcasts. Tu peux aussi coller l\'adresse d\'un flux RSS, d\'une page Apple Podcasts ou du site du podcast.</string>
+    <string name="search_hint">Cherchez dans vos podcasts et leurs épisodes, ou trouvez de nouveaux podcasts. Vous pouvez aussi coller l\'adresse d\'un flux RSS, d\'une page Apple Podcasts ou du site du podcast.</string>
     <string name="search_podcasts">Mes podcasts</string>
     <string name="search_episodes">Épisodes</string>
-    <string name="search_more">Les %1$d plus récents sur %2$d. Précise ta recherche pour voir les autres.</string>
+    <string name="search_more">Les %1$d plus récents sur %2$d. Précisez votre recherche pour voir les autres.</string>
     <string name="search_nothing">Rien trouvé pour « %1$s ».</string>
     <plurals name="search_all_episodes">
         <item quantity="one">Voir %1$d épisode</item>
         <item quantity="other">Voir les %1$d épisodes</item>
     </plurals>
-    <string name="search_hint_member">Cherche dans tes podcasts et leurs épisodes.</string>
+    <string name="search_hint_member">Cherchez dans vos podcasts et leurs épisodes.</string>
     <string name="search_add">Ajouter</string>
     <string name="search_adding">Ajout en cours</string>
     <string name="search_resume">Reprendre</string>
     <string name="search_followed">Abonné</string>
-    <string name="search_added">Podcast ajouté. Ton serveur téléchargera ses prochains épisodes.</string>
+    <string name="search_added">Podcast ajouté. Votre serveur téléchargera ses prochains épisodes.</string>
     <string name="action_clear">Effacer</string>
 
     <!-- Actions (lues par TalkBack quand le bouton n\'a qu\'une icône) -->
@@ -60,38 +60,38 @@
     <string name="loading">Chargement</string>
     <string name="action_retry">Réessayer</string>
     <string name="action_open_settings">Ouvrir les réglages</string>
-    <string name="error_not_configured_title">Connecte ton serveur</string>
-    <string name="error_not_configured">Indique l\'adresse de ton serveur Nozcast et un jeton d\'API pour retrouver tes podcasts.</string>
+    <string name="error_not_configured_title">Connectez votre serveur</string>
+    <string name="error_not_configured">Indiquez l\'adresse de votre serveur Nozcast et un jeton d\'API pour retrouver vos podcasts.</string>
     <string name="error_unauthorized_title">Jeton refusé</string>
-    <string name="error_unauthorized">Vérifie le jeton, ou crées-en un autre dans les réglages de l\'interface web.</string>
+    <string name="error_unauthorized">Vérifiez le jeton, ou créez-en un autre dans les réglages de l\'interface web.</string>
     <string name="error_unreachable_title">Pas de connexion</string>
-    <string name="error_unreachable">Le téléphone n\'arrive pas à joindre le réseau, ou la connexion s\'est coupée. Vérifie le Wi-Fi ou les données mobiles.</string>
+    <string name="error_unreachable">Le téléphone n\'arrive pas à joindre le réseau, ou la connexion s\'est coupée. Vérifiez le Wi-Fi ou les données mobiles.</string>
     <string name="error_dns_title">Adresse introuvable (DNS)</string>
-    <string name="error_dns">Le nom du serveur n\'est pas reconnu. Vérifie son orthographe. Si ça marche en 5G mais pas sur ton Wi-Fi, ton routeur ne connaît sans doute pas ce nom en local. Utilise l\'adresse IP du serveur, ou règle le DNS du routeur.</string>
+    <string name="error_dns">Le nom du serveur n\'est pas reconnu. Vérifiez son orthographe. Si ça marche en 5G mais pas sur votre Wi-Fi, votre routeur ne connaît sans doute pas ce nom en local. Utilisez l\'adresse IP du serveur, ou réglez le DNS du routeur.</string>
     <string name="error_refused_title">Connexion refusée</string>
-    <string name="error_refused">Le serveur est joint, mais rien n\'écoute sur ce port. Vérifie le port dans l\'adresse et que Nozcast est bien démarré.</string>
+    <string name="error_refused">Le serveur est joint, mais rien n\'écoute sur ce port. Vérifiez le port dans l\'adresse et que Nozcast est bien démarré.</string>
     <string name="error_no_route_title">Serveur injoignable depuis ce réseau</string>
-    <string name="error_no_route">Ton téléphone ne trouve pas de chemin vers cette adresse. La cause peut être une mauvaise adresse IP, un pare-feu, un Wi-Fi invité ou un VPN. Essaie avec les données mobiles pour comparer.</string>
+    <string name="error_no_route">Votre téléphone ne trouve pas de chemin vers cette adresse. La cause peut être une mauvaise adresse IP, un pare-feu, un Wi-Fi invité ou un VPN. Essayez avec les données mobiles pour comparer.</string>
     <string name="local_network_title">Accès au réseau local bloqué</string>
-    <string name="local_network_body">Android 17 empêche les applis de joindre les appareils de ton réseau local, comme un serveur chez toi, sans ton accord. C\'est pour ça que la connexion échoue en Wi-Fi alors qu\'elle marche en 5G.</string>
-    <string name="local_network_refused">Android ne repose plus la question. Ouvre les réglages de l\'appli, puis Autorisations, et autorise les appareils à proximité ou le réseau local.</string>
+    <string name="local_network_body">Android 17 empêche les applis de joindre les appareils de votre réseau local, comme un serveur chez vous, sans votre accord. C\'est pour ça que la connexion échoue en Wi-Fi alors qu\'elle marche en 5G.</string>
+    <string name="local_network_refused">Android ne repose plus la question. Ouvrez les réglages de l\'appli, puis Autorisations, et autorisez les appareils à proximité ou le réseau local.</string>
     <string name="local_network_allow">Autoriser le réseau local</string>
     <string name="local_network_open_settings">Ouvrir les réglages de l\'appli</string>
     <string name="error_detail">Détail technique : %1$s</string>
     <string name="error_timeout_title">Le serveur ne répond pas</string>
     <string name="error_timeout">Il met trop de temps à répondre. La cause est souvent une mauvaise adresse, un mauvais port ou un pare-feu qui ignore la demande.</string>
     <string name="error_insecure_title">Adresse non sécurisée</string>
-    <string name="error_insecure">Android bloque les adresses en http. Utilise une adresse en https.</string>
+    <string name="error_insecure">Android bloque les adresses en http. Utilisez une adresse en https.</string>
     <string name="error_certificate_title">Connexion sécurisée impossible</string>
     <string name="error_certificate">Le certificat du serveur n\'est pas valide, ou ce serveur n\'utilise pas https.</string>
     <string name="error_not_nozcast_title">Ce n\'est pas un serveur Nozcast</string>
-    <string name="error_not_nozcast">Cette adresse répond, mais pas comme prévu. Vérifie qu\'aucune page de connexion n\'est placée devant.</string>
+    <string name="error_not_nozcast">Cette adresse répond, mais pas comme prévu. Vérifiez qu\'aucune page de connexion n\'est placée devant.</string>
     <string name="error_server_title">Erreur du serveur</string>
     <string name="error_server">Le serveur a eu un problème. Ses journaux en diront plus.</string>
     <string name="error_forbidden_title">Réservé aux administrateurs</string>
-    <string name="error_forbidden">Ton compte peut écouter, mais pas modifier la bibliothèque. Demande à un administrateur du serveur.</string>
+    <string name="error_forbidden">Votre compte peut écouter, mais pas modifier la bibliothèque. Demandez à un administrateur du serveur.</string>
     <string name="error_bad_feed_title">Flux du podcast illisible</string>
-    <string name="error_bad_feed">Le serveur n\'a pas trouvé de flux de podcast lisible. Vérifie l\'adresse, ou réessaie plus tard.</string>
+    <string name="error_bad_feed">Le serveur n\'a pas trouvé de flux de podcast lisible. Vérifiez l\'adresse, ou réessayez plus tard.</string>
     <string name="error_bad_request_title">Demande refusée</string>
     <string name="error_bad_request">Le serveur n\'a pas accepté cette demande. Le détail technique dit pourquoi.</string>
     <string name="error_not_found_title">Introuvable sur le serveur</string>
@@ -99,7 +99,7 @@
     <string name="error_conflict_title">Action impossible pour ce podcast</string>
     <string name="error_conflict">Le réglage actuel du podcast empêche cette action (par exemple en mode streaming ou sans abonnement).</string>
     <string name="error_keystore_title">Impossible d\'enregistrer le jeton</string>
-    <string name="error_keystore">Le coffre-fort Android (Keystore) a refusé de chiffrer le jeton. Redémarre le téléphone ou réessaie.</string>
+    <string name="error_keystore">Le coffre-fort Android (Keystore) a refusé de chiffrer le jeton. Redémarrez le téléphone ou réessayez.</string>
     <string name="error_address_title">Adresse incorrecte</string>
     <string name="error_token_title">Jeton manquant</string>
 
@@ -109,7 +109,7 @@
     <string name="settings_address_hint">Exemple : https://nozcast.example.com</string>
     <string name="settings_token">Jeton d\'API</string>
     <string name="settings_token_hint">À créer dans les réglages de l\'interface web.</string>
-    <string name="settings_token_saved_hint">Un jeton est enregistré. Laisse vide pour le garder.</string>
+    <string name="settings_token_saved_hint">Un jeton est enregistré. Laissez vide pour le garder.</string>
     <string name="settings_connect">Tester et enregistrer</string>
     <string name="settings_testing">Test en cours…</string>
     <string name="settings_connected">Connecté</string>
@@ -135,11 +135,11 @@
     <string name="episode_in_progress">En cours</string>
     <string name="episode_description">Description</string>
     <string name="episode_no_description">Pas de description pour cet épisode.</string>
-    <string name="episode_not_downloaded_hint">Cet épisode n\'est pas encore sur ton serveur. Tu ne peux pas l\'écouter.</string>
-    <string name="episode_streaming_hint">Pas encore sur ton serveur. Écoute en streaming depuis l\'hébergeur du podcast.</string>
+    <string name="episode_not_downloaded_hint">Cet épisode n\'est pas encore sur votre serveur. Vous ne pouvez pas l\'écouter.</string>
+    <string name="episode_streaming_hint">Pas encore sur votre serveur. Écoute en streaming depuis l\'hébergeur du podcast.</string>
     <string name="episode_not_downloaded">Pas téléchargé</string>
-    <string name="downloaded_on_server">Téléchargé sur ton serveur</string>
-    <string name="podcast_all_downloaded">Tout est téléchargé sur ton serveur</string>
+    <string name="downloaded_on_server">Téléchargé sur votre serveur</string>
+    <string name="podcast_all_downloaded">Tout est téléchargé sur votre serveur</string>
     <string name="podcast_paused">pas abonné</string>
     <string name="podcast_menu_feed">Ouvrir le flux RSS</string>
     <string name="podcast_menu_browser">Ouvrir dans le navigateur</string>
@@ -156,7 +156,7 @@
     <string name="podcast_detail_checked">Dernière vérification du flux</string>
     <string name="podcast_detail_error">Dernière erreur du flux</string>
     <string name="podcast_detail_feed">Adresse du flux</string>
-    <string name="podcast_empty_paused">Ton serveur n\'est pas abonné à ce podcast. Ses épisodes apparaîtront quand un administrateur s\'y abonnera.</string>
+    <string name="podcast_empty_paused">Votre serveur n\'est pas abonné à ce podcast. Ses épisodes apparaîtront quand un administrateur s\'y abonnera.</string>
     <plurals name="downloaded_count">
         <item quantity="one">%1$d épisode téléchargé</item>
         <item quantity="other">%1$d épisodes téléchargés</item>
@@ -179,11 +179,11 @@
     <string name="queue_added">Ajouté à la file</string>
     <string name="queue_removed">Retiré de la file</string>
     <string name="queue_queued">Dans la file</string>
-    <string name="queue_empty">Rien après cet épisode. Pour en ajouter, touche les trois points à côté d\'un épisode.</string>
+    <string name="queue_empty">Rien après cet épisode. Pour en ajouter, touchez les trois points à côté d\'un épisode.</string>
 
     <!-- Épisodes gardés sur le téléphone -->
     <string name="phone_title">Sur le téléphone</string>
-    <string name="phone_empty">Aucun épisode. Télécharges-en pour écouter sans réseau.</string>
+    <string name="phone_empty">Aucun épisode. Téléchargez-en pour écouter sans réseau.</string>
     <string name="phone_waiting">En attente…</string>
     <string name="phone_percent">%1$d %%</string>
     <string name="phone_failed">Échec, réessayer</string>
@@ -195,7 +195,7 @@
     <string name="action_phone_cancel">Annuler le téléchargement</string>
     <string name="action_phone_remove">Retirer du téléphone</string>
     <string name="phone_remove_title">Retirer du téléphone ?</string>
-    <string name="phone_remove_text">L\'épisode reste sur ton serveur.</string>
+    <string name="phone_remove_text">L\'épisode reste sur votre serveur.</string>
     <string name="action_remove">Retirer</string>
     <string name="size_megabytes">%1$d Mo</string>
     <string name="size_gigabytes">%1$d,%2$d Go</string>
@@ -204,7 +204,7 @@
     <string name="playback_channel">Lecture en cours</string>
     <string name="player_loading">Chargement…</string>
     <string name="player_reconnecting">Connexion perdue. La lecture reprendra toute seule.</string>
-    <string name="player_failed">Lecture impossible. Touche lecture pour réessayer.</string>
+    <string name="player_failed">Lecture impossible. Touchez lecture pour réessayer.</string>
     <string name="player_position">%1$s sur %2$s</string>
     <string name="player_up_next">À suivre</string>
     <string name="player_timer_auto">Minuteur auto · %1$s</string>
@@ -221,7 +221,7 @@
     <string name="timer_waiting">Prêt</string>
     <string name="timer_waiting_hint">Arrêt à la fin de l\'épisode</string>
     <string name="timer_off">Arrêté</string>
-    <string name="timer_off_hint">Choisis une durée pour le lancer</string>
+    <string name="timer_off_hint">Choisissez une durée pour le lancer</string>
     <string name="timer_extend">+5 min</string>
     <string name="timer_stop">Arrêter</string>
     <string name="timer_start">Lancer</string>
@@ -232,15 +232,15 @@
     <string name="timer_shake_title">Secouer pour prolonger</string>
     <string name="timer_shake_subtitle">+10 min, pendant la dernière minute ou le fondu</string>
     <string name="timer_rewind_title">Reculer de 30 s à la reprise</string>
-    <string name="timer_rewind_subtitle">Pour retrouver où tu t\'es endormi</string>
+    <string name="timer_rewind_subtitle">Pour retrouver où vous vous êtes endormi</string>
     <string name="timer_from">De</string>
     <string name="timer_to">À</string>
     <string name="timer_from_title">Début de la plage</string>
     <string name="timer_to_title">Fin de la plage</string>
     <string name="search_feed_title">Ajouter ce podcast</string>
-    <string name="search_feed_hint">Ton serveur lit la liste de ses épisodes, puis télécharge les prochains dès qu\'ils sortent.</string>
-    <string name="search_feed_member">Seul un administrateur de ton serveur peut ajouter un podcast. Envoie-lui cette adresse.</string>
-    <string name="search_feed_added">Ajouté à ta bibliothèque</string>
+    <string name="search_feed_hint">Votre serveur lit la liste de ses épisodes, puis télécharge les prochains dès qu\'ils sortent.</string>
+    <string name="search_feed_member">Seul un administrateur de votre serveur peut ajouter un podcast. Envoyez-lui cette adresse.</string>
+    <string name="search_feed_added">Ajouté à votre bibliothèque</string>
     <string name="search_feed_open">Ouvrir le podcast</string>
     <string name="settings_server_status">État du serveur</string>
     <string name="server_version">Version</string>
@@ -270,10 +270,10 @@
     <string name="podcast_mode_manual">Manuel</string>
     <string name="podcast_mode_stream">Streaming</string>
     <string name="podcast_mode_auto_hint">Le serveur télécharge les nouveaux épisodes, pas ceux qui sont déjà dans le flux.</string>
-    <string name="podcast_mode_manual_hint">Tu choisis les épisodes à télécharger.</string>
+    <string name="podcast_mode_manual_hint">Vous choisissez les épisodes à télécharger.</string>
     <string name="podcast_mode_stream_hint">Les épisodes s\'écoutent en streaming depuis leur hébergeur.</string>
     <string name="podcast_max_new">Nouveaux épisodes par vérification</string>
-    <string name="podcast_max_new_hint">Les plus récents sont téléchargés. Tu peux télécharger les autres toi-même.</string>
+    <string name="podcast_max_new_hint">Les plus récents sont téléchargés. Vous pouvez télécharger les autres vous-même.</string>
     <string name="podcast_max_new_less">Un de moins</string>
     <string name="podcast_max_new_more">Un de plus</string>
     <string name="podcast_keep_last">Copies gardées sur le serveur</string>
@@ -283,7 +283,7 @@
     <string name="podcast_delete_played_only_hint">Ne supprime pas les anciens épisodes que personne n\'a écoutés en entier.</string>
     <string name="podcast_keep_hint_all">Le serveur garde tous les épisodes téléchargés sans limite.</string>
     <string name="podcast_keep_hint_active">Les copies plus anciennes sont supprimées, sauf celles en file, dans une playlist ou en cours d\'écoute.</string>
-    <string name="podcast_keep_hint_inactive">Ce serveur ne supprime pas encore les anciennes copies. Mets-le à jour pour activer cette règle.</string>
+    <string name="podcast_keep_hint_inactive">Ce serveur ne supprime pas encore les anciennes copies. Mettez-le à jour pour activer cette règle.</string>
     <string name="podcast_check_every">Vérifier le flux</string>
     <string name="podcast_check_server">Réglage du serveur</string>
     <string name="podcast_check_minutes">%1$d min</string>
@@ -338,7 +338,7 @@
         <item quantity="one">%1$d playlist</item>
         <item quantity="other">%1$d playlists</item>
     </plurals>
-    <string name="playlists_empty">Aucune playlist. Crées-en une pour regrouper des épisodes.</string>
+    <string name="playlists_empty">Aucune playlist. Créez-en une pour regrouper des épisodes.</string>
     <string name="playlist_new">Nouvelle</string>
     <string name="playlist_create_title">Nouvelle playlist</string>
     <string name="playlist_create_action">Créer</string>
@@ -347,9 +347,9 @@
     <string name="playlist_rename_title">Renommer la playlist</string>
     <string name="playlist_delete">Supprimer</string>
     <string name="playlist_delete_title">Supprimer cette playlist ?</string>
-    <string name="playlist_delete_text">La playlist « %1$s » sera supprimée. Les épisodes restent dans ta bibliothèque.</string>
+    <string name="playlist_delete_text">La playlist « %1$s » sera supprimée. Les épisodes restent dans votre bibliothèque.</string>
     <string name="playlist_play_all">Lancer la playlist</string>
-    <string name="playlist_detail_empty">Aucun épisode dans cette playlist. Utilise le menu « ⋯ » d\'un épisode pour l\'ajouter.</string>
+    <string name="playlist_detail_empty">Aucun épisode dans cette playlist. Utilisez le menu « ⋯ » d\'un épisode pour l\'ajouter.</string>
     <string name="playlist_add_to">Ajouter à une playlist</string>
     <string name="playlist_created">Playlist créée</string>
     <string name="playlist_renamed">Playlist renommée</string>
@@ -390,7 +390,7 @@
     <string name="weekday_sun">Dimanche</string>
 
     <!-- Widget écran d'accueil -->
-    <string name="widget_description">Contrôle la lecture de tes podcasts depuis l\'écran d\'accueil</string>
+    <string name="widget_description">Contrôle la lecture de vos podcasts depuis l\'écran d\'accueil</string>
     <string name="widget_idle">Rien en lecture</string>
     <string name="widget_skip_back">Reculer</string>
     <string name="widget_skip_forward">Avancer</string>
@@ -403,9 +403,9 @@
     <string name="feed_favorites">Favoris</string>
     <string name="feed_downloaded">Téléchargés</string>
     <string name="feed_subscribed">Abonnements</string>
-    <string name="feed_empty_favorites">Aucun épisode récent dans tes favoris. Touche l\'étoile d\'un podcast pour le mettre en favori.</string>
+    <string name="feed_empty_favorites">Aucun épisode récent dans vos favoris. Touchez l\'étoile d\'un podcast pour le mettre en favori.</string>
     <string name="feed_empty_downloaded">Aucun épisode téléchargé à écouter.</string>
-    <string name="feed_empty_subscribed">Aucun épisode non écouté dans tes abonnements.</string>
+    <string name="feed_empty_subscribed">Aucun épisode non écouté dans vos abonnements.</string>
     <string name="action_favorite">Ajouter aux favoris</string>
     <string name="action_unfavorite">Retirer des favoris</string>
     <string name="notice_favorite_added">Ajouté aux favoris</string>
@@ -450,7 +450,7 @@
     <string name="notice_skip_saved">Saut intro / outro enregistré</string>
     <string name="podcast_skip_title">Saut intro / outro</string>
     <string name="podcast_skip_summary">Saut intro %1$ds · outro %2$ds</string>
-    <string name="podcast_skip_help">Saute le début des nouveaux épisodes et coupe la fin, pour ce podcast et pour ton compte seulement.</string>
+    <string name="podcast_skip_help">Saute le début des nouveaux épisodes et coupe la fin, pour ce podcast et pour votre compte seulement.</string>
     <string name="podcast_skip_intro">Sauter au début</string>
     <string name="podcast_skip_outro">Sauter à la fin</string>
     <string name="podcast_skip_off">Aucun</string>
@@ -472,7 +472,7 @@
     </plurals>
     <string name="folders_new">Nouveau dossier</string>
     <string name="folders_name_hint">Nom du dossier…</string>
-    <string name="folders_empty">Aucun dossier. Crées-en un pour ranger tes podcasts par thème.</string>
+    <string name="folders_empty">Aucun dossier. Créez-en un pour ranger vos podcasts par thème.</string>
     <plurals name="folder_podcast_count">
         <item quantity="one">%1$d podcast</item>
         <item quantity="other">%1$d podcasts</item>
@@ -484,7 +484,7 @@
     <string name="folder_empty_podcasts">Ce dossier est vide.</string>
     <string name="folder_open_feed">Ouvrir le fil « %1$s »</string>
     <string name="folder_delete_title">Supprimer ce dossier ?</string>
-    <string name="folder_delete_confirm">Seul le dossier est supprimé. Tes podcasts et leurs fichiers restent.</string>
+    <string name="folder_delete_confirm">Seul le dossier est supprimé. Vos podcasts et leurs fichiers restent.</string>
     <string name="folder_created">Dossier créé</string>
     <string name="folder_renamed">Dossier renommé</string>
     <string name="folder_deleted">Dossier supprimé</string>
@@ -498,8 +498,8 @@
     <string name="inbox_dismiss_all">Tout ignorer</string>
     <string name="inbox_dismiss_all_title">Vider la boîte de réception ?</string>
     <plurals name="inbox_dismiss_all_confirm">
-        <item quantity="one">Ignorer %1$d épisode en attente ? Tu le retrouveras dans Ignorés.</item>
-        <item quantity="other">Ignorer les %1$d épisodes en attente ? Tu les retrouveras dans Ignorés.</item>
+        <item quantity="one">Ignorer %1$d épisode en attente ? Vous le retrouverez dans Ignorés.</item>
+        <item quantity="other">Ignorer les %1$d épisodes en attente ? Vous les retrouverez dans Ignorés.</item>
     </plurals>
     <string name="notice_inbox_dismissed_all_none">Aucun épisode à ignorer</string>
     <plurals name="notice_inbox_dismissed_all">
@@ -512,7 +512,7 @@
     <string name="inbox_swipe_hint">← Ignorer · Garder (%1$s) →</string>
     <string name="triage_target_chip">Garder → %1$s</string>
     <string name="triage_target_title">Où envoyer les épisodes gardés ?</string>
-    <string name="triage_target_subtitle">Choisis la file d\'attente ou une playlist « À écouter plus tard ».</string>
+    <string name="triage_target_subtitle">Choisissez la file d\'attente ou une playlist « À écouter plus tard ».</string>
     <string name="triage_target_queue">File d\'attente</string>
     <string name="triage_target_new_playlist">Nouvelle playlist…</string>
     <string name="triage_later_playlist_default">À écouter plus tard</string>
@@ -542,12 +542,12 @@
     <string name="inbox_window_30">30 jours</string>
     <string name="inbox_window_90">90 jours</string>
     <string name="inbox_window_all">Tous les épisodes</string>
-    <string name="inbox_action_failed">Action impossible. Vérifie que le serveur est à jour.</string>
+    <string name="inbox_action_failed">Action impossible. Vérifiez que le serveur est à jour.</string>
 
     <!-- Notifications des nouveaux épisodes -->
     <string name="alerts_title">Notifications</string>
     <string name="alerts_episodes">Nouveaux épisodes</string>
-    <string name="alerts_episodes_hint">Tu peux choisir autrement dans le menu d\'un podcast</string>
+    <string name="alerts_episodes_hint">Vous pouvez choisir autrement dans le menu d\'un podcast</string>
     <string name="alerts_scope_none">Aucune</string>
     <string name="alerts_scope_favorites">Mes favoris</string>
     <string name="alerts_scope_subscriptions">Tous mes abonnements</string>
@@ -558,9 +558,9 @@
     <string name="alerts_quiet">Heures calmes</string>
     <string name="alerts_quiet_hint">Pas de notification pendant ces heures. Elles arrivent après.</string>
     <string name="alerts_blocked">Bloquées par Android</string>
-    <string name="alerts_blocked_hint">Touche ici pour les autoriser</string>
+    <string name="alerts_blocked_hint">Touchez ici pour les autoriser</string>
     <string name="alerts_ask_title">Être prévenu des nouveaux épisodes ?</string>
-    <string name="alerts_ask_body">Une seule notification, jamais la nuit. Tu peux changer ça dans les réglages.</string>
+    <string name="alerts_ask_body">Une seule notification, jamais la nuit. Vous pouvez changer ça dans les réglages.</string>
     <string name="alerts_ask_all">Tous</string>
     <string name="alerts_ask_no">Non merci</string>
     <string name="alerts_podcast_general">Comme les réglages</string>

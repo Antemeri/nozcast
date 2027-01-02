@@ -14,7 +14,7 @@ func TestWebFavoritesFeedAndBookmarks(t *testing.T) {
 
 	// Empty favorites feed before favoriting.
 	home := v.get("/?liste=favoris", 200)
-	has(t, home, "Aucun nouvel épisode dans tes podcasts favoris")
+	has(t, home, "Aucun nouvel épisode dans vos podcasts favoris")
 
 	// Mark podcast 1 as favorite.
 	v.post("/podcasts/1/favori", url.Values{"favori": {"oui"}}, "/")

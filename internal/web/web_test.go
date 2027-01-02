@@ -431,9 +431,9 @@ func TestEpisodeActions(t *testing.T) {
 	has(t, v.do("/telechargements/reessayer", nil, "/telechargements"), "1 téléchargement relancé", "Prochains téléchargements", "Raté")
 	v.check(v.lib.DB.SaveDownload(t.Context(), store.Download{Episode: store.Episode{ID: v.ids["Absent"]}, Status: store.DownloadPending, Attempts: 1, LastError: "403 Forbidden", NextAttemptAt: time.Now()}))
 	has(t, v.get("/podcasts/1", 200), "Échec, nouvel essai aujourd'hui", "403 Forbidden")
-	has(t, v.do("/podcasts/1/desabonner", nil, "/podcasts/1"), "Tu n'es plus abonné", "Pas abonné")
-	has(t, v.do(fmt.Sprintf("/episodes/%d/telecharger", v.ids["Absent"]), nil, "/podcasts/1"), "Abonne-toi d'abord")
-	has(t, v.do("/podcasts/1/verifier", nil, "/podcasts/1"), "Abonne-toi d'abord")
+	has(t, v.do("/podcasts/1/desabonner", nil, "/podcasts/1"), "Vous n'êtes plus abonné", "Pas abonné")
+	has(t, v.do(fmt.Sprintf("/episodes/%d/telecharger", v.ids["Absent"]), nil, "/podcasts/1"), "Abonnez-vous d'abord")
+	has(t, v.do("/podcasts/1/verifier", nil, "/podcasts/1"), "Abonnez-vous d'abord")
 }
 
 func TestFollowPodcasts(t *testing.T) {
@@ -456,13 +456,13 @@ func TestFollowPodcasts(t *testing.T) {
 		t.Fatalf("add = %d %s", status, to)
 	}
 	page = v.get(to, 200)
-	has(t, page, "Neuf", "Tu es abonné", "1 épisode dans le flux", "Téléchargement automatique")
+	has(t, page, "Neuf", "Vous êtes abonné", "1 épisode dans le flux", "Téléchargement automatique")
 	has(t, v.do("/podcasts/3/verifier", nil, to), "rien de nouveau")
 	has(t, v.do("/podcasts/2/abonner", nil, "/bibliotheque"), "pas pu être lu") // "u2" is not an address
 	if _, to := v.post("/podcasts/ajouter", url.Values{"adresse": {feeds.URL + "/feed"}}, "/podcasts/ajouter"); to != "/podcasts/3" {
 		t.Errorf("adding again = %s, want the same podcast", to)
 	}
-	has(t, v.get("/podcasts/3", 200), "Tu es déjà abonné")
+	has(t, v.get("/podcasts/3", 200), "Vous êtes déjà abonné")
 
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
@@ -474,7 +474,7 @@ func TestFollowPodcasts(t *testing.T) {
 	r.Header.Set("Content-Type", form.FormDataContentType())
 	v.send(r)
 	has(t, v.get("/bibliotheque", 200), "1 podcast ajouté sans abonnement", "Importé", "Pas abonné")
-	has(t, v.do("/podcasts/importer", nil, "/podcasts/ajouter"), "Choisis d'abord")
+	has(t, v.do("/podcasts/importer", nil, "/podcasts/ajouter"), "Choisissez d'abord")
 }
 
 func TestLocalFeedAddressCanBeRenewed(t *testing.T) {
@@ -664,12 +664,12 @@ func TestEpisodesThatAreNotDownloadedCanBePlayed(t *testing.T) {
 	// "Vieux" is not asked for: it is played from its host, or downloaded on demand.
 	page := v.get(fmt.Sprint("/episodes/", vieux), 200)
 	has(t, page, fmt.Sprintf(`data-play="%d"`, vieux), `data-downloaded="false"`, "<span>Écouter</span>", "Écoute en streaming", "Rien n'est gardé", "Télécharger cet épisode", "Ajouter à la file")
-	hasNot(t, page, "Ta copie")
+	hasNot(t, page, "Votre copie")
 	// "Frais" will be downloaded, which streaming does not stop.
 	has(t, v.get(fmt.Sprint("/episodes/", frais), 200), fmt.Sprintf(`data-play="%d"`, frais), "en attendant la fin du téléchargement")
 	// A downloaded episode is not a stream, and what has no address cannot be played at all.
 	page = v.get(fmt.Sprint("/episodes/", v.ids["Archivé"]), 200)
-	has(t, page, `data-downloaded="true"`, "Ta copie")
+	has(t, page, `data-downloaded="true"`, "Votre copie")
 	hasNot(t, page, "Écoute en streaming")
 	page = v.get(fmt.Sprint("/episodes/", v.ids["Absent"]), 200)
 	has(t, page, "Télécharger cet épisode")
@@ -823,7 +823,7 @@ func TestUploadingACover(t *testing.T) {
 		t.Errorf("cover = %q, %v, want pod/cover.jpg", got, err)
 	}
 	has(t, upload("c.txt", []byte("pas une image")), "pas une image")
-	has(t, upload("vide.jpg", nil), "Choisis d'abord")
+	has(t, upload("vide.jpg", nil), "Choisissez d'abord")
 }
 
 // seasonal saves a podcast whose feed numbers its episodes, and returns its page.
@@ -983,13 +983,13 @@ func TestRefusedGroupsAreNotCreated(t *testing.T) {
 	tab := v.groupsTab(path)
 
 	_, to := v.post(path+"/groupes", url.Values{"n": {"1"}, "genre-0": {"before"}, "valeur-0": {"Veillée"}, "nom-0": {"x"}}, tab)
-	has(t, v.get(to, 200), "Coche au moins un groupe")
+	has(t, v.get(to, 200), "Cochez au moins un groupe")
 	_, to = v.post(path+"/groupes", url.Values{"n": {"1"}, "genre-0": {"before"}, "valeur-0": {"Veillée"}, "nom-0": {"  "}, "garder-0": {"oui"}}, tab)
 	has(t, v.get(to, 200), "nom")
 	_, to = v.post(path+"/groupes", url.Values{"n": {"1"}, "genre-0": {"regex"}, "valeur-0": {"x"}, "nom-0": {"x"}, "garder-0": {"oui"}}, tab)
 	has(t, v.get(to, 200), "nom")
 	_, to = v.post(path+"/groupes", url.Values{"n": {"abc"}}, tab)
-	has(t, v.get(to, 200), "Coche au moins un groupe")
+	has(t, v.get(to, 200), "Cochez au moins un groupe")
 	if groups, _ := v.lib.DB.ListGroups(t.Context(), podcast); len(groups) != 0 {
 		t.Errorf("%d groups, want none: every request was refused", len(groups))
 	}
@@ -1263,7 +1263,7 @@ func TestTheAdministratorManagesTheAccounts(t *testing.T) {
 	// A new password is shown once, and the old one stops working.
 	v.logInAs("alice")
 	_, got = v.post("/utilisateurs/2/mot-de-passe", url.Values{}, "/utilisateurs")
-	has(t, got, "Nouveau mot de passe de bob", "Copie-le maintenant")
+	has(t, got, "Nouveau mot de passe de bob", "Copiez-le maintenant")
 	v.post("/deconnexion", nil, "/")
 	if status, _ := v.post("/connexion", url.Values{"nom": {"bob"}, "mot_de_passe": {password}}, "/connexion"); status == http.StatusSeeOther {
 		t.Error("the old password of bob still works")

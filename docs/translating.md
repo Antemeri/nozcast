@@ -37,7 +37,7 @@ The page of the app for the stores is in `android/fastlane/metadata/android/`, o
 
 ## Tone and words
 
-Write as if you were explaining your own app to a friend: short sentences, everyday words, no advertising. In French, new texts say "vous"; many older ones still say "tu". A help text has two sentences at most. An error says what went wrong and what to do.
+Write as if you were explaining your own app to a friend: short sentences, everyday words, no advertising. In French, Nozcast says "vous". A help text has two sentences at most. An error says what went wrong and what to do.
 
 Each thing has one name, everywhere:
 
